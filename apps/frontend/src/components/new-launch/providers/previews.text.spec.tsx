@@ -14,10 +14,15 @@ jest.mock('@gitroom/frontend/components/new-launch/store', () => ({
 jest.mock('@gitroom/react/translation/get.transation.service.client', () => ({
   useT: () => (key: string, fallback?: string) => fallback ?? key,
 }));
-// Facebook's preview reads its background preset from the post settings form.
+// Facebook's preview reads its background preset, YouTube's its title and
+// privacy status, from the post settings form.
 jest.mock('react-hook-form', () => ({
   useFormContext: () => null,
-  useWatch: () => undefined,
+  useWatch: ({ name }: { name: string | string[] }) =>
+    Array.isArray(name) ? [] : undefined,
+}));
+jest.mock('@gitroom/frontend/components/launches/helpers/use.values', () => ({
+  useSettings: () => ({ control: undefined }),
 }));
 
 import dayjs from 'dayjs';

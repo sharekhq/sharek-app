@@ -18,6 +18,8 @@ function ssrfSafeLookup(
     family?: number
   ) => void
 ) {
+  // Defensive only: Node does not call `lookup` for IP literals, those are
+  // rejected by `isBlockedLiteralHost` at connect time below
   if (net.isIP(hostname)) {
     const family = net.isIP(hostname);
     if (isBlockedIp(hostname)) {
@@ -45,32 +47,40 @@ function ssrfSafeLookup(
   });
 }
 
-// Node's net.connect never calls `lookup` for a host that is already an IP
-// address, so an address in a URL, or in a redirect, is refused at connect time.
-function isBlockedAddress(host?: string | null): boolean {
-  return !!host && !!net.isIP(host) && isBlockedIp(host);
+// Node never calls `lookup` when the host is already an IP literal
+// (http://169.254.169.254, http://10.0.0.5, decimal forms the URL parser
+// normalises), so those have to be rejected at connect time as well.
+// Redirect hops open their connection through the same path.
+function isBlockedLiteralHost(host?: string | null) {
+  const hostname = (host || '').replace(/^\[|\]$/g, '');
+  return !!net.isIP(hostname) && isBlockedIp(hostname);
 }
 
-const ssrfSafeConnector = buildConnector({ lookup: ssrfSafeLookup });
+// Connect options (timeout, allowH2, ...) belong here, not on the Agent:
+// a custom `connect` function makes the Agent ignore its own connect options
+const ssrfSafeConnector = buildConnector({
+  lookup: ssrfSafeLookup,
+} as buildConnector.BuildOptions);
 
 export const ssrfSafeDispatcher = new Agent({
   connect: (options, callback) => {
-    if (isBlockedAddress(options.hostname)) {
+    if (isBlockedLiteralHost(options.hostname)) {
       return callback(new Error('Blocked IP'), null);
     }
-    ssrfSafeConnector(options, callback);
+    return ssrfSafeConnector(options, callback);
   },
 });
 
 // A blocked address carries on as a host name whose lookup fails, so it's refused
-// the way a blocked host name is, and the agent and the request clean up as usual.
-function refuseBlockedAddresses<T extends http.Agent>(agent: T): T {
+// the way a blocked host name is, and the agent and the request clean up as usual
+// (failing the callback here would leave the socket entry and a sent stream open).
+function withLiteralIpGuard<T extends http.Agent>(agent: T): T {
   // not in @types/node, but documented as the method an agent can override
   const createConnection = (agent as any).createConnection;
   (agent as any).createConnection = (options: any, callback: any) =>
     createConnection.call(
       agent,
-      isBlockedAddress(options.host)
+      isBlockedLiteralHost(options.host)
         ? {
             ...options,
             host: 'blocked.invalid',
@@ -86,11 +96,15 @@ function refuseBlockedAddresses<T extends http.Agent>(agent: T): T {
 // axios can't use an undici dispatcher, but Node's http(s) agents accept the
 // same `lookup` hook, so axios requests (providers that need form-data /
 // stream uploads) get the identical pinned-DNS guard as `this.fetch`.
+// `proxy: false` because with HTTP(S)_PROXY set axios would connect to the
+// proxy instead, and the target IP would never be checked. The undici
+// dispatcher above already ignores those env vars.
 const ssrfSafeAxios = axios.create({
-  httpAgent: refuseBlockedAddresses(
+  proxy: false,
+  httpAgent: withLiteralIpGuard(
     new http.Agent({ lookup: ssrfSafeLookup } as http.AgentOptions)
   ),
-  httpsAgent: refuseBlockedAddresses(
+  httpsAgent: withLiteralIpGuard(
     new https.Agent({
       lookup: ssrfSafeLookup,
     } as https.AgentOptions)
@@ -109,4 +123,16 @@ export function getSsrfSafeDispatcher(): Agent | undefined {
 
 export function getSsrfSafeAxios(): AxiosInstance {
   return process.env.DISABLE_SSRF_PROTECTION === 'true' ? axios : ssrfSafeAxios;
+}
+
+// For SDKs that take a `fetch` implementation instead of a URL (e.g. the
+// Bluesky agent), so every request they make, redirects included, goes
+// through the same dispatcher.
+export function getSsrfSafeFetch(): typeof fetch {
+  return (input, init) =>
+    fetch(input, {
+      ...init,
+      // @ts-ignore - undici-only option; blocks SSRF to internal IPs
+      dispatcher: getSsrfSafeDispatcher(),
+    });
 }

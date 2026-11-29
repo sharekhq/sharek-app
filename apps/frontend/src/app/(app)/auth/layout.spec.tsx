@@ -16,6 +16,9 @@ jest.mock('@gitroom/frontend/components/auth/vignettes.component', () => ({
 jest.mock('@gitroom/frontend/components/ui/logo-text.component', () => ({
   LogoTextComponent: () => <div data-testid="logo" />,
 }));
+jest.mock('@gitroom/frontend/components/auth/attribution.component', () => ({
+  AttributionComponent: () => null,
+}));
 // ReturnUrlComponent is the only dynamic import.
 jest.mock('next/dynamic', () => ({
   __esModule: true,

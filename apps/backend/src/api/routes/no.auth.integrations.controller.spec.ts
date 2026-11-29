@@ -22,6 +22,10 @@ jest.mock(
   '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service',
   () => ({ OrganizationService: class {} })
 );
+jest.mock(
+  '@gitroom/backend/services/auth/permissions/permissions.service',
+  () => ({ PermissionsService: class {} })
+);
 
 import { HttpException } from '@nestjs/common';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
@@ -61,6 +65,7 @@ const makeController = () => {
     controller: new NoAuthIntegrationsController(
       { getSocialIntegration: jest.fn().mockReturnValue(provider) } as any,
       integrations as any,
+      {} as any,
       {} as any,
       {} as any
     ),

@@ -22,6 +22,7 @@ import { useTrack } from '@gitroom/react/helpers/use.track';
 import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import useCookie from 'react-use-cookie';
+import { useAttribution as useClickAttribution } from '@gitroom/frontend/components/auth/attribution.component';
 type Inputs = {
   email: string;
   password: string;
@@ -90,6 +91,7 @@ export function RegisterAfter({
   const attribution = useAttribution();
   const track = useTrack();
   const [datafast_visitor_id] = useCookie('datafast_visitor_id');
+  const getClickAttribution = useClickAttribution();
   const isAfterProvider = useMemo(() => {
     return !!token && !!provider;
   }, [token, provider]);
@@ -112,6 +114,7 @@ export function RegisterAfter({
         ...data,
         datafast_visitor_id,
         ...attribution,
+        attribution: getClickAttribution(),
       }),
     })
       .then(async (response) => {

@@ -61,6 +61,8 @@ const manager = new IntegrationManager();
 const stub = {
   getAllTools: () => manager.getAllTools(),
   getAllRulesDescription: () => manager.getAllRulesDescription(),
+  getLinkableSocialsIntegrations: () =>
+    manager.getLinkableSocialsIntegrations(),
   getAllVideos: () => [{ title: 'Fake Provider' }],
   uploadFromUrl: async () => {
     throw new Error('connect ECONNREFUSED');

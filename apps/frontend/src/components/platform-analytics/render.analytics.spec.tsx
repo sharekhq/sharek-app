@@ -567,7 +567,7 @@ describe('a channel with no data at all', () => {
     const host = await render([]);
 
     expect(host.textContent).toContain(
-      'This channel needs to be refreshed to display analytics'
+      'No analytics to show for this channel. If you expected to see data, try reconnecting the channel.'
     );
     expect(host.querySelector('figure')).toBeNull();
     const buttons = host.querySelectorAll('button');
@@ -639,7 +639,7 @@ describe('a failed answer', () => {
     expect(request).toHaveBeenCalledWith('/analytics/ch1?date=7');
     expect(host.querySelector('figure')).toBeNull();
     expect(host.textContent).not.toContain(
-      'This channel needs to be refreshed to display analytics'
+      'No analytics to show for this channel. If you expected to see data, try reconnecting the channel.'
     );
   });
 

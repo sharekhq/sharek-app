@@ -3,9 +3,9 @@ process.env.JWT_SECRET = 'test';
 
 // The sign-up events go through the real TrackService, and posthog-node, its
 // transport, is the double: each case chooses what the client does. The
-// Facebook SDK the same module loads and the services AuthService is built
-// with drag in Prisma or the network; none of that code runs here, so the
-// modules are swapped for shells (same pattern as stripe.service.spec).
+// services AuthService is built with drag in Prisma or the network; none of
+// that code runs here, so the modules are swapped for shells (same pattern as
+// stripe.service.spec).
 const mockCapture = jest.fn();
 const mockNewsletterRegister = jest.fn();
 jest.mock('posthog-node', () => ({
@@ -13,13 +13,6 @@ jest.mock('posthog-node', () => ({
     capture = mockCapture;
     on = jest.fn();
   },
-}));
-jest.mock('facebook-nodejs-business-sdk', () => ({
-  FacebookAdsApi: { init: jest.fn() },
-  ServerEvent: class {},
-  EventRequest: class {},
-  UserData: class {},
-  CustomData: class {},
 }));
 jest.mock(
   '@gitroom/nestjs-libraries/database/prisma/users/users.service',
@@ -49,6 +42,7 @@ import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/us
 import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
 import { EmailService } from '@gitroom/nestjs-libraries/services/email.service';
 import { AuthProviderManager } from '@gitroom/backend/services/auth/providers/providers.manager';
+import { AttributionService } from '@gitroom/nestjs-libraries/services/attribution/attribution.service';
 
 const IP = '203.0.113.7';
 const AGENT = 'Mozilla/5.0';
@@ -85,12 +79,14 @@ const makeService = () => {
     getUser: jest.fn().mockResolvedValue({ id: 'google-1', email: 'g@b.c' }),
   };
   const providers = { getProvider: jest.fn().mockReturnValue(provider) };
+  const attribution = { lead: jest.fn().mockResolvedValue(undefined) };
   const service = new AuthService(
     users as unknown as UsersService,
     organizations as unknown as OrganizationService,
     email as unknown as EmailService,
     providers as unknown as AuthProviderManager,
-    new TrackService()
+    new TrackService(),
+    attribution as unknown as AttributionService
   );
 
   return { service, order, users, organizations, email, provider };

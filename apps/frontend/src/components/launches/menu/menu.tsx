@@ -463,7 +463,9 @@ export const Menu: FC<{
           style={{ left: show.x, top: show.y }}
           className={MENU_PANEL}
         >
-          {canDisable && !findIntegration?.refreshNeeded && (
+          {canDisable &&
+            !findIntegration?.refreshNeeded &&
+            !findIntegration?.inBetweenSteps && (
             <div
               className={MENU_ITEM}
               onClick={createPost(findIntegration!)}

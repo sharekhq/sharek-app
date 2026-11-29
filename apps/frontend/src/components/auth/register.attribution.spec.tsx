@@ -20,6 +20,9 @@ jest.mock('@gitroom/helpers/utils/custom.fetch', () => ({
 jest.mock('@gitroom/helpers/utils/utm.saver', () => ({
   useAttribution: () => attribution,
 }));
+jest.mock('@gitroom/frontend/components/auth/attribution.component', () => ({
+  useAttribution: () => () => ({}),
+}));
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn() }),
   useSearchParams: () => new URLSearchParams(),
@@ -141,6 +144,7 @@ describe('registering', () => {
         provider: 'LOCAL',
         providerToken: '',
         datafast_visitor_id: '',
+        attribution: {},
         ref: 'x',
         utm_source: 'y',
       },
@@ -163,6 +167,7 @@ describe('registering', () => {
       provider: 'LOCAL',
       providerToken: '',
       datafast_visitor_id: '',
+      attribution: {},
     });
   });
 
@@ -181,6 +186,7 @@ describe('registering', () => {
         provider: 'GOOGLE',
         providerToken: 'tok',
         datafast_visitor_id: '',
+        attribution: {},
         ref: 'x',
         utm_source: 'y',
       },

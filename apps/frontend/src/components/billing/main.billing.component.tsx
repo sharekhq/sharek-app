@@ -327,10 +327,10 @@ const PlanCard: FC<{
 };
 
 const Accept: FC<{ resolve: (res: boolean) => void }> = ({ resolve }) => {
-  const t = useT();
   const [loading, setLoading] = useState(false);
   const fetch = useFetch();
   const toaster = useToaster();
+  const t = useT();
 
   const apply = useCallback(async () => {
     setLoading(true);
@@ -350,6 +350,12 @@ const Accept: FC<{ resolve: (res: boolean) => void }> = ({ resolve }) => {
         {t(
           'would_you_accept_50_discount_for_3_months_instead',
           'Would you accept 50% discount for 3 months instead? 🙏🏻'
+        )}
+      </div>
+      <div className="mb-[20px] text-[14px] text-textItemBlur">
+        {t(
+          'billing_discount_modal_still_active',
+          'Your subscription is still active. Choose one of the options below to continue.'
         )}
       </div>
       <div className="flex gap-[10px]">
@@ -436,7 +442,7 @@ export const MainBillingComponent: FC<{
       await deleteDialog(
         t(
           'finish_trial_confirmation',
-          "Ending the trial charges your plan's first payment today instead of at the end of the trial. Nothing extra is added. Continue?"
+          "Ending the trial charges your plan's first payment today instead of at the end of the trial. Continue?"
         ),
         t('finish_trial_charge_me_now', 'End trial and pay now'),
         t('trial', 'Trial')
@@ -536,7 +542,7 @@ export const MainBillingComponent: FC<{
           const response = await fetch('/billing/cancel', {
             method: 'POST',
             body: JSON.stringify({
-              feedback: '',
+              cancel: false,
             }),
             headers: {
               'Content-Type': 'application/json',
@@ -608,67 +614,87 @@ export const MainBillingComponent: FC<{
               t('no_keep_subscription', 'No, keep it')
             ))
           ) {
-            const checkDiscount = await (
-              await fetch('/billing/check-discount')
-            ).json();
-            if (checkDiscount.offerCoupon) {
+            try {
+              const checkDiscount = await (
+                await fetch('/billing/check-discount')
+              ).json();
+              if (checkDiscount.offerCoupon) {
+                const info = await new Promise((res) => {
+                  modal.openModal({
+                    title: t('before_you_cancel', 'Before you cancel'),
+                    withCloseButton: true,
+                    onClose: () => {
+                      toast.show(
+                        t(
+                          'billing_subscription_not_cancelled',
+                          'Your subscription was not cancelled'
+                        ),
+                        'warning'
+                      );
+                      res(true);
+                    },
+                    children: <Accept resolve={res} />,
+                  });
+                });
+
+                modal.closeAll();
+
+                if (info) {
+                  return;
+                }
+              }
+
               const info = await new Promise((res) => {
                 modal.openModal({
-                  title: t('before_you_cancel', 'Before you cancel'),
+                  title: t(
+                    'we_are_sorry_to_see_you_go',
+                    'We are sorry to see you go :('
+                  ),
                   withCloseButton: true,
-                  children: <Accept resolve={res} />,
+                  children: <Info proceed={(e) => res(e)} />,
                 });
               });
 
-              modal.closeAll();
-
-              if (info) {
-                return;
-              }
-            }
-
-            const info = await new Promise((res) => {
-              modal.openModal({
-                title: t(
-                  'we_are_sorry_to_see_you_go',
-                  'We are sorry to see you go :('
-                ),
-                withCloseButton: true,
-                children: <Info proceed={(e) => res(e)} />,
+              setLoading(true);
+              const response = await fetch('/billing/cancel', {
+                method: 'POST',
+                body: JSON.stringify({
+                  cancel: true,
+                  feedback: info,
+                }),
+                headers: {
+                  'Content-Type': 'application/json',
+                },
               });
-            });
-
-            setLoading(true);
-            const response = await fetch('/billing/cancel', {
-              method: 'POST',
-              body: JSON.stringify({
-                feedback: info,
-              }),
-              headers: {
-                'Content-Type': 'application/json',
-              },
-            });
-            if (!response.ok) {
-              changeFailed();
-              return;
+              if (!response.ok) {
+                throw new Error(`status ${response.status}`);
+              }
+              const { cancel_at } = await response.json();
+              setSubscription((subs) => ({
+                ...subs!,
+                cancelAt: cancel_at,
+              }));
+              toast.show(
+                cancel_at
+                  ? t(
+                      'subscription_set_to_canceled_successfully',
+                      'Subscription set to canceled successfully'
+                    )
+                  : t(
+                      'subscription_was_cancelling_now_reactivated',
+                      'Your subscription was already set to cancel, so it has been reactivated. Click Cancel subscription again to cancel it.'
+                    ),
+                cancel_at ? 'success' : 'warning'
+              );
+            } catch (err) {
+              toast.show(
+                t(
+                  'billing_cancel_failed',
+                  'We could not cancel your subscription. Please try again or contact support.'
+                ),
+                'warning'
+              );
             }
-            const { cancel_at } = await response.json();
-            setSubscription((subs) => ({
-              ...subs!,
-              cancelAt: cancel_at,
-            }));
-            toast.show(
-              cancel_at
-                ? t(
-                    'subscription_set_to_canceled_successfully',
-                    'Subscription set to canceled successfully'
-                  )
-                : t(
-                    'subscription_was_cancelling_now_reactivated',
-                    'Your subscription was already set to cancel, so it has been reactivated. Click Cancel subscription again to cancel it.'
-                  ),
-              cancel_at ? 'success' : 'warning'
-            );
             setLoading(false);
           }
           return;
@@ -1026,7 +1052,7 @@ export const MainBillingComponent: FC<{
               >
                 {t('billing_update_payment_method', 'Update payment method')}
               </button>
-              {user?.isTrailing && (
+              {user?.isTrailing && !subscription?.cancelAt && (
                 <button
                   type="button"
                   onClick={finishTrialNow}
@@ -1035,7 +1061,7 @@ export const MainBillingComponent: FC<{
                     size: 'large',
                   })}
                 >
-                  {t('finish_trial', 'End trial')}
+                  {t('finish_trial_charge_me_now', 'End trial and pay now')}
                 </button>
               )}
             </div>

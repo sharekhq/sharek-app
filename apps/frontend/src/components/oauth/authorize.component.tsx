@@ -7,6 +7,23 @@ import { Logo } from '@gitroom/frontend/components/new-layout/logo';
 import { OAuthSelfHosted } from '@gitroom/frontend/components/oauth/self.hosted.component';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import i18next from 'i18next';
+import useSWR from 'swr';
+
+const useCurrentUser = (logged: boolean) => {
+  const fetch = useFetch();
+  const load = useCallback(async () => {
+    return await (await fetch('/user/self')).json();
+  }, []);
+  return useSWR(logged ? '/user/self' : null, load);
+};
+
+const useOrganizations = (logged: boolean) => {
+  const fetch = useFetch();
+  const load = useCallback(async () => {
+    return await (await fetch('/user/organizations')).json();
+  }, []);
+  return useSWR(logged ? 'organizations' : null, load);
+};
 
 export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
   const t = useT();
@@ -25,6 +42,12 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
   const codeChallenge = searchParams.get('code_challenge');
   const codeChallengeMethod = searchParams.get('code_challenge_method');
   const resource = searchParams.get('resource');
+
+  const { data: user } = useCurrentUser(logged);
+  const { data: organizations } = useOrganizations(logged);
+  const organization = organizations?.find?.(
+    (org: { id: string }) => org.id === user?.orgId
+  );
 
   // i18next.t, not the hook: this effect runs once, and listing t in its
   // dependencies would re-run the whole request when the reader switches language.
@@ -105,6 +128,7 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
               client_id: clientId,
               state,
               action,
+              ...(organization ? { organization_id: organization.id } : {}),
               ...(redirectUri ? { redirect_uri: redirectUri } : {}),
               ...(codeChallenge ? { code_challenge: codeChallenge } : {}),
               ...(codeChallengeMethod
@@ -116,6 +140,14 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
 
         if (result.redirect) {
           window.location.href = result.redirect;
+        } else {
+          setError(
+            result.message ||
+              t(
+                'failed_to_process_authorization',
+                'Failed to process authorization'
+              )
+          );
         }
       } catch {
         setError(
@@ -127,7 +159,15 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
         setSubmitting(false);
       }
     },
-    [clientId, state, redirectUri, codeChallenge, codeChallengeMethod, t]
+    [
+      clientId,
+      state,
+      redirectUri,
+      codeChallenge,
+      codeChallengeMethod,
+      organization,
+      t,
+    ]
   );
 
   // Sign in (or sign up) and land back on this same request
@@ -263,11 +303,23 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
                 </ul>
               </div>
 
+              {logged && (
+                <div className="text-[14px] text-muted">
+                  {t(
+                    'oauth_access_granted_to_organization',
+                    'Access will be granted to the organization'
+                  )}{' '}
+                  <span className="text-ink font-semibold">
+                    {organization?.name || '...'}
+                  </span>
+                </div>
+              )}
+
               {logged ? (
                 <div className="flex gap-[12px]">
                   <button
                     onClick={() => handleAction('approve')}
-                    disabled={submitting}
+                    disabled={submitting || !organization}
                     className="flex-1 bg-brand hover:opacity-90 disabled:opacity-50 text-white rounded-[8px] py-[10px] px-[16px] text-[14px] font-semibold transition-colors coarse:min-h-[44px] focus-visible:ring-2 focus-visible:ring-brand"
                   >
                     {t('authorize', 'Authorize')}

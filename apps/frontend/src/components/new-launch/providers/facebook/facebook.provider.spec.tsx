@@ -36,6 +36,7 @@ jest.mock('@gitroom/react/form/select', () => ({
   }) => <select {...rest}>{children}</select>,
 }));
 jest.mock('@gitroom/react/form/input', () => ({ Input: () => null }));
+jest.mock('@gitroom/react/form/checkbox', () => ({ Checkbox: () => null }));
 jest.mock(
   '@gitroom/frontend/components/new-launch/providers/high.order.provider',
   () => ({ withProvider: () => () => null, PostComment: {} })
