@@ -140,6 +140,18 @@ const EXEMPT: readonly Exemption[] = [
     reason:
       'The component renders a Latin lockup beside an Arabic one and already gives the Arabic mark aria-label="شارك". The Latin name belongs to the Latin mark. The same word at new-layout/logo.tsx is a finding, because that file has no Arabic variant.',
   },
+  {
+    file: 'components/launches/connect.link.tsx',
+    text: 'Connection link not found',
+    reason:
+      'Thrown inside the SWR fetcher, which SWR swallows; the page renders connect_link_expired for a missing link, so this message never reaches a screen.',
+  },
+  {
+    file: 'components/launches/connect.link.tsx',
+    text: 'Could not connect to the platform',
+    reason:
+      'Thrown in a block whose bare catch swallows it, so the message is never displayed.',
+  },
   // --- confirmed during 029's T012, each traced in audit/confirmation-notes.md ---
   {
     file: 'components/agents/agent.attachments.tsx',

@@ -390,7 +390,10 @@ export const ContinueIntegration: FC<{
                         navigateOrShow(
                           '/launches',
                           twoStepState.returnURL,
-                          'Channel setup cancelled'
+                          i18next.t(
+                            'channel_setup_cancelled',
+                            'Channel setup cancelled'
+                          )
                         )
                     : undefined
                 }
