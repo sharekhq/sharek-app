@@ -22,6 +22,7 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import {
   CustomVariables,
   useAddProvider,
+  useExtensionConnect,
 } from '@gitroom/frontend/components/launches/add.provider.component';
 import { PostActionsMenu } from '@gitroom/frontend/components/launches/post.actions.menu';
 import { Check } from '@gitroom/frontend/components/launches/tags.component';
@@ -49,6 +50,7 @@ export interface Channel {
   refreshNeeded?: boolean;
   inBetweenSteps?: boolean;
   isCustomFields?: boolean;
+  isChromeExtension?: boolean;
   customFields?: ComponentProps<typeof CustomVariables>['variables'];
   customer?: { id?: string; name?: string } | null;
 }
@@ -159,11 +161,16 @@ export const useReconnectChannel = () => {
   const router = useRouter();
   const modal = useModals();
   const t = useT();
+  const extensionConnect = useExtensionConnect();
   return useCallback(
     (
         integration: Pick<
           Channel,
-          'identifier' | 'internalId' | 'isCustomFields' | 'customFields'
+          | 'identifier'
+          | 'internalId'
+          | 'isCustomFields'
+          | 'isChromeExtension'
+          | 'customFields'
         >
       ) =>
       async () => {
@@ -180,6 +187,13 @@ export const useReconnectChannel = () => {
                 variables={integration.customFields || []}
               />
             ),
+          });
+          return;
+        }
+
+        if (integration.isChromeExtension) {
+          await extensionConnect(integration.identifier, {
+            refresh: integration.internalId,
           });
           return;
         }

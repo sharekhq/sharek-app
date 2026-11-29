@@ -25,6 +25,8 @@ const mockPush = jest.fn();
 const mockOpenModal = jest.fn();
 // What each Add Channel or Invite a customer that was chosen was built with.
 const mockOpened: unknown[][] = [];
+// What the extension connect callback was called with.
+const mockExtensionConnect = jest.fn();
 const mockUseAddProvider = jest.fn(
   (...args: unknown[]) =>
     () =>
@@ -70,6 +72,7 @@ jest.mock(
   '@gitroom/frontend/components/launches/add.provider.component',
   () => ({
     useAddProvider: (...args: unknown[]) => mockUseAddProvider(...args),
+    useExtensionConnect: () => mockExtensionConnect,
     CustomVariables: () => null,
   })
 );
@@ -136,6 +139,7 @@ type Channel = {
   refreshNeeded: boolean;
   inBetweenSteps: boolean;
   isCustomFields?: boolean;
+  isChromeExtension?: boolean;
   customFields?: ComponentProps<typeof CustomVariables>['variables'];
   customer: { id: string; name: string } | null;
 };
@@ -1133,6 +1137,35 @@ describe('Reconnect and Finish setup (R4)', () => {
       { method: 'GET' }
     );
     expect(window.location.href).toBe('https://auth.example/connect');
+    expect(mockExtensionConnect).not.toHaveBeenCalled();
+  });
+
+  // An extension channel has no OAuth URL either: it reconnects through the
+  // browser extension, as the calendar's refreshChannel does upstream.
+  it('reconnects an extension channel through the extension, not the OAuth URL', async () => {
+    let reconnect: ReturnType<typeof useReconnectChannel> | undefined;
+    const Probe = () => {
+      reconnect = useReconnectChannel();
+      return null;
+    };
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    mounted.push(root);
+    await act(async () => {
+      root.render(<Probe />);
+    });
+
+    await act(async () => {
+      await reconnect!(
+        channel('ext', { identifier: 'skool', isChromeExtension: true })
+      )();
+    });
+
+    expect(mockExtensionConnect).toHaveBeenCalledWith('skool', {
+      refresh: 'internal-ext',
+    });
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 });
 
