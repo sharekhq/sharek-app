@@ -6,6 +6,7 @@ import { HttpStatusCode } from 'axios';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
+import { LogoMark } from '@gitroom/frontend/components/ui/logo-mark';
 import { LogoTextComponent } from '@gitroom/frontend/components/ui/logo-text.component';
 
 interface ConnectLinkDetails {
@@ -32,11 +33,11 @@ const useConnectLink = (token: string) => {
 };
 
 const Wrapper: FC<{ children: ReactNode }> = ({ children }) => (
-  <div className="flex flex-1 items-center justify-center text-white relative overflow-hidden">
+  <div className="flex flex-1 items-center justify-center text-ink relative overflow-hidden">
     {/* Background gradient decoration */}
     <div className="absolute inset-0 opacity-30">
-      <div className="absolute top-[20%] left-[10%] w-[300px] h-[300px] bg-[#612BD3] rounded-full blur-[120px]" />
-      <div className="absolute bottom-[20%] right-[10%] w-[250px] h-[250px] bg-[#FC69FF] rounded-full blur-[120px]" />
+      <div className="absolute top-[20%] start-[10%] w-[300px] h-[300px] bg-brand rounded-full blur-[120px]" />
+      <div className="absolute bottom-[20%] end-[10%] w-[250px] h-[250px] bg-brandSoft2 rounded-full blur-[120px]" />
     </div>
     {children}
   </div>
@@ -48,7 +49,7 @@ const Row: FC<{ icon: ReactNode; children: ReactNode }> = ({
 }) => (
   <div className="flex gap-[12px] items-start">
     <svg
-      className="w-[20px] h-[20px] shrink-0 mt-[1px] text-[#FC69FF]"
+      className="w-[20px] h-[20px] shrink-0 mt-[1px] text-brand"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -99,7 +100,7 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
     return (
       <Wrapper>
         <div className="relative z-10 flex justify-center">
-          <div className="w-[48px] h-[48px] border-[3px] border-[#612BD3] border-t-transparent rounded-full animate-spin" />
+          <div className="w-[48px] h-[48px] border-[3px] border-brand border-t-transparent rounded-full animate-spin" />
         </div>
       </Wrapper>
     );
@@ -109,9 +110,9 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
     return (
       <Wrapper>
         <div className="relative z-10 text-center px-[20px]">
-          <div className="w-[80px] h-[80px] mx-auto mb-[24px] rounded-full bg-red-500/20 flex items-center justify-center">
+          <div className="w-[80px] h-[80px] mx-auto mb-[24px] rounded-full bg-[color-mix(in_srgb,var(--error)_20%,transparent)] flex items-center justify-center">
             <svg
-              className="w-[40px] h-[40px] text-red-500"
+              className="w-[40px] h-[40px] text-error"
               fill="currentColor"
               viewBox="0 0 20 20"
             >
@@ -125,7 +126,7 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
           <div className="text-[28px] font-semibold mb-[12px]">
             {t('connect_link_expired', 'This link is no longer valid')}
           </div>
-          <div className="text-[16px] text-[#9C9C9C] max-w-[400px]">
+          <div className="text-[16px] text-muted max-w-[400px]">
             {t(
               'connect_link_expired_description',
               'Connection links work for one hour. Ask whoever sent it to you for a new one.'
@@ -146,19 +147,22 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
   return (
     <Wrapper>
       <div className="relative z-10 w-full max-w-[500px] mx-auto px-[20px] py-[40px]">
-        <div className="bg-[#1A1919] rounded-[16px] overflow-hidden flex flex-col">
-          <div className="relative h-[140px] bg-[#141313] overflow-hidden flex items-center justify-center gap-[14px]">
-            <div className="absolute -top-[70px] left-[5%] w-[260px] h-[200px] bg-[#612BD3] rounded-full blur-[60px] opacity-80" />
-            <div className="absolute -bottom-[90px] right-0 w-[240px] h-[200px] bg-[#FC69FF] rounded-full blur-[70px] opacity-60" />
-            <div className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.22)_1px,transparent_1px)] bg-[length:7px_7px]" />
-            <div className="relative w-[72px] h-[72px] rounded-[18px] bg-[#0B0A0A] border-[2px] border-white/20 shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-center">
-              <img
-                src="/postiz.svg"
-                alt="Postiz"
-                className="w-[40px] h-[44px]"
-              />
+        <div className="bg-surface rounded-[16px] overflow-hidden flex flex-col">
+          <div className="relative h-[140px] bg-surface2 overflow-hidden flex items-center justify-center gap-[14px]">
+            <div className="absolute -top-[70px] start-[5%] w-[260px] h-[200px] bg-brand rounded-full blur-[60px] opacity-80" />
+            <div className="absolute -bottom-[90px] end-0 w-[240px] h-[200px] bg-brandSoft2 rounded-full blur-[70px] opacity-60" />
+            <div className="absolute inset-0 bg-[radial-gradient(color-mix(in_srgb,var(--ink)_22%,transparent)_1px,transparent_1px)] bg-[length:7px_7px]" />
+            <div className="relative w-[72px] h-[72px] rounded-[18px] bg-surface border-[2px] border-line shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-center">
+              <svg
+                className="w-[40px] h-[40px]"
+                viewBox="0 0 512 512"
+                fill="none"
+                aria-hidden="true"
+              >
+                <LogoMark />
+              </svg>
             </div>
-            <div className="relative w-[36px] h-[36px] rounded-[10px] bg-[#1A1919] border border-[#2A2929] flex items-center justify-center">
+            <div className="relative w-[36px] h-[36px] rounded-[10px] bg-surface border border-line flex items-center justify-center">
               <svg
                 className="w-[18px] h-[18px]"
                 viewBox="0 0 24 24"
@@ -173,7 +177,7 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
                 <path d="M8 12h8" />
               </svg>
             </div>
-            <div className="relative w-[72px] h-[72px] rounded-[18px] bg-[#0B0A0A] border-[2px] border-white/20 shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-center">
+            <div className="relative w-[72px] h-[72px] rounded-[18px] bg-surface border-[2px] border-line shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-center">
               <PlatformIcon
                 identifier={data.identifier}
                 size={44}
@@ -187,12 +191,12 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
             <h1 className="text-[24px] leading-[32px] font-semibold text-center">
               {t(
                 'connect_link_title',
-                'Postiz wants to connect to your {{platform}}',
+                'Sharek wants to connect to your {{platform}}',
                 values
               )}
             </h1>
 
-            <div className="border border-[#2A2929] rounded-[12px] p-[16px] flex flex-col gap-[14px] text-[14px]">
+            <div className="border border-line rounded-[12px] p-[16px] flex flex-col gap-[14px] text-[14px]">
               <Row
                 icon={
                   <path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z" />
@@ -208,7 +212,7 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
               >
                 {t(
                   'connect_link_automate',
-                  'Postiz will automate your {{platform}} account: it can schedule and publish posts on your behalf',
+                  'Sharek will automate your {{platform}} account: it can schedule and publish posts on your behalf',
                   values
                 )}
               </Row>
@@ -223,7 +227,7 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
               >
                 {t(
                   'connect_link_system',
-                  'Everything goes through the Postiz system: your account is added to a Postiz workspace and managed from there'
+                  'Everything goes through the Sharek system: your account is added to a Sharek workspace and managed from there'
                 )}
               </Row>
               {!!data.redirectTo && (
@@ -238,14 +242,14 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
                 >
                   {t(
                     'connect_link_redirect',
-                    'When you are done you will be sent to {{site}}, a website outside of Postiz',
+                    'When you are done you will be sent to {{site}}, a website outside of Sharek',
                     values
                   )}
                 </Row>
               )}
             </div>
 
-            <div className="text-[12px] uppercase tracking-[0.5px] text-[#9C9C9C] text-center">
+            <div className="text-[12px] uppercase tracking-[0.5px] text-muted text-center">
               {t(
                 'connect_link_next',
                 'You will be taken to {{platform}} to sign in and approve the access',
@@ -257,7 +261,7 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
               <button
                 onClick={connect}
                 disabled={submitting}
-                className="bg-[#612BD3] hover:bg-[#7B3FF2] disabled:opacity-50 text-white rounded-[8px] py-[12px] px-[16px] text-[14px] font-semibold transition-colors"
+                className="bg-brand text-white hover:opacity-90 focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:opacity-50 rounded-[8px] py-[12px] px-[16px] text-[14px] font-semibold transition-colors"
               >
                 {submitting
                   ? t('connect_link_connecting', 'Connecting...')
@@ -268,7 +272,7 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
                     )}
               </button>
               {failed && (
-                <div className="text-[14px] text-red-500 text-center">
+                <div className="text-[14px] text-error text-center">
                   {failedMessage ||
                     t(
                       'could_not_connect_to_platform',
@@ -276,7 +280,7 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
                     )}
                 </div>
               )}
-              <div className="text-[12px] text-[#9C9C9C] text-center">
+              <div className="text-[12px] text-muted text-center">
                 {t(
                   'connect_link_close',
                   'Not what you expected? Close this page and nothing will be connected.'
@@ -286,9 +290,9 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
           </div>
         </div>
 
-        <div className="mt-[20px] flex items-center justify-center gap-[8px] text-[14px] text-[#9C9C9C]">
+        <div className="mt-[20px] flex items-center justify-center gap-[8px] text-[14px] text-muted">
           {t('connect_link_secured_by', 'Secured by')}
-          <span className="text-white flex">
+          <span className="text-ink flex">
             <LogoTextComponent />
           </span>
         </div>

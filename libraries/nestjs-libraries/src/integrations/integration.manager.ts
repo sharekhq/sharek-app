@@ -272,7 +272,7 @@ export class IntegrationManager {
   // type or install first - so following a link is enough (the same ones the
   // invite links of the add-channel screen offer)
   getLinkableSocialsIntegrations() {
-    return socialIntegrationList
+    return filterListedProviders(socialIntegrationList)
       .filter(
         (p) =>
           !this.isHiddenProvider(p.identifier) &&

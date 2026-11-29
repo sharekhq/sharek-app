@@ -2297,6 +2297,7 @@
   "billing_cancel_failed": "We could not cancel your subscription. Please try again or contact support.",
   "no_analytics_to_show_for_this_channel": "No analytics to show for this channel. If you expected to see data, try reconnecting the channel.",
   "no_ai_credits_ask_admin": "You have no AI credits left. Please ask an admin of your organization.",
+  "page_title_connect_channel": "Connect Channel",
   "connect_link_title": "Sharek wants to connect to your {{platform}}",
   "connect_link_trust": "Only continue if you trust whoever sent you this link",
   "connect_link_automate": "Sharek will automate your {{platform}} account: it can schedule and publish posts on your behalf",
