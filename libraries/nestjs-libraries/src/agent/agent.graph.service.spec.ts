@@ -54,10 +54,20 @@ describe('AgentGraphService.generatePictures', () => {
   // The wizard used to call the raw generator, so a thread of images cost the
   // customer nothing and told billing nothing. Going through MediaService is
   // what makes each one checked and recorded like every other surface.
-  const media = { generateImage: jest.fn() };
+  const media = { generateImage: jest.fn(), saveFile: jest.fn() };
   const service = new AgentGraphService({} as any, media as any);
+  // The graph state is streamed to the client on every step, so a picture is
+  // stored the moment it is generated and only its URL travels.
+  const storage = { uploadSimple: jest.fn() };
+  (service as any).storage = storage;
 
   const org = { id: 'org-1' } as any;
+
+  beforeEach(() => {
+    storage.uploadSimple.mockImplementation(
+      async (url: string) => 'https://cdn.test/' + url.slice(-8) + '.png'
+    );
+  });
 
   afterEach(() => jest.clearAllMocks());
 
@@ -68,7 +78,7 @@ describe('AgentGraphService.generatePictures', () => {
     expect(media.generateImage).not.toHaveBeenCalled();
   });
 
-  it('generates a gpt-image data URL for every content item', async () => {
+  it('stores a gpt-image data URL for every content item', async () => {
     media.generateImage
       .mockResolvedValueOnce('FIRSTB64')
       .mockResolvedValueOnce('SECONDB64');
@@ -87,8 +97,14 @@ describe('AgentGraphService.generatePictures', () => {
     expect(media.generateImage).toHaveBeenCalledTimes(2);
     expect(media.generateImage).toHaveBeenCalledWith('a red pomegranate', org);
     expect(media.generateImage).toHaveBeenCalledWith('a calendar with posts', org);
-    expect(result.content[0].image).toBe('data:image/png;base64,FIRSTB64');
-    expect(result.content[1].image).toBe('data:image/png;base64,SECONDB64');
+    expect(storage.uploadSimple).toHaveBeenCalledWith(
+      'data:image/png;base64,FIRSTB64'
+    );
+    expect(storage.uploadSimple).toHaveBeenCalledWith(
+      'data:image/png;base64,SECONDB64'
+    );
+    expect(result.content[0].image).toBe('https://cdn.test/FIRSTB64.png');
+    expect(result.content[1].image).toBe('https://cdn.test/ECONDB64.png');
   });
 
   // `streamMode: 'values'` emits the full state after every node and
@@ -170,7 +186,7 @@ describe('AgentGraphService.generatePictures', () => {
         org
       );
 
-      expect(result.content[0].image).toBe('data:image/png;base64,FIRSTB64');
+      expect(result.content[0].image).toBe('https://cdn.test/FIRSTB64.png');
       expect(result.content[1].image).toBeUndefined();
       expect(result.imagesSkipped).toBe(true);
     });
@@ -193,6 +209,27 @@ describe('AgentGraphService.generatePictures', () => {
       expect(err).toBeInstanceOf(HttpException);
       expect(err.getStatus()).toBe(500);
     });
+  });
+});
+
+describe('AgentGraphService.uploadPictures', () => {
+  const media = { saveFile: jest.fn() };
+  const service = new AgentGraphService({} as any, media as any);
+
+  it('saves the stored path under its last segment as the name', async () => {
+    media.saveFile.mockResolvedValue({ id: 'm1', path: 'saved' });
+
+    const result: any = await service.uploadPictures({
+      orgId: 'org-1',
+      content: [{ content: 'post 1', image: 'https://cdn.test/a/pic.png' }],
+    } as any);
+
+    expect(media.saveFile).toHaveBeenCalledWith(
+      'org-1',
+      'pic.png',
+      'https://cdn.test/a/pic.png'
+    );
+    expect(result.content[0].image).toEqual({ id: 'm1', path: 'saved' });
   });
 });
 

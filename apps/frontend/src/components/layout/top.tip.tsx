@@ -53,7 +53,7 @@ export const ToolTip = () => {
   // underneath becomes unclickable.
   return (
     <Tooltip
-      className="z-[700]"
+      className="z-[700] whitespace-pre-line"
       id="tooltip"
       hidden={noHover}
       setIsOpen={setOpen}

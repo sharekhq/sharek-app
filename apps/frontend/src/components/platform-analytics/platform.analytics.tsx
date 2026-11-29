@@ -3,7 +3,7 @@
 import { FC, useCallback, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
-import SafeImage from '@gitroom/react/helpers/safe.image';
+import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
 import { RenderAnalytics } from '@gitroom/frontend/components/platform-analytics/render.analytics';
 import { EmptyState } from '@gitroom/frontend/components/ui/empty.state';
 import { useRouter } from 'next/navigation';
@@ -91,12 +91,12 @@ const ChosenChannel: FC<{
         width={phone ? 28 : 40}
         height={phone ? 28 : 40}
       />
-      <SafeImage
-        src={`/icons/platforms/${channel.identifier}.png`}
-        className="rounded-[8px] absolute z-10 bottom-[5px] -end-[5px] border border-fifth"
-        alt=""
-        width={phone ? 13 : 16}
-        height={phone ? 13 : 16}
+      <PlatformIcon
+        identifier={channel.identifier}
+        size={phone ? 13 : 16}
+        className="absolute z-10 bottom-[5px] -end-[5px]"
+        iconClassName="rounded-[8px] border border-line"
+        markClassName="-mb-[5px] -me-[3px] bg-surface"
       />
     </span>
     <span className="flex-1 min-w-0 flex flex-col text-start">

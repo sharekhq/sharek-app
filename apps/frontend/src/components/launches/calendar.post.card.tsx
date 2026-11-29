@@ -20,6 +20,10 @@ import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validatio
 import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
 import { pastTouchSlop } from '@gitroom/frontend/components/launches/helpers/dnd.provider';
 import { isUSCitizen } from './helpers/isuscitizen.utils';
+import {
+  isBrandMark,
+  PlatformIcon,
+} from '@gitroom/frontend/components/ui/platform.icon.component';
 
 // A finger held still this long on a month chip opens its menu: past the touch
 // backend's 400ms pickup (dnd.provider.tsx), so holding and then moving still
@@ -81,6 +85,7 @@ export const CalendarPostCard = forwardRef<
   } = props;
   const t = useT();
   const user = useUser();
+  const brandMark = isBrandMark(post.integration?.providerIdentifier);
   const showCreationMethodBadge =
     user?.impersonate &&
     post.creationMethod &&
@@ -248,7 +253,7 @@ export const CalendarPostCard = forwardRef<
           'relative',
           compact &&
             'mobile:p-[4px] mobile:rounded-[8px] mobile:justify-center',
-          isBeforeNow && '!grayscale'
+          isBeforeNow && !brandMark && '!grayscale'
         )}
       >
         {/* the status chip is hidden on a month chip, so its name says it;
@@ -262,20 +267,39 @@ export const CalendarPostCard = forwardRef<
             })}
           </span>
         )}
-        <div className={clsx('relative min-w-[20px]')}>
+        {/* a past post is grey as a whole, a brand mark can't be: its avatar,
+            text and time are instead (see isBrandMark). The mark is also
+            bigger than this avatar, so it sits under it and not on it, and the
+            avatar-only cards of the phone month view go without it */}
+        <div
+          className={clsx(
+            'relative min-w-[20px]',
+            brandMark && 'flex flex-col items-start gap-[3px] shrink-0'
+          )}
+        >
           <img
-            className="w-[20px] h-[20px] rounded-[8px]"
+            className={clsx(
+              'w-[20px] h-[20px] rounded-[8px]',
+              isBeforeNow && brandMark && '!grayscale'
+            )}
             src={post.integration.picture! || '/no-picture.jpg'}
           />
-          <img
-            className="w-[12px] h-[12px] rounded-[8px] absolute z-10 top-[10px] end-0 border border-fifth"
-            src={`/icons/platforms/${post.integration?.providerIdentifier}.png`}
+          <PlatformIcon
+            identifier={post.integration?.providerIdentifier}
+            size={12}
+            inactive={isBeforeNow}
+            className={
+              brandMark ? 'relative z-10' : 'absolute z-10 top-[10px] end-0'
+            }
+            iconClassName="w-[12px] h-[12px] rounded-[8px] border border-fifth"
+            markClassName={clsx('bg-surface', compact && 'mobile:hidden')}
           />
         </div>
         <div
           className={clsx(
             'w-full flex-1 flex flex-col min-h-[40px]',
-            compact && 'mobile:hidden'
+            compact && 'mobile:hidden',
+            isBeforeNow && brandMark && '!grayscale'
           )}
         >
           <div className="text-start"></div>
@@ -290,7 +314,12 @@ export const CalendarPostCard = forwardRef<
             </div>
         </div>
         {showTime && (
-          <div className="text-muted text-[12px] whitespace-nowrap flex items-center">
+          <div
+            className={clsx(
+              'text-muted text-[12px] whitespace-nowrap flex items-center',
+              isBeforeNow && brandMark && '!grayscale'
+            )}
+          >
             {fromUtc(post.publishDate).format(isUSCitizen() ? 'hh:mm A' : 'HH:mm')}
           </div>
         )}

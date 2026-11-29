@@ -33,8 +33,12 @@ import { timer } from '@gitroom/helpers/utils/timer';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
-import { groupBy, sortBy } from 'lodash';
+import { groupBy, sortBy, uniqBy } from 'lodash';
 import SafeImage from '@gitroom/react/helpers/safe.image';
+import {
+  isBrandMark,
+  PlatformIcon,
+} from '@gitroom/frontend/components/ui/platform.icon.component';
 import { extend } from 'dayjs';
 import { isUSCitizen } from './helpers/isuscitizen.utils';
 import { StatisticsModal } from '@gitroom/frontend/components/launches/statistics';
@@ -394,7 +398,10 @@ const DaySlotColumn: FC<{ option: any[]; startDate: string }> = memo(
       <CalendarContext.Provider
         value={{
           ...calendar,
-          integrations: option.flatMap((p) => p.integration),
+          integrations: uniqBy(
+            option.flatMap((p) => p.integration),
+            (p) => p.id
+          ),
         }}
       >
         <CalendarColumn getDate={slotDate(startDate, option[0].time)} />
@@ -457,9 +464,9 @@ export const DayView = () => {
       .map((post) => {
         const date = postDates.get(post);
         return {
-          integration: [
-            integrations.find((i) => i.id === post.integration.id)!,
-          ],
+          integration: integrations.filter(
+            (i) => i.id === post.integration.id
+          ),
           image: post?.integration?.picture || '',
           identifier: post?.integration?.providerIdentifier || '',
           id: post?.integration?.id || '',
@@ -992,9 +999,6 @@ export const CalendarColumn: FC<{
         body: JSON.stringify({
           date: getDate.utc().format('YYYY-MM-DDTHH:mm:ss'),
           action,
-          // published posts always confirm via the modal before reaching here;
-          // for QUEUE posts the flag is a no-op on the server
-          ...(action === 'schedule' ? { republish: true } : {}),
         }),
       });
       if (status !== 500) {
@@ -1231,12 +1235,18 @@ export const CalendarColumn: FC<{
               )}
               {display === 'day' && (
                 <div
-                  className={`w-full h-full rounded-[10px] py-[10px] flex-wrap hover:border hover:border-brand flex justify-center items-center gap-[20px] mobile:gap-[12px] opacity-30 grayscale hover:grayscale-0 hover:opacity-100`}
+                  className={`group/day w-full h-full rounded-[10px] py-[10px] flex-wrap hover:border hover:border-brand flex justify-center items-center gap-[20px] mobile:gap-[12px]`}
                 >
+                  {/* the channels are faded until the slot is hovered, a brand
+                      mark can't be: it only shows with the hover (see isBrandMark) */}
                   {integrations.map((selectedIntegrations) => (
                     <div
-                      className="relative"
-                      key={selectedIntegrations.identifier}
+                      className={clsx(
+                        'relative',
+                        !isBrandMark(selectedIntegrations.identifier) &&
+                          'opacity-30 grayscale group-hover/day:grayscale-0 group-hover/day:opacity-100'
+                      )}
+                      key={selectedIntegrations.id}
                     >
                       <div
                         className={clsx(
@@ -1247,26 +1257,22 @@ export const CalendarColumn: FC<{
                           src={
                             selectedIntegrations.picture || '/no-picture.jpg'
                           }
-                          className="rounded-[8px]"
+                          className={clsx(
+                            'rounded-[8px]',
+                            isBrandMark(selectedIntegrations.identifier) &&
+                              'opacity-30 grayscale group-hover/day:grayscale-0 group-hover/day:opacity-100'
+                          )}
                           alt={selectedIntegrations.identifier}
                           width={32}
                           height={32}
                         />
-                        {selectedIntegrations.identifier === 'youtube' ? (
-                          <img
-                            src="/icons/platforms/youtube.svg"
-                            className="absolute z-10 -bottom-[5px] -end-[5px]"
-                            width={20}
-                          />
-                        ) : (
-                          <SafeImage
-                            src={`/icons/platforms/${selectedIntegrations.identifier}.png`}
-                            className="rounded-[8px] absolute z-10 -bottom-[5px] -end-[5px] border border-fifth"
-                            alt={selectedIntegrations.identifier}
-                            width={20}
-                            height={20}
-                          />
-                        )}
+                        <PlatformIcon
+                          identifier={selectedIntegrations.identifier}
+                          size={20}
+                          className="absolute z-10 -bottom-[5px] -end-[5px]"
+                          iconClassName="rounded-[8px] border border-line"
+                          markClassName="bg-surface hidden group-hover/day:flex"
+                        />
                       </div>
                     </div>
                   ))}
@@ -1324,7 +1330,8 @@ const CalendarItem: FC<{
   const statisticsAction = useMemo(() => {
     if (
       (post.integration.providerIdentifier === 'x' && disableXAnalytics) ||
-      !post.releaseId
+      !post.releaseId ||
+      (state !== 'PUBLISHED' && state !== 'ERROR')
     ) {
       return undefined;
     }
@@ -1332,6 +1339,7 @@ const CalendarItem: FC<{
   }, [
     post.integration.providerIdentifier,
     post.releaseId,
+    state,
     disableXAnalytics,
     missingRelease,
     statistics,

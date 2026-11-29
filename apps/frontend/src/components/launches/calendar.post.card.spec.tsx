@@ -28,20 +28,25 @@ import {
 
 const tag = (name: string, color = '') => ({ tag: { name, color } });
 
-const post = (tags: Array<ReturnType<typeof tag>>) =>
+const post = (tags: Array<ReturnType<typeof tag>>, identifier = 'instagram') =>
   ({
     id: 'p1',
     content: '<p>Spring menu is out</p>',
     publishDate: '2099-09-17T10:00:00.000Z',
     state: 'DRAFT',
     intervalInDays: null,
-    integration: { picture: '/pic.jpg', providerIdentifier: 'instagram' },
+    integration: { picture: '/pic.jpg', providerIdentifier: identifier },
     tags,
   } as unknown as CalendarPost);
 
 const mounted: Array<{ unmount: () => void }> = [];
 
-const mount = (tags: Array<ReturnType<typeof tag>>, compact = false) => {
+const mount = (
+  tags: Array<ReturnType<typeof tag>>,
+  compact = false,
+  identifier = 'instagram',
+  isBeforeNow = false
+) => {
   const host = document.createElement('div');
   document.body.appendChild(host);
   const root = createRoot(host);
@@ -49,9 +54,9 @@ const mount = (tags: Array<ReturnType<typeof tag>>, compact = false) => {
   act(() => {
     root.render(
       <CalendarPostCard
-        post={post(tags)}
+        post={post(tags, identifier)}
         state="DRAFT"
-        isBeforeNow={false}
+        isBeforeNow={isBeforeNow}
         compact={compact}
         actions={<button aria-label="Post actions" />}
       />
@@ -148,5 +153,62 @@ describe("the post card's corners", () => {
 
     expect(classes).toContain('mobile:rounded-[8px]');
     expect(classes).not.toContain('mobile:rounded-[10px]');
+  });
+});
+
+// A YouTube channel shows PlatformIcon's official mark: never rounded, dimmed
+// or covered, and at least 20px high, so bigger than the 20px avatar. It sits
+// under the avatar, on the card's own background, and a past post greys the
+// avatar, text and time instead of the whole body.
+describe("the post card's platform mark", () => {
+  const classesOf = (el: Element | null) => (el?.className || '').split(' ');
+  const markOf = (host: HTMLElement) =>
+    host.querySelector('img[src="/icons/platforms/youtube.svg"]')!;
+  const avatarOf = (host: HTMLElement) =>
+    host.querySelector('img[src="/pic.jpg"]')!;
+
+  it('puts the YouTube mark under the avatar, unrounded', () => {
+    const host = mount([], false, 'youtube');
+    const column = avatarOf(host).parentElement!;
+
+    expect(classesOf(column)).toEqual(
+      expect.arrayContaining(['flex', 'flex-col', 'items-start'])
+    );
+    expect(column.contains(markOf(host))).toBe(true);
+    expect(classesOf(markOf(host).parentElement)).not.toContain('absolute');
+    expect(classesOf(markOf(host))).not.toContain('rounded-[8px]');
+  });
+
+  it('shows no mark on the compact phone card', () => {
+    const host = mount([], true, 'youtube');
+
+    expect(classesOf(markOf(host).parentElement)).toContain('mobile:hidden');
+  });
+
+  it('greys the avatar of a past YouTube post, not the body, and uses the inactive mark', () => {
+    const host = mount([], false, 'youtube', true);
+
+    expect(classesOf(avatarOf(host))).toContain('!grayscale');
+    expect(classesOf(body(host))).not.toContain('!grayscale');
+    expect(
+      host.querySelector('img[src="/icons/platforms/youtube-white.svg"]')
+    ).not.toBeNull();
+    expect(
+      host.querySelector('img[src="/icons/platforms/youtube.svg"]')
+    ).toBeNull();
+  });
+
+  it('keeps the badge on the avatar and the whole past body grey for other platforms', () => {
+    const host = mount([], false, 'instagram', true);
+    const badge = host.querySelector(
+      'img[src="/icons/platforms/instagram.png"]'
+    )!;
+
+    expect(classesOf(badge)).toEqual(
+      expect.arrayContaining(['rounded-[8px]', 'border-fifth'])
+    );
+    expect(classesOf(badge)).toContain('absolute');
+    expect(classesOf(body(host))).toContain('!grayscale');
+    expect(classesOf(avatarOf(host))).not.toContain('!grayscale');
   });
 });

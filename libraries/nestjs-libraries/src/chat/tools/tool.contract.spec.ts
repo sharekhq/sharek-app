@@ -75,8 +75,12 @@ import { ChatgptToolsService } from '@gitroom/nestjs-libraries/chat/chatgpt/chat
 
 // Every constructor argument gets the same stub; no tool takes more than three
 // (IntegrationTriggerTool). The real VideoManager lists the video types this
-// install configured, so generateVideoTool's list is pinned to one fake.
-const stub = { getAllVideos: () => [{ title: 'Fake Provider' }] };
+// install configured, so generateVideoTool's list is pinned to one fake, and
+// integrationConnectTool's platform list to two.
+const stub = {
+  getAllVideos: () => [{ title: 'Fake Provider' }],
+  getLinkableSocialsIntegrations: () => ['x', 'linkedin'],
+};
 
 // Keyed by name, as LoadToolsService.loadTools keys them: the key is the tool
 // name a client sees. available() is not applied, so every tool is pinned.
@@ -102,11 +106,15 @@ describe('the MCP tool contracts', () => {
       'generateVideoOptions',
       'generateVideoTool',
       'groupList',
+      'integrationAnalyticsTool',
+      'integrationConnectTool',
       'integrationList',
       'integrationSchedulePostTool',
       'integrationSchema',
       'mediaListTool',
       'mediaStatusTool',
+      'postAnalyticsTool',
+      'postAttachmentsTool',
       'postSettingsTool',
       'postsListTool',
       'triggerTool',
@@ -147,6 +155,10 @@ const claudeHiddenTools = [
   'clippingTool',
   'clippingStatusTool',
   'clippingWidgetTicketTool',
+  'integrationConnectTool',
+  'integrationAnalyticsTool',
+  'postAnalyticsTool',
+  'postAttachmentsTool',
 ];
 
 describe('the Claude connection', () => {
@@ -202,10 +214,14 @@ describe('the self-hosted connection', () => {
       'generateVideoOptions',
       'generateVideoTool',
       'groupList',
+      'integrationAnalyticsTool',
+      'integrationConnectTool',
       'integrationList',
       'integrationSchedulePostTool',
       'integrationSchema',
       'mediaListTool',
+      'postAnalyticsTool',
+      'postAttachmentsTool',
       'postSettingsTool',
       'postsListTool',
       'triggerTool',

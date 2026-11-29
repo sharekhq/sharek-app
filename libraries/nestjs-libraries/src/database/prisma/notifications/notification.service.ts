@@ -111,6 +111,22 @@ export class NotificationService {
     await this._emailService.sendEmail(to, subject, html, 'top', replyTo);
   }
 
+  // The team's own mail (feedback, refunds, new agencies). It never throws,
+  // because the action it reports on has already happened.
+  async sendInternalEmail(subject: string, html: string, replyTo?: string) {
+    const to = process.env.INTERNAL_EMAIL_ADDRESS;
+    if (!to) {
+      console.log('INTERNAL_EMAIL_ADDRESS not found in environment variables');
+      return;
+    }
+
+    try {
+      await this.sendEmail(to, subject, html, replyTo);
+    } catch (err) {
+      console.error('Failed to send the internal email', subject, err);
+    }
+  }
+
   hasEmailProvider() {
     return this._emailService.hasProvider();
   }

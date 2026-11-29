@@ -22,6 +22,7 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import {
   CustomVariables,
   useAddProvider,
+  useExtensionConnect,
 } from '@gitroom/frontend/components/launches/add.provider.component';
 import { PostActionsMenu } from '@gitroom/frontend/components/launches/post.actions.menu';
 import { Check } from '@gitroom/frontend/components/launches/tags.component';
@@ -34,7 +35,10 @@ import { customerHue } from '@gitroom/frontend/components/launches/helpers/custo
 import { platformLabel } from '@gitroom/frontend/components/launches/helpers/platform-label';
 import { NoChannelsIllustration } from '@gitroom/frontend/components/launches/no-channels.illustration';
 import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
-import SafeImage from '@gitroom/react/helpers/safe.image';
+import {
+  isBrandMark,
+  PlatformIcon,
+} from '@gitroom/frontend/components/ui/platform.icon.component';
 
 // A channel as GET /integrations/list gives it: the fields the list reads
 // (data-model.md), and the Brands page.
@@ -49,6 +53,7 @@ export interface Channel {
   refreshNeeded?: boolean;
   inBetweenSteps?: boolean;
   isCustomFields?: boolean;
+  isChromeExtension?: boolean;
   customFields?: ComponentProps<typeof CustomVariables>['variables'];
   customer?: { id?: string; name?: string } | null;
 }
@@ -159,11 +164,16 @@ export const useReconnectChannel = () => {
   const router = useRouter();
   const modal = useModals();
   const t = useT();
+  const extensionConnect = useExtensionConnect();
   return useCallback(
     (
         integration: Pick<
           Channel,
-          'identifier' | 'internalId' | 'isCustomFields' | 'customFields'
+          | 'identifier'
+          | 'internalId'
+          | 'isCustomFields'
+          | 'isChromeExtension'
+          | 'customFields'
         >
       ) =>
       async () => {
@@ -180,6 +190,13 @@ export const useReconnectChannel = () => {
                 variables={integration.customFields || []}
               />
             ),
+          });
+          return;
+        }
+
+        if (integration.isChromeExtension) {
+          await extensionConnect(integration.identifier, {
+            refresh: integration.internalId,
           });
           return;
         }
@@ -217,44 +234,48 @@ const LINK = clsx(
 );
 
 // The channel's picture with its platform's badge, moved from the calendar's
-// old rail with its YouTube branch, at the list's 16px (C13). Decoration: it
-// sits only in a row's main button, which the channel's name already names.
-export const ChannelPicture: FC<{ channel: Channel; className?: string }> = ({
-  channel,
-  className,
-}) => (
-  <span
-    className={clsx(
-      'relative gap-[6px] flex justify-center items-center flex-none',
-      className
-    )}
-  >
-    <ImageWithFallback
-      fallbackSrc={'/no-picture.jpg'}
-      src={channel.picture || '/no-picture.jpg'}
-      className="rounded-[8px] min-w-[36px] min-h-[36px]"
-      alt=""
-      width={36}
-      height={36}
-    />
-    {channel.identifier === 'youtube' ? (
-      <img
-        src="/icons/platforms/youtube.svg"
-        className="absolute z-10 bottom-[5px] -end-[5px]"
+// old rail, at the list's 16px (C13). Decoration: it sits only in a row's main
+// button, which the channel's name already names. A brand mark (YouTube's)
+// can't be dimmed, so there `className` dims the picture alone and the mark
+// takes its inactive version (see isBrandMark); on its 36px picture it stays
+// on the corner, as on the calendar's day view.
+export const ChannelPicture: FC<{
+  channel: Channel;
+  className?: string;
+  inactive?: boolean;
+}> = ({ channel, className, inactive }) => {
+  const brandMark = isBrandMark(channel.identifier);
+  return (
+    <span
+      className={clsx(
+        'relative gap-[6px] flex justify-center items-center flex-none',
+        !brandMark && className
+      )}
+    >
+      <ImageWithFallback
+        fallbackSrc={'/no-picture.jpg'}
+        src={channel.picture || '/no-picture.jpg'}
+        className={clsx(
+          'rounded-[8px] min-w-[36px] min-h-[36px]',
+          brandMark && className
+        )}
         alt=""
-        width={16}
+        width={36}
+        height={36}
       />
-    ) : (
-      <SafeImage
-        src={`/icons/platforms/${channel.identifier}.png`}
-        className="rounded-[8px] absolute z-10 bottom-[5px] -end-[5px] border border-fifth"
-        alt=""
-        width={16}
-        height={16}
-      />
-    )}
-  </span>
-);
+      <span aria-hidden="true">
+        <PlatformIcon
+          identifier={channel.identifier}
+          size={16}
+          inactive={inactive}
+          className="absolute z-10 bottom-[5px] -end-[5px]"
+          iconClassName="rounded-[8px] border border-fifth"
+          markClassName="bg-surface"
+        />
+      </span>
+    </span>
+  );
+};
 
 // A row: the picture, the name in its own direction, and a second line with
 // the first state that applies, else the platform (data-model.md). Collapsed,
@@ -359,6 +380,7 @@ const ChannelRow: FC<{
       <ChannelPicture
         channel={channel}
         className={clsx(dimmed && 'grayscale', !usable && 'opacity-50')}
+        inactive={!usable}
       />
       {!collapsed && (
         <span className="flex-1 min-w-0 flex flex-col gap-[1px]">

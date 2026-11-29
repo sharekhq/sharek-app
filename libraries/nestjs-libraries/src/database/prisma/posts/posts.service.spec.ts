@@ -38,6 +38,7 @@ jest.mock('isomorphic-dompurify', () => ({
   default: { sanitize: jest.fn(), addHook: jest.fn() },
 }));
 
+import { NotFoundException } from '@nestjs/common';
 import { createServer, Server } from 'http';
 import { AddressInfo } from 'net';
 import { PostsService } from './posts.service';
@@ -449,6 +450,64 @@ describe('PostsService.createPost, one request for several channels', () => {
       '2026-10-22T09:15:00',
     ]);
     expect(calls[1][8]).toBe(calls[0][8]);
+  });
+});
+
+describe('PostsService.createPost, a post id of another organization', () => {
+  type Body = Parameters<PostsService['createPost']>[1];
+
+  const save = async (othersCount: number) => {
+    const createOrUpdatePost = jest
+      .fn()
+      .mockResolvedValue({ posts: [{ id: 'post-1', state: 'QUEUE' }] });
+    const countPostsOfOtherOrganizations = jest
+      .fn()
+      .mockResolvedValue(othersCount);
+    const { service } = makeService({
+      repository: { createOrUpdatePost, countPostsOfOtherOrganizations },
+      integrationManager: { getSocialIntegration: () => ({}) },
+    });
+    jest.spyOn(service, 'startWorkflow').mockResolvedValue(undefined);
+
+    const saved = service.createPost(
+      'org-1',
+      {
+        type: 'update',
+        shortLink: false,
+        date: '2026-11-01T10:00:00',
+        tags: [],
+        posts: [
+          {
+            integration: { id: 'int-1' },
+            value: [{ id: 'post-9', content: '<p>x</p>', image: [] }],
+            settings: { __type: 'instagram' },
+          },
+        ],
+      } as unknown as Body,
+      'WEB'
+    );
+
+    return { saved, createOrUpdatePost, countPostsOfOtherOrganizations };
+  };
+
+  it('is refused with not found, and nothing is written', async () => {
+    const { saved, createOrUpdatePost, countPostsOfOtherOrganizations } =
+      await save(1);
+
+    await expect(saved).rejects.toBeInstanceOf(NotFoundException);
+    expect(countPostsOfOtherOrganizations).toHaveBeenCalledWith('org-1', [
+      'post-9',
+    ]);
+    expect(createOrUpdatePost).not.toHaveBeenCalled();
+  });
+
+  it('still saves an id that no other organization holds', async () => {
+    const { saved, createOrUpdatePost } = await save(0);
+
+    await expect(saved).resolves.toEqual([
+      { postId: 'post-1', integration: 'int-1' },
+    ]);
+    expect(createOrUpdatePost).toHaveBeenCalledTimes(1);
   });
 });
 

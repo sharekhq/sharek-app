@@ -16,6 +16,7 @@ import { PostActionsMenu } from '@gitroom/frontend/components/launches/post.acti
 import { isUsable } from '@gitroom/frontend/components/launches/channel.panel';
 import { CheckmarkIcon } from '@gitroom/frontend/components/ui/icons';
 import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
+import { isBrandMark } from '@gitroom/frontend/components/ui/platform.icon.component';
 import { buttonClassName } from '@gitroom/react/form/button';
 import {
   SWITCH_GROUP,
@@ -417,7 +418,11 @@ export const Filters: FC<{
             {calendar.integrations.slice(0, 3).map((integration, index) => (
               <ImageWithFallback
                 key={integration.id}
-                fallbackSrc={`/icons/platforms/${integration.identifier}.png`}
+                fallbackSrc={
+                  isBrandMark(integration.identifier)
+                    ? '/no-picture.jpg'
+                    : `/icons/platforms/${integration.identifier}.png`
+                }
                 src={integration.picture}
                 className={clsx(
                   'rounded-full border-2 border-btnSimple',

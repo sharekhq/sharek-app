@@ -51,6 +51,8 @@ describe('the OAuth MCP root routes in the container nginx', () => {
     // OpenAI's domain check for the ChatGPT plugin, answered when
     // OPENAI_APP_CHALLANGE is set
     '/.well-known/openai-apps-challenge',
+    // Muse's domain check for its listing, answered when MUSE_CHALLENGE is set
+    '/.well-known/muse-challenge/x',
   ])('sends %s to the backend with its path unchanged', (uri) => {
     // No URI part on proxy_pass, so nginx forwards the request path as it came
     expect(matching(uri)?.proxyPass).toBe('http://localhost:3000');

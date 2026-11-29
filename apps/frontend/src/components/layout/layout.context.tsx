@@ -113,6 +113,12 @@ function LayoutContextInner(params: { children: ReactNode }) {
       }
 
       if (response?.headers?.get('reload')) {
+        // a stale org or impersonation was refused, the backend can't clear
+        // cookies set here
+        if (response.status === 403 && !isSecured) {
+          setCookie('showorg', '', -10);
+          setCookie('impersonate', '', -10);
+        }
         window.location.reload();
         return true;
       }
@@ -135,7 +141,7 @@ function LayoutContextInner(params: { children: ReactNode }) {
           await deleteDialog(
             i18next.t(
               'trial_feature_unavailable',
-              "This feature is not available during the trial. You can end the trial now: your plan's first payment is charged today instead of at the end of the trial."
+              "This feature is not available during the trial. You can end the trial now: your plan's first payment is charged today instead of at the end of the trial. Only an admin or the super admin of the organization can end the trial and pay."
             ),
             i18next.t('finish_trial_charge_me_now', 'End trial and pay now'),
             i18next.t('trial', 'Trial')

@@ -40,7 +40,10 @@ const REACHABLE: { section: Sections; message?: string }[] = [
   // depends on it.
   { section: Sections.AI },
   { section: Sections.TEAM_MEMBERS },
-  { section: Sections.ADMIN },
+  {
+    section: Sections.ADMIN,
+    message: 'Only an admin of this organization can do this.',
+  },
 ];
 
 const caught = (payload: {
@@ -51,7 +54,10 @@ const caught = (payload: {
   const json = jest.fn();
   const status = jest.fn().mockReturnValue({ json });
   const host = {
-    switchToHttp: () => ({ getResponse: () => ({ status }) }),
+    switchToHttp: () => ({
+      getResponse: () => ({ status }),
+      getRequest: () => ({}),
+    }),
   } as any;
 
   new SubscriptionExceptionFilter().catch(

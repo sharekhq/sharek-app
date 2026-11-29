@@ -84,8 +84,7 @@ export class AgenciesService {
 
   async createAgency(user: User, body: CreateAgencyDto) {
     const agency = await this._agenciesRepository.createAgency(user, body);
-    await this._notificationService.sendEmail(
-      process.env.EMAIL_FROM_ADDRESS!,
+    await this._notificationService.sendInternalEmail(
       'New agency created',
       `
 <html lang="en">
@@ -210,7 +209,8 @@ export class AgenciesService {
 </body>
 
 </html>
-    `
+    `,
+      user.email
     );
     return agency;
   }

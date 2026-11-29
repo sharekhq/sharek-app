@@ -6,6 +6,11 @@ jest.mock('@gitroom/frontend/components/new-launch/store', () => ({
   useLaunchStore: (select: (state: { current: string }) => unknown) =>
     select({ current: 'global' }),
 }));
+// Scenery: the preview reads its title and privacy status from the settings form.
+jest.mock('react-hook-form', () => ({ useWatch: () => [] }));
+jest.mock('@gitroom/frontend/components/launches/helpers/use.values', () => ({
+  useSettings: () => ({ control: undefined }),
+}));
 // Scenery: the English fallbacks stand in for the locale files.
 jest.mock('@gitroom/react/translation/get.transation.service.client', () => ({
   useT: () => (key: string, fallback?: string) => fallback ?? key,

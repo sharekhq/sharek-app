@@ -97,6 +97,21 @@ describe('IntegrationManager catalog filters', () => {
   });
 });
 
+// A connect link, and the MCP connect tool, offer only the channels Sharek lists.
+describe('IntegrationManager.getLinkableSocialsIntegrations', () => {
+  it('offers only the allow-listed providers', async () => {
+    const identifiers = await withEnv(
+      { SHAREK_LISTED_PROVIDERS: 'tiktok,x', HIDDEN_PROVIDERS: undefined },
+      async () => new IntegrationManager().getLinkableSocialsIntegrations()
+    );
+
+    expect(identifiers.length).toBeGreaterThan(0);
+    expect(
+      identifiers.filter((identifier) => !['tiktok', 'x'].includes(identifier))
+    ).toEqual([]);
+  });
+});
+
 // POST /integrations/function runs a provider method by name with the
 // channel's stored token as its first argument (CVE-2026-115931), so only @Tool
 // methods and the ones marked @DashboardFunction may run that way.

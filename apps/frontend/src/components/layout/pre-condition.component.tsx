@@ -14,7 +14,7 @@ export const PreConditionComponentModal: FC = () => {
       <div className="whitespace-pre-line">
         {t(
           'channel_connected_to_another_account',
-          "This social channel was previously connected to another Sharek account.\nTo connect it during your trial, you can end the trial now: your plan's first payment is charged today instead of at the end of the trial, and nothing extra is added.\n\n** Please note this payment is final and not refundable."
+          "This social channel was previously connected to another Sharek account.\nTo connect it during your trial, you can end the trial now: your plan's first payment is charged today instead of at the end of the trial, and nothing extra is added.\n\n** Please note this payment is final and not refundable.\nOnly an admin or the super admin of the organization can end the trial and pay."
         )}
       </div>
       <div className="flex gap-[2px] justify-center">

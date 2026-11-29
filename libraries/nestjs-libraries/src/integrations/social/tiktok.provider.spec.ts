@@ -392,9 +392,11 @@ describe('TiktokProvider, a video stored on disk', () => {
 
   it('reads a chunk of a file inside it', async () => {
     const read: Buffer[] = [];
-    for await (const part of await chunk(path.join(uploads, 'video.mp4'))) {
-      read.push(part as Buffer);
+    const { body, release } = await chunk(path.join(uploads, 'video.mp4'));
+    for await (const part of body as AsyncIterable<Buffer>) {
+      read.push(part);
     }
+    release();
 
     expect(Buffer.concat(read).toString()).toBe('vid');
   });

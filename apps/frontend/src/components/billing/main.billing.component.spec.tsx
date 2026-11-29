@@ -55,11 +55,14 @@ jest.mock('swr', () => ({
 // The cancel flow asks for feedback in a modal; the double answers it at once.
 jest.mock('@gitroom/frontend/components/layout/new-modal', () => ({
   useModals: () => ({
-    openModal: ({ children }: OpenedModal) =>
-      children.props.proceed?.('the feedback the customer typed in'),
+    openModal: ({ children }: OpenedModal) => {
+      mockOpenedModal = children;
+      children.props.proceed?.('the feedback the customer typed in');
+    },
     closeAll: jest.fn(),
   }),
 }));
+let mockOpenedModal: OpenedModal['children'] | undefined;
 const mockDeleteDialog = jest.fn();
 jest.mock('@gitroom/react/helpers/delete.dialog', () => ({
   deleteDialog: (...args: unknown[]) => mockDeleteDialog(...args),
@@ -139,7 +142,11 @@ jest.mock('@gitroom/frontend/components/billing/finish.trial', () => ({
 jest.mock('@gitroom/frontend/components/layout/logout.component', () => ({
   LogoutComponent: () => <span data-logout />,
 }));
-jest.mock('@gitroom/react/form/textarea', () => ({ Textarea: () => null }));
+jest.mock('@gitroom/react/form/textarea', () => ({
+  Textarea: ({ maxLength }: { maxLength?: number }) => (
+    <textarea maxLength={maxLength} />
+  ),
+}));
 
 import { MainBillingComponent } from '@gitroom/frontend/components/billing/main.billing.component';
 import {
@@ -356,6 +363,40 @@ describe('Cancel subscription', () => {
     ]);
   });
 
+  it('sends the cancellation with the feedback the customer typed', async () => {
+    mockCancelResponse = () => new Response(JSON.stringify({ id: 'x' }));
+    const host = await render(SUB);
+
+    await click(host, 'Cancel subscription');
+
+    const call = mockFetch.mock.calls.find(
+      ([url]) => url === '/billing/cancel'
+    ) as unknown as [string, { body: string }];
+    expect(JSON.parse(call[1].body)).toEqual({
+      cancel: true,
+      feedback: 'the feedback the customer typed in',
+    });
+  });
+
+  // The server refuses a longer answer, which would fail the cancellation.
+  it('stops the feedback box at 2000 characters', async () => {
+    mockCancelResponse = () => new Response(JSON.stringify({ id: 'x' }));
+    const host = await render(SUB);
+    await click(host, 'Cancel subscription');
+
+    const box = document.createElement('div');
+    document.body.appendChild(box);
+    const root = createRoot(box);
+    mounted.push(root);
+    await act(async () => {
+      root.render(mockOpenedModal);
+    });
+
+    expect(box.querySelector('textarea')!.getAttribute('maxlength')).toBe(
+      '2000'
+    );
+  });
+
   // A comped plan has no Stripe subscription, so the server refuses with a 400.
   it('shows an error and never a success when the request is refused', async () => {
     mockCancelResponse = () =>
@@ -371,7 +412,7 @@ describe('Cancel subscription', () => {
 
     expect(toasts()).toEqual([
       [
-        'Your subscription could not be changed. Please try again, or contact support if this keeps happening.',
+        'We could not cancel your subscription. Please try again or contact support.',
         'warning',
       ],
     ]);
@@ -775,10 +816,10 @@ describe('ending the trial early', () => {
     mockDeleteDialog.mockResolvedValue(false);
     const host = await render(subscription('TEAM'));
 
-    await click(host, 'End trial');
+    await click(host, 'End trial and pay now');
 
     expect(mockDeleteDialog).toHaveBeenCalledWith(
-      "Ending the trial charges your plan's first payment today instead of at the end of the trial. Nothing extra is added. Continue?",
+      "Ending the trial charges your plan's first payment today instead of at the end of the trial. Continue?",
       'End trial and pay now',
       'Trial'
     );
@@ -787,7 +828,7 @@ describe('ending the trial early', () => {
   it('is offered only during a trial', async () => {
     const host = await render(subscription('TEAM'));
 
-    expect(host.textContent).not.toContain('End trial');
+    expect(host.textContent).not.toContain('End trial and pay now');
   });
 });
 
@@ -922,11 +963,15 @@ describe("Sharek's style", () => {
     );
   });
 
-  it('draws Downgrade, Update payment method and End trial in the large secondary look', async () => {
+  it('draws Downgrade, Update payment method and End trial and pay now in the large secondary look', async () => {
     mockUser = { ...mockUser, isTrailing: true };
     const host = await render(subscription('TEAM'));
 
-    for (const label of ['Downgrade', 'Update payment method', 'End trial']) {
+    for (const label of [
+      'Downgrade',
+      'Update payment method',
+      'End trial and pay now',
+    ]) {
       expect(own(button(host, label))).toEqual(
         expect.arrayContaining(look('secondary', 'large'))
       );

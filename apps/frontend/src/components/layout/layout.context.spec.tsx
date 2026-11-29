@@ -136,6 +136,47 @@ describe('the request interceptor signing a session out', () => {
   });
 });
 
+describe('the request interceptor, a stale org or impersonation cookie', () => {
+  // The backend answers 403 with `reload` when the selected org or the
+  // impersonated user is gone. It can't clear cookies set in the browser, so
+  // the app does, then reloads; this is not a sign-out.
+  const refused = () =>
+    new Response(null, { status: 403, headers: { reload: 'true' } });
+  const reload = jest.fn();
+
+  beforeEach(() => {
+    reload.mockReset();
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: {
+        href: 'http://localhost/launches',
+        pathname: '/launches',
+        reload,
+      },
+    });
+  });
+
+  it('reloads without signing out', async () => {
+    await intercept(refused());
+
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(reset).not.toHaveBeenCalled();
+    expect(window.location.href).toBe('http://localhost/launches');
+  });
+
+  it('clears both cookies first on an install that is not secured', async () => {
+    variables.isSecured = false;
+    document.cookie = 'showorg=org-gone;path=/';
+    document.cookie = 'impersonate=user-gone;path=/';
+
+    await intercept(refused());
+
+    expect(document.cookie).not.toContain('showorg');
+    expect(document.cookie).not.toContain('impersonate');
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('the trial-blocked answer (406)', () => {
   // The dialog says the plan's first payment is taken today and nothing extra is added.
   it('offers to end the trial in the new words', async () => {

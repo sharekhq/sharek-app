@@ -11,6 +11,7 @@ import { continueProviderList } from '@gitroom/frontend/components/new-launch/pr
 import { IntegrationContext } from '@gitroom/frontend/components/launches/helpers/use.integration';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
+import { ToolTip } from '@gitroom/frontend/components/layout/top.tip';
 
 interface TwoStepState {
   integrationId: string;
@@ -45,7 +46,9 @@ export const ContinueIntegration: FC<{
       if (returnURL) {
         // If returnURL exists, always redirect to it with the path params
         const params = path.includes('?') ? path.split('?')[1] : '';
-        push(params ? `${returnURL}?${params}` : returnURL);
+        // a returnURL of the public API may carry its own query string
+        const separator = returnURL.includes('?') ? '&' : '?';
+        push(params ? `${returnURL}${separator}${params}` : returnURL);
       } else if (logged) {
         // If logged in without returnURL, use normal navigation
         push(path);
@@ -232,10 +235,23 @@ export const ContinueIntegration: FC<{
           ? `/integrations/provider/${twoStepState.integrationId}/connect`
           : `/integrations/public/provider/${twoStepState.integrationId}/connect`;
 
-        const response = await fetch(endpoint, {
+        const body = JSON.stringify({ ...modifiedParams, ...data });
+        let response = await fetch(endpoint, {
           method: 'POST',
-          body: JSON.stringify({ ...modifiedParams, ...data }),
+          body,
         });
+
+        // Logged into another organization than the one the channel is added
+        // to (a connect link or an invite link): save it by the connection state
+        if (logged && response.status === HttpStatusCode.NotFound) {
+          response = await fetch(
+            `/integrations/public/provider/${twoStepState.integrationId}/connect`,
+            {
+              method: 'POST',
+              body,
+            }
+          );
+        }
 
         if (
           response.status !== HttpStatusCode.Ok &&
@@ -325,6 +341,7 @@ export const ContinueIntegration: FC<{
   if (twoStepState && Provider) {
     return (
       <div className="flex flex-1 items-center justify-center text-newTextColor relative overflow-hidden">
+        <ToolTip />
         {/* Content */}
         <div className="relative z-10 w-full max-w-[550px] mx-auto px-[20px]">
           <div className="bg-newBgColorInner border border-newTableBorder shadow-soft rounded-[16px] p-[32px] flex flex-col gap-[24px]">
@@ -367,6 +384,19 @@ export const ContinueIntegration: FC<{
                 existingId={[]}
                 initialData={twoStepState.pages}
                 isSaving={isSaving}
+                onBack={
+                  logged || twoStepState.returnURL
+                    ? () =>
+                        navigateOrShow(
+                          '/launches',
+                          twoStepState.returnURL,
+                          i18next.t(
+                            'channel_setup_cancelled',
+                            'Channel setup cancelled'
+                          )
+                        )
+                    : undefined
+                }
               />
             </IntegrationContext.Provider>
           </div>

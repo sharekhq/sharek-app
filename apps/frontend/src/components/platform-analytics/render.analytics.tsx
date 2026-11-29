@@ -163,8 +163,8 @@ const EmptyState: FC<{ onRefresh: () => void }> = ({ onRefresh }) => {
       </div>
       <p className="text-[15px] text-newTableText text-center mb-[12px]">
         {t(
-          'this_channel_needs_to_be_refreshed',
-          'This channel needs to be refreshed to display analytics'
+          'no_analytics_to_show_for_this_channel',
+          'No analytics to show for this channel. If you expected to see data, try reconnecting the channel.'
         )}
       </p>
       <button

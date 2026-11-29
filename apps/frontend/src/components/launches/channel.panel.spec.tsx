@@ -25,6 +25,8 @@ const mockPush = jest.fn();
 const mockOpenModal = jest.fn();
 // What each Add Channel or Invite a customer that was chosen was built with.
 const mockOpened: unknown[][] = [];
+// What the extension connect callback was called with.
+const mockExtensionConnect = jest.fn();
 const mockUseAddProvider = jest.fn(
   (...args: unknown[]) =>
     () =>
@@ -70,6 +72,7 @@ jest.mock(
   '@gitroom/frontend/components/launches/add.provider.component',
   () => ({
     useAddProvider: (...args: unknown[]) => mockUseAddProvider(...args),
+    useExtensionConnect: () => mockExtensionConnect,
     CustomVariables: () => null,
   })
 );
@@ -136,6 +139,7 @@ type Channel = {
   refreshNeeded: boolean;
   inBetweenSteps: boolean;
   isCustomFields?: boolean;
+  isChromeExtension?: boolean;
   customFields?: ComponentProps<typeof CustomVariables>['variables'];
   customer: { id: string; name: string } | null;
 };
@@ -932,9 +936,11 @@ describe('the rows', () => {
     const fallback = src('بيت القهوة', '/no-picture.jpg');
     expect(fallback?.getAttribute('width')).toBe('36');
     expect(fallback?.getAttribute('height')).toBe('36');
-    expect(
-      src('بيت القهوة', '/icons/platforms/youtube.svg')?.getAttribute('width')
-    ).toBe('16');
+    // the official mark is never under 20px high, so wider than the 16px
+    // badge, and unrounded
+    const mark = src('بيت القهوة', '/icons/platforms/youtube.svg');
+    expect(parseFloat(mark!.style.height)).toBeGreaterThanOrEqual(20);
+    expect(classes(mark!)).not.toContain('rounded-[8px]');
   });
 
   // The ellipsis is drawn at the end of the box that cuts the text, in that
@@ -1133,6 +1139,35 @@ describe('Reconnect and Finish setup (R4)', () => {
       { method: 'GET' }
     );
     expect(window.location.href).toBe('https://auth.example/connect');
+    expect(mockExtensionConnect).not.toHaveBeenCalled();
+  });
+
+  // An extension channel has no OAuth URL either: it reconnects through the
+  // browser extension, as the calendar's refreshChannel does upstream.
+  it('reconnects an extension channel through the extension, not the OAuth URL', async () => {
+    let reconnect: ReturnType<typeof useReconnectChannel> | undefined;
+    const Probe = () => {
+      reconnect = useReconnectChannel();
+      return null;
+    };
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    mounted.push(root);
+    await act(async () => {
+      root.render(<Probe />);
+    });
+
+    await act(async () => {
+      await reconnect!(
+        channel('ext', { identifier: 'skool', isChromeExtension: true })
+      )();
+    });
+
+    expect(mockExtensionConnect).toHaveBeenCalledWith('skool', {
+      refresh: 'internal-ext',
+    });
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 });
 
@@ -1243,7 +1278,13 @@ describe("the controls' names (walk 2)", () => {
       });
       const pictures = Array.from(host.querySelectorAll('img'));
       expect(pictures).toHaveLength(ROWS.length * 2);
-      pictures.forEach((img) => expect(img.getAttribute('alt')).toBe(''));
+      // the platform's mark names itself, so it is hidden from the name
+      pictures.forEach((img) =>
+        expect(
+          img.getAttribute('alt') === '' ||
+            !!img.closest('[aria-hidden="true"]')
+        ).toBe(true)
+      );
       // the Check beside an open row is the look of its checkbox, not another
       expect(host.querySelectorAll('[role="checkbox"]')).toHaveLength(
         ROWS.length
@@ -3492,5 +3533,67 @@ describe('the hint on Analytics (FR-007)', () => {
     expect(closestWith(hint[0], 'text-muted')).not.toBeNull();
     expect(leaf(host, 'channel_hint_calendar')).toHaveLength(0);
     expect(leaf(host, 'channel_hint_samy')).toHaveLength(0);
+  });
+});
+
+// YouTube's mark is never dimmed, rounded or covered (research R12): a hidden
+// or disabled YouTube row dims its picture alone, and the mark is the
+// monochrome one. Other platforms dim, badge included, as before.
+describe('the YouTube mark on a dimmed row (FR-013)', () => {
+  const YT: Channel[] = [
+    channel('yt', { name: 'Qahwa TV', identifier: 'youtube' }),
+    channel('yt-off', {
+      name: 'Qahwa Archive',
+      identifier: 'youtube',
+      disabled: true,
+    }),
+    channel('ig', { name: 'Lamsa Studio' }),
+  ];
+  const imgs = (name: string) =>
+    Array.from(mainButton(name).querySelectorAll('img'));
+  const markOf = (name: string) =>
+    imgs(name).filter((img) => /youtube(-white|-black)?\.svg$/.test(img.src));
+  const dimmedAbove = (el: Element, name: string, cls: string) =>
+    chain(el, rowOf(name)).filter((n) => has(n, cls));
+
+  it('dims the picture of a hidden YouTube row, not a wrapper of the mark, and shows the full-colour mark', async () => {
+    await render(YT, { selected: ['yt-off', 'ig'] });
+    const [mark] = markOf('Qahwa TV');
+    const picture = pictureOf('Qahwa TV', YT);
+
+    expect(has(picture, 'grayscale')).toBe(true);
+    expect(dimmedAbove(mark, 'Qahwa TV', 'grayscale')).toEqual([]);
+    expect(mark.getAttribute('src')).toBe('/icons/platforms/youtube.svg');
+  });
+
+  it('dims the picture of a disabled YouTube row, not a wrapper of the mark, and shows the monochrome mark', async () => {
+    await render(YT);
+    const marks = markOf('Qahwa Archive');
+    const picture = pictureOf('Qahwa Archive', YT);
+
+    expect(has(picture, 'opacity-50')).toBe(true);
+    marks.forEach((mark) => {
+      expect(dimmedAbove(mark, 'Qahwa Archive', 'opacity-50')).toEqual([]);
+    });
+    expect(marks.map((m) => m.getAttribute('src'))).toEqual(
+      expect.arrayContaining([
+        '/icons/platforms/youtube-white.svg',
+        '/icons/platforms/youtube-black.svg',
+      ])
+    );
+    expect(
+      marks.some(
+        (m) => m.getAttribute('src') === '/icons/platforms/youtube.svg'
+      )
+    ).toBe(false);
+  });
+
+  it('dims another platform with its badge, as before', async () => {
+    await render(YT, { selected: ['yt', 'yt-off'] });
+    const badge = imgs('Lamsa Studio').find((img) =>
+      img.src.endsWith('/icons/platforms/instagram.png')
+    )!;
+
+    expect(dimmedAbove(badge, 'Lamsa Studio', 'grayscale').length).toBe(1);
   });
 });

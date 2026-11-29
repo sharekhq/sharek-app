@@ -92,6 +92,12 @@ export const startMcp = async (app: INestApplication) => {
     'clippingTool',
     'clippingStatusTool',
     'clippingWidgetTicketTool',
+    // new since the Claude directory review was submitted: they stay off the
+    // reviewed endpoint until that review ends, then leave this list
+    'integrationConnectTool',
+    'integrationAnalyticsTool',
+    'postAnalyticsTool',
+    'postAttachmentsTool',
   ];
   const withoutClaudeHidden = <T extends Record<string, unknown>>(source: T) =>
     Object.fromEntries(
@@ -307,6 +313,21 @@ export const startMcp = async (app: INestApplication) => {
     app.use('/.well-known/openai-apps-challenge', (req: Request, res: Response) => {
       res.setHeader('Content-Type', 'text/plain');
       res.send(process.env.OPENAI_APP_CHALLANGE);
+    });
+  }
+
+  // Muse connector verification: the challenge token is both the last path
+  // segment and the value of the plain-text file
+  const museChallenge = process.env.MUSE_CHALLENGE?.trim();
+  if (museChallenge) {
+    app.use('/.well-known/muse-challenge', (req: Request, res: Response, next: () => void) => {
+      if (req.path !== `/${museChallenge}`) {
+        next();
+        return;
+      }
+
+      res.setHeader('Content-Type', 'text/plain');
+      res.send(`muse-challenge=${museChallenge}`);
     });
   }
 

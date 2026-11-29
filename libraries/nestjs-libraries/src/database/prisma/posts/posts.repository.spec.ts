@@ -22,7 +22,8 @@ const repositoryWith = (post: Record<string, jest.Mock>) =>
         tagsPosts: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
       },
     } as unknown as Deps[4],
-    {} as Deps[5]
+    {} as Deps[5],
+    {} as Deps[6]
   );
 
 describe('PostsRepository.getPostsByBatch', () => {
@@ -158,7 +159,11 @@ describe('PostsRepository.getPosts, a recurring post', () => {
   it('lists each occurrence inside the range and none before it, each keeping its first date', async () => {
     const firstDate = new Date('2026-01-05T10:00:00.000Z');
     const row = { id: 'post-1', publishDate: firstDate, intervalInDays: 7 };
-    const findMany = jest.fn().mockResolvedValue([row]);
+    // upstream reads the range and the repeating posts in two queries
+    const findMany = jest
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([row]);
 
     const posts = await repositoryWith({ findMany }).getPosts('org-1', {
       startDate: '2026-01-20T00:00:00.000Z',
@@ -175,5 +180,60 @@ describe('PostsRepository.getPosts, a recurring post', () => {
       firstDate,
       firstDate,
     ]);
+  });
+});
+
+describe('PostsRepository, a post of another organization', () => {
+  // The service refuses a save when this count is above zero, so the query
+  // has to look for the ids in every organization but the caller's.
+  it('counts the ids that belong to other organizations only', async () => {
+    const count = jest.fn().mockResolvedValue(1);
+
+    await expect(
+      repositoryWith({ count }).countPostsOfOtherOrganizations('org-1', [
+        'post-1',
+      ])
+    ).resolves.toBe(1);
+
+    expect(count).toHaveBeenCalledWith({
+      where: { organizationId: { not: 'org-1' }, id: { in: ['post-1'] } },
+    });
+  });
+
+  it('looks up the previous post and sweeps the group inside the caller organization only', async () => {
+    const post = {
+      findFirst: jest.fn().mockResolvedValue({ id: 'post-1' }),
+      upsert: jest
+        .fn()
+        .mockImplementation(({ create }) =>
+          Promise.resolve({ id: 'post-1', ...create })
+        ),
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    };
+    const body = {
+      group: 'group-1',
+      integration: { id: 'int-1' },
+      settings: { __type: 'instagram' },
+      value: [{ id: 'post-1', content: '<p>x</p>', delay: 0, image: [] }],
+    } as unknown as Parameters<PostsRepository['createOrUpdatePost']>[3];
+
+    await repositoryWith(post).createOrUpdatePost(
+      'update',
+      'org-1',
+      '2026-11-01T10:00:00',
+      body,
+      [],
+      'WEB'
+    );
+
+    const previous = post.findFirst.mock.calls.find(
+      ([args]) => args.where.parentPostId === null
+    )!;
+    expect(previous[0].where.organizationId).toBe('org-1');
+    expect(post.updateMany).toHaveBeenCalledTimes(1);
+    expect(post.updateMany.mock.calls[0][0].where).toMatchObject({
+      organizationId: 'org-1',
+      group: 'group-1',
+    });
   });
 });

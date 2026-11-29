@@ -47,6 +47,7 @@ const makeController = () => {
     getIntegrationById: jest.fn().mockResolvedValue(channel),
     getMentions: jest.fn().mockResolvedValue([]),
     insertMentions: jest.fn(),
+    needsPageSelection: jest.fn().mockReturnValue(false),
   };
 
   return {
