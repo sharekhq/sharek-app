@@ -29,6 +29,7 @@ import {
   Sections,
 } from '@gitroom/backend/services/auth/permissions/permission.exception.class';
 import dayjs from 'dayjs';
+import { escapeHtml } from '@gitroom/helpers/utils/email.html';
 
 @ApiTags('Billing')
 @Controller('/billing')
@@ -238,6 +239,18 @@ export class BillingController {
       } catch (err) {}
     }
 
+    if (!result.unchanged && result.cancel_at && body.feedback) {
+      await this._notificationService.sendInternalEmail(
+        'Subscription cancellation feedback',
+        `Organization ${escapeHtml(
+          org.name
+        )} set their subscription to cancel.<br /><br />${escapeHtml(
+          body.feedback
+        )}`,
+        user.email
+      );
+    }
+
     return result;
   }
 
@@ -369,10 +382,11 @@ export class BillingController {
     const refund = await (await this.provider(org)).chatbaseRefund(org.id);
 
     if (refund.refunded) {
-      await this._notificationService.sendEmail(
-        process.env.EMAIL_FROM_ADDRESS,
+      await this._notificationService.sendInternalEmail(
         'Refund issued from Chatbase',
-        `Organization ${org.name} received a refund of ${refund.amount} ${refund.currency} and their subscription was cancelled`,
+        `Organization ${escapeHtml(org.name)} received a refund of ${
+          refund.amount
+        } ${refund.currency} and their subscription was cancelled`,
         user.email
       );
     }

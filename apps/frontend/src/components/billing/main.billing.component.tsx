@@ -401,6 +401,7 @@ const Info: FC<{
           name="feedback"
           disableForm={true}
           value={feedback}
+          maxLength={2000}
           onChange={(e) => setFeedback(e.target.value)}
         />
       </div>
