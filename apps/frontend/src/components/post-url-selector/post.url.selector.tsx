@@ -184,8 +184,8 @@ export const PostSelector: FC<{
                               identifier={p?.integration?.providerIdentifier}
                               size={20}
                               className="absolute z-10 -bottom-[5px] -end-[5px]"
-                              iconClassName="w-[20px] h-[20px] rounded-full border border-fifth"
-                              markClassName="bg-newBgColorInner"
+                              iconClassName="w-[20px] h-[20px] rounded-full border border-line"
+                              markClassName="bg-surface"
                             />
                           </div>
                           <div>{p.integration.name}</div>

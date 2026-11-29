@@ -231,7 +231,7 @@ const OnboardingStep1: FC<{ onNext: () => void; onSkip: () => void }> = ({
                       !isBrandMark(integration.identifier) &&
                         'absolute -bottom-[3px] -end-[3px]'
                     )}
-                    iconClassName="rounded-full border border-fifth"
+                    iconClassName="rounded-full border border-line"
                   />
                 </div>
                 <span className="text-[13px]">{integration.name}</span>

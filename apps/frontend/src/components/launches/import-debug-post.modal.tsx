@@ -238,7 +238,7 @@ export const ImportDebugPostModal: FC<{ close: () => void }> = ({ close }) => {
                     <PlatformIcon
                       identifier={integration.identifier}
                       size={14}
-                      className="ml-auto"
+                      className="ms-auto"
                       iconClassName="w-[14px] h-[14px] rounded-[4px]"
                     />
                   </div>

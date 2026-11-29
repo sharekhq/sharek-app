@@ -1,6 +1,7 @@
-// A post saved for several channels stays linked (upstream a194e3f4 + 003a77eb, grafted into
-// Sharek's composer). Saving or deleting one asks whether to act on every channel or only the
-// one in view, and the save goes out as one POST /posts per kind of save.
+// A post saved for several channels stays linked (upstream a194e3f4 + 003a77eb, e4798dea3,
+// grafted into Sharek's composer). Saving or deleting one asks which channels it applies to:
+// a checklist with a checkbox per channel, and the save goes out as one POST /posts per kind
+// of save.
 //
 // The stub set is manage.modal.validation.spec.tsx's, with three seams that one did not need:
 // the modal manager records what the composer opens so a question's buttons can be pressed,
@@ -23,6 +24,7 @@ type Opened = Parameters<ReturnType<typeof useModals>['openModal']>[0];
 type Existing = ReturnType<typeof useExistingData>;
 interface Save {
   type: string;
+  republish?: boolean;
   posts: Array<{
     integration: { id: string };
     group: string;
@@ -161,6 +163,8 @@ jest.mock('@gitroom/frontend/components/launches/repeat.component', () => ({
 }));
 jest.mock('@gitroom/frontend/components/launches/tags.component', () => ({
   TagsComponent: () => null,
+  // the tick of a row of the channels checklist
+  Check: ({ value }: { value: boolean }) => <i data-ticked={value} />,
 }));
 jest.mock(
   '@gitroom/frontend/components/launches/helpers/platform-label',
@@ -392,6 +396,27 @@ const question = async () => {
   return host;
 };
 
+// The checklist's row of a channel, found by its name.
+const row = (dialog: ParentNode, name: string) =>
+  Array.from(dialog.querySelectorAll<HTMLElement>('[role="checkbox"]')).find(
+    (box) => (box.textContent || '').includes(name)
+  )!;
+const isTicked = (dialog: ParentNode, name: string) =>
+  row(dialog, name).getAttribute('aria-checked') === 'true';
+// The one button under the rows: it says what the answer does.
+const confirm = (dialog: ParentNode) =>
+  Array.from(dialog.querySelectorAll<HTMLButtonElement>('button')).find(
+    (button) => button.getAttribute('role') !== 'checkbox'
+  )!;
+// Unticks the named channels, then presses the button under the rows.
+const answer = async (unticking: string[] = []) => {
+  const dialog = await question();
+  for (const name of unticking) {
+    await press(row(dialog, name));
+  }
+  await press(confirm(dialog));
+};
+
 const close = async () => {
   await act(async () => opened.at(-1)!.onClose!());
   await settle();
@@ -432,17 +457,23 @@ describe('which saves of a linked post ask about the other channels', () => {
     expect(saves()).toEqual([['schedule', ['int-1']]]);
   });
 
-  // A sibling whose date passed would go out at once: only its details are saved.
-  it('saves a sibling whose time has passed as an update, without asking', async () => {
+  // A sibling whose date passed would go out at once: it starts unticked, and keeps its state.
+  it('starts a sibling whose time has passed unticked', async () => {
     const host = await openLinked('DRAFT', [['int-2', 'DRAFT']], {
       siblingDates: { 'int-2': dayjs().subtract(1, 'hour') },
     });
     await schedule(host);
+    const dialog = await question();
 
-    expect(opened).toEqual([]);
+    expect(isTicked(dialog, 'Acme Inc.')).toBe(true);
+    expect(isTicked(dialog, 'Tom & Jerry')).toBe(false);
+    expect(row(dialog, 'Tom & Jerry').textContent).toContain(
+      'tick to post it now'
+    );
+    await press(confirm(dialog));
     expect(saves()).toEqual([
-      ['update', ['int-2']],
       ['schedule', ['int-1']],
+      ['draft', ['int-2']],
     ]);
   });
 
@@ -458,20 +489,47 @@ describe('which saves of a linked post ask about the other channels', () => {
 });
 
 describe('the answers to the save question', () => {
-  it('"all channels" saves every channel as the kind pressed', async () => {
+  it('lists each channel with a checkbox at the start of its row, 44px high', async () => {
     const host = await openLinked('DRAFT', [['int-2', 'DRAFT']]);
     await schedule(host);
-    await press(buttonByText(await question(), 'Schedule all channels'));
+    const dialog = await question();
+
+    const boxes = Array.from(
+      dialog.querySelectorAll<HTMLElement>('[role="checkbox"]')
+    );
+    expect(boxes.map((box) => box.textContent)).toEqual([
+      'Acme Inc.Draft',
+      'Tom & JerryDraft',
+    ]);
+    boxes.forEach((box) => {
+      expect(box.getAttribute('type')).toBe('button');
+      // the tick comes first, so a right-to-left row starts on the right
+      expect(box.firstElementChild!.querySelector('i')).toBeTruthy();
+      expect(box.className.split(' ')).toEqual(
+        expect.arrayContaining([
+          'min-h-[44px]',
+          'text-start',
+          'focus-visible:ring-2',
+          'focus-visible:ring-brand',
+        ])
+      );
+    });
+  });
+
+  it('"Schedule" with every channel ticked saves every channel as the kind pressed', async () => {
+    const host = await openLinked('DRAFT', [['int-2', 'DRAFT']]);
+    await schedule(host);
+    await answer();
 
     expect(closedById).toContain('change-post-channels');
     expect(saves()).toEqual([['schedule', ['int-1', 'int-2']]]);
   });
 
-  // "Only" keeps the other channels' state, and still saves the edits made to them.
-  it('"only" schedules the channel in view and keeps the others as they were', async () => {
+  // An unticked channel keeps its state, and still gets the edits made to it.
+  it('schedules the ticked channel and keeps the unticked one as it was', async () => {
     const host = await openLinked('DRAFT', [['int-2', 'DRAFT']]);
     await schedule(host);
-    await press(buttonByText(await question(), 'Only Acme Inc.'));
+    await answer(['Tom & Jerry']);
 
     expect(saves()).toEqual([
       ['schedule', ['int-1']],
@@ -489,12 +547,17 @@ describe('the answers to the save question', () => {
     expect(requests).toEqual([]);
   });
 
-  it('offers no "only" when the channel in view stays published on a draft', async () => {
+  it('leaves the channel that stays published on a draft nothing to tick', async () => {
     const host = await openLinked('PUBLISHED', [['int-2', 'QUEUE']]);
     await draft(host);
 
-    const buttons = (await question()).querySelectorAll('button');
-    expect(buttons).toHaveLength(1);
+    const dialog = await question();
+    const boxes = Array.from(
+      dialog.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')
+    );
+    expect(boxes.map((box) => box.disabled)).toEqual([true, false]);
+    expect(row(dialog, 'Acme Inc.').textContent).toContain('Stays published');
+    expect(row(dialog, 'Acme Inc.').className).toContain('disabled:opacity-50');
   });
 
   it('each sibling keeps its own group and date', async () => {
@@ -503,7 +566,7 @@ describe('the answers to the save question', () => {
       siblingDates: { 'int-2': tomorrowPlus3 },
     });
     await schedule(host);
-    await press(buttonByText(await question(), 'Schedule all channels'));
+    await answer();
 
     const [save] = requests.filter((r) => r.url === '/posts');
     const sibling = save.body!.posts.find((p) => p.integration.id === 'int-2')!;
@@ -521,7 +584,7 @@ describe('one request per kind of save', () => {
       ['int-3', 'DRAFT'],
     ]);
     await schedule(host);
-    await press(buttonByText(await question(), 'Only Acme Inc.'));
+    await answer(['مطعم الريف']);
 
     expect(saves()).toEqual([
       ['update', ['int-2']],
@@ -530,60 +593,92 @@ describe('one request per kind of save', () => {
     ]);
   });
 
-  it('names each published channel, in its own direction, and its date before it goes out again', async () => {
-    const host = await openLinked('QUEUE', [['int-2', 'PUBLISHED']], {
-      siblingDates: { 'int-2': dayjs('2026-11-05T09:30:00') },
-    });
-    await schedule(host);
-
-    const warning = opened.find((m) => m.id === 'republish-post');
-    const text = (await question()).textContent || '';
-    expect(warning).toBeTruthy();
-    expect(text).toContain('⁨Tom & Jerry⁩ at 05/11/2026 09:30');
-  });
-
-  // It closes on a choice, so a save that then fails its checks shows the channel to fix.
-  it.each([
-    [
-      'Just update the post details',
-      [
-        ['update', ['int-2']],
-        ['schedule', ['int-1']],
-      ],
-    ],
-    ['Republish the post', [['schedule', ['int-1', 'int-2']]]],
-  ])(
-    '"%s" closes the republish warning and saves',
-    async (choice, expected) => {
-      const host = await openLinked('QUEUE', [['int-2', 'PUBLISHED']]);
-      await schedule(host);
-      await press(buttonByText(await question(), choice));
-
-      expect(closedById).toContain('republish-post');
-      expect(saves()).toEqual(expected);
-    }
-  );
-
-  it('closing the republish warning saves nothing', async () => {
-    const host = await openLinked('QUEUE', [['int-2', 'PUBLISHED']]);
-    await schedule(host);
-    await close();
-
-    expect(saves()).toEqual([]);
-  });
-
-  // One primary per window (FR-027): republishing is the warning's action.
-  it('makes "Republish the post" the one primary answer', async () => {
+  it('says what ticking a published channel does, and republishes it when ticked', async () => {
     const host = await openLinked('QUEUE', [['int-2', 'PUBLISHED']]);
     await schedule(host);
     const dialog = await question();
 
-    expect(
-      buttonByText(dialog, 'Just update the post details')!.className.split(' ')
-    ).toEqual(expect.arrayContaining(['bg-quiet', 'border-line']));
-    expect(
-      buttonByText(dialog, 'Republish the post')!.className.split(' ')
-    ).toContain('bg-brand');
+    expect(isTicked(dialog, 'Tom & Jerry')).toBe(false);
+    expect(row(dialog, 'Tom & Jerry').textContent).toBe(
+      'Tom & JerryPublished · tick to post it again'
+    );
+    await press(row(dialog, 'Tom & Jerry'));
+    expect(row(dialog, 'Tom & Jerry').textContent).toContain(
+      'will be posted again'
+    );
+    await press(confirm(dialog));
+
+    expect(saves()).toEqual([['schedule', ['int-1', 'int-2']]]);
+    expect(requests.find((r) => r.url === '/posts')!.body!.republish).toBe(
+      true
+    );
+  });
+
+  it('the button under the rows says how the save moves the ticked channels', async () => {
+    const host = await openLinked('QUEUE', [['int-2', 'PUBLISHED']]);
+    await schedule(host);
+    const dialog = await question();
+
+    expect(confirm(dialog).textContent).toBe('Just update the post details');
+    await press(row(dialog, 'Tom & Jerry'));
+    expect(confirm(dialog).textContent).toBe('Update and reschedule');
+  });
+
+  // A single channel that went out asks on its own: the republish warning.
+  describe('a single channel that already went out', () => {
+    it('names the channel, in its own direction, and its date before it goes out again', async () => {
+      const host = await openLinked('PUBLISHED', []);
+      await schedule(host);
+
+      const warning = opened.find((m) => m.id === 'republish-post');
+      const text = (await question()).textContent || '';
+      expect(warning).toBeTruthy();
+      expect(text).toContain(
+        `⁨Acme Inc.⁩ at ${useLaunchStore
+          .getState()
+          .date.format('DD/MM/YYYY HH:mm')}`
+      );
+    });
+
+    // It closes on a choice, so a save that then fails its checks shows the channel to fix.
+    it.each([
+      ['Just update the post details', [['update', ['int-1']]]],
+      ['Republish the post', [['schedule', ['int-1']]]],
+    ])(
+      '"%s" closes the republish warning and saves',
+      async (choice, expected) => {
+        const host = await openLinked('PUBLISHED', []);
+        await schedule(host);
+        await press(buttonByText(await question(), choice));
+
+        expect(closedById).toContain('republish-post');
+        expect(saves()).toEqual(expected);
+      }
+    );
+
+    it('closing the republish warning saves nothing', async () => {
+      const host = await openLinked('PUBLISHED', []);
+      await schedule(host);
+      await close();
+
+      expect(saves()).toEqual([]);
+    });
+
+    // One primary per window (FR-027): republishing is the warning's action.
+    it('makes "Republish the post" the one primary answer', async () => {
+      const host = await openLinked('PUBLISHED', []);
+      await schedule(host);
+      const dialog = await question();
+
+      expect(
+        buttonByText(dialog, 'Just update the post details')!.className.split(
+          ' '
+        )
+      ).toEqual(expect.arrayContaining(['bg-quiet', 'border-line']));
+      expect(
+        buttonByText(dialog, 'Republish the post')!.className.split(' ')
+      ).toContain('bg-brand');
+    });
   });
 });
 
@@ -598,7 +693,7 @@ describe('a save that fails part-way', () => {
       ['int-3', 'DRAFT'],
     ]);
     await schedule(host);
-    await press(buttonByText(await question(), 'Only Acme Inc.'));
+    await answer(['مطعم الريف']);
 
     expect(saves()).toHaveLength(2);
     expect(shown).toContainEqual(['TikTok said no', 'warning']);
@@ -610,7 +705,7 @@ describe('a save that fails part-way', () => {
     postReplies = [{ status: 500, body: {} }];
     const host = await openLinked('DRAFT', [['int-2', 'DRAFT']]);
     await schedule(host);
-    await press(buttonByText(await question(), 'Schedule all channels'));
+    await answer();
 
     expect(shown).toContainEqual(['Could not save the post', 'warning']);
     expect(mutate).not.toHaveBeenCalled();
@@ -624,7 +719,7 @@ describe('the publishing checks of a linked post', () => {
     postsValid[1] = { ...postsValid[1], valid: false };
     const host = await openLinked('DRAFT', [['int-2', 'DRAFT']]);
     await schedule(host);
-    await press(buttonByText(await question(), 'Only Acme Inc.'));
+    await answer(['Tom & Jerry']);
 
     expect(shown.filter(([, kind]) => kind === 'warning')).toEqual([]);
     expect(saves()).toHaveLength(2);
@@ -634,7 +729,7 @@ describe('the publishing checks of a linked post', () => {
     postsValid[1] = { ...postsValid[1], valid: false };
     const host = await openLinked('DRAFT', [['int-2', 'DRAFT']]);
     await schedule(host);
-    await press(buttonByText(await question(), 'Schedule all channels'));
+    await answer();
 
     expect(fix).toHaveBeenCalled();
     expect(saves()).toEqual([]);
@@ -743,21 +838,30 @@ describe('deleting a linked post', () => {
     expect(deletes()).toEqual(['/posts/g-int-1']);
   });
 
-  it('"Delete from all channels" deletes every channel\'s post', async () => {
+  it('starts with every channel ticked and deletes them all', async () => {
     const host = await openLinked('QUEUE', [['int-2', 'QUEUE']]);
     await deletePost(host);
-    await press(buttonByText(await question(), 'Delete from all channels'));
+    const dialog = await question();
+
+    expect(isTicked(dialog, 'Acme Inc.')).toBe(true);
+    expect(isTicked(dialog, 'Tom & Jerry')).toBe(true);
+    expect(confirm(dialog).textContent).toBe('Delete from 2 channels');
+    await press(confirm(dialog));
 
     expect(deletes()).toEqual(['/posts/g-int-1', '/posts/g-int-2']);
   });
 
   // The channel in view, here the sibling.
-  it('"Only from" deletes the channel in view only', async () => {
+  it('deletes only the ticked channel', async () => {
     const host = await openLinked('QUEUE', [['int-2', 'QUEUE']], {
       current: 'int-2',
     });
     await deletePost(host);
-    await press(buttonByText(await question(), 'Only from Tom & Jerry'));
+    const dialog = await question();
+    await press(row(dialog, 'Acme Inc.'));
+
+    expect(confirm(dialog).textContent).toBe('Delete from 1 channel');
+    await press(confirm(dialog));
 
     expect(deletes()).toEqual(['/posts/g-int-2']);
   });
@@ -770,51 +874,39 @@ describe('deleting a linked post', () => {
     expect(deletes()).toEqual([]);
   });
 
-  it('marks "all" as the destructive choice and "only" as the quiet one', async () => {
+  it('cannot delete with no channel ticked', async () => {
     const host = await openLinked('QUEUE', [['int-2', 'QUEUE']]);
     await deletePost(host);
     const dialog = await question();
+    await press(row(dialog, 'Acme Inc.'));
+    await press(row(dialog, 'Tom & Jerry'));
 
-    expect(
-      buttonByText(dialog, 'Delete from all channels')!.className
-    ).toContain('bg-error');
-    expect(buttonByText(dialog, 'Only from Acme Inc.')!.className).toContain(
-      'bg-transparent'
-    );
+    expect(confirm(dialog).textContent).toBe('Delete Post');
+    expect(confirm(dialog).disabled).toBe(true);
   });
 });
 
-// Each "only" button is one translated sentence, so a language can put the name where its
-// grammar wants it. The name keeps its own direction and arrives as typed, not escaped.
-describe('the channel named on an "only" button', () => {
-  const onlyButton = (dialog: ParentNode) =>
-    Array.from(dialog.querySelectorAll('button')).at(-1)!.textContent;
-
-  it('names the channel to delete from', async () => {
-    const host = await openLinked('QUEUE', [['int-2', 'QUEUE']], {
-      current: 'int-2',
-    });
+// A channel's name sits in its row as typed, in its own direction, and the button's sentence
+// is one translation, so a language can put the count where its grammar wants it.
+describe('the channel named in a row', () => {
+  it('shows the name as typed, not escaped', async () => {
+    const host = await openLinked('QUEUE', [['int-2', 'QUEUE']]);
     await deletePost(host);
 
-    expect(onlyButton(await question())).toBe('Only from ⁨Tom & Jerry⁩');
+    expect(row(await question(), 'Tom').textContent).toContain('Tom & Jerry');
   });
 
-  it('names the channel to save', async () => {
-    const host = await openLinked('DRAFT', [['int-2', 'DRAFT']], {
-      current: 'int-2',
-    });
-    await schedule(host);
-
-    expect(onlyButton(await question())).toBe('Only ⁨Tom & Jerry⁩');
-  });
-
-  it('puts the name inside the Arabic sentence', async () => {
-    const host = await openLinked('QUEUE', [['int-2', 'QUEUE']], {
-      current: 'int-2',
+  it('reads the Arabic sentence on the button and keeps an Arabic name whole', async () => {
+    const host = await openLinked('QUEUE', [['int-3', 'QUEUE']], {
+      current: 'int-3',
       i18n: ar,
     });
     await press(buttonByText(host, ar.t('delete_post')));
+    const dialog = await question();
 
-    expect(onlyButton(await question())).toBe('من ⁨Tom & Jerry⁩ فقط');
+    expect(row(dialog, 'مطعم الريف').textContent).toContain('مطعم الريف');
+    expect(confirm(dialog).textContent).toBe(
+      ar.t('delete_from_channels', { channels: 2 })
+    );
   });
 });

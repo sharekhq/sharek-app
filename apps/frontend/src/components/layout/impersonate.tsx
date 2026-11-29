@@ -489,7 +489,7 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
                         {t('refunded', 'Refunded')}
                       </span>
                     ) : charge.disputed ? (
-                      <span className="text-red-400">
+                      <span className="text-error">
                         {t('disputed', 'Disputed')}
                       </span>
                     ) : (
@@ -939,20 +939,22 @@ const GrantCreditsModal: FC = () => {
   ];
 
   return (
-    <div className="flex flex-col gap-[16px] min-w-[560px]">
-      <div className="flex gap-[8px]">
+    <div className="flex flex-col gap-[16px] min-w-[560px] phone:min-w-0">
+      <div className="flex gap-[8px] phone:flex-col">
         {columns.map((p) => (
           <div
             key={p.name}
-            className="flex-1 flex flex-col gap-[2px] rounded-[8px] border border-newTableBorder px-[16px] py-[10px]"
+            className="flex-1 flex flex-col gap-[2px] rounded-[8px] border border-line px-[16px] py-[10px]"
           >
-            <div className="text-[12px] text-textItemBlur">{p.label}</div>
+            <div className="text-[12px] text-muted">{p.label}</div>
             <div className="text-[16px] font-[600]">
-              {typeof p.left === 'number' ? Math.max(p.left, 0) : '-'}
-              <span className="text-[14px] font-[400] text-textItemBlur">
-                {' / '}
-                {p.total ?? 0}
-              </span>
+              <bdi dir="ltr">
+                {typeof p.left === 'number' ? Math.max(p.left, 0) : '-'}
+                <span className="text-[14px] font-[400] text-muted">
+                  {' / '}
+                  {p.total ?? 0}
+                </span>
+              </bdi>
             </div>
           </div>
         ))}
@@ -984,7 +986,7 @@ const GrantCreditsModal: FC = () => {
           </span>
         </div>
       </div>
-      <div className="flex gap-[8px]">
+      <div className="flex gap-[8px] phone:flex-col">
         {columns.map((p) => (
           <div key={p.name} className="flex-1">
             <Input
@@ -1003,7 +1005,6 @@ const GrantCreditsModal: FC = () => {
         onClick={submit}
         loading={saving}
         disabled={columns.every((p) => !toCount(p.value))}
-        className="rounded-[4px]"
       >
         {t('add_credits', 'Add Credits')}
       </Button>
@@ -1026,7 +1027,7 @@ const GrantCredits = () => {
               'granted_credits_one_off',
               'Granted credits are one-off: they count only in the current billing period.\nWhatever is unused stops counting when the next period starts, and only the plan credits renew.'
             )}
-            className="cursor-help text-textItemBlur"
+            className="cursor-help text-muted"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -1050,12 +1051,14 @@ const GrantCredits = () => {
   }, []);
 
   return (
-    <div
-      className="px-[10px] rounded-[4px] bg-blue-600 text-white cursor-pointer whitespace-nowrap"
+    <Button
+      variant="secondary"
+      size="small"
+      className="whitespace-nowrap"
       onClick={handleClick}
     >
       {t('ai_credits', 'AI Credits')}
-    </div>
+    </Button>
   );
 };
 

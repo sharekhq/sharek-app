@@ -84,6 +84,9 @@ import { ComposerTabsProvider } from '@gitroom/frontend/components/new-launch/co
 // The two answers under a question sit side by side, and stack on a phone,
 // where each takes the full width and grows to fit a long channel name.
 const answerRowClasses = 'flex w-full gap-[10px] phone:flex-col';
+// A row of the channels checklist: a 44px target like the lists next to it.
+const checklistRowClasses =
+  'w-full min-h-[44px] py-[10px] text-[14px] text-start flex items-center gap-[10px] rounded-[8px] cursor-pointer select-none disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-brand';
 const answerButtonClasses =
   'flex-1 phone:!h-auto phone:min-h-[44px] phone:py-[8px]';
 
@@ -1685,23 +1688,30 @@ const ChannelsChecklist: FC<{
     <div className="flex flex-col">
       <div className="text-[20px] mb-[10px]">{description}</div>
       {selectable.length > 5 && (
-        <div
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={allSelected}
           onClick={() =>
             setIds((ticked) => [
               ...ticked.filter((id) => !selectable.some((p) => p.id === id)),
               ...(allSelected ? [] : selectable.map((p) => p.id)),
             ])
           }
-          className="py-[10px] text-[14px] font-[600] flex items-center gap-[10px] cursor-pointer select-none"
+          className={clsx(checklistRowClasses, 'font-[600]')}
         >
           <Check onChange={() => {}} value={allSelected} />
           <div>{t('select_all', 'Select all')}</div>
-        </div>
+        </button>
       )}
       <div className="flex flex-col mb-[20px] max-h-[320px] overflow-y-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
         {channels.map((p) => (
-          <div
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={ids.includes(p.id)}
             key={p.id}
+            disabled={p.locked}
             onClick={() =>
               setIds((ticked) =>
                 ticked.includes(p.id)
@@ -1709,10 +1719,7 @@ const ChannelsChecklist: FC<{
                   : [...ticked, p.id]
               )
             }
-            className={clsx(
-              'py-[10px] text-[14px] font-[500] flex items-center gap-[10px] cursor-pointer select-none',
-              p.locked && 'opacity-50 pointer-events-none'
-            )}
+            className={clsx(checklistRowClasses, 'font-[500]')}
           >
             <div className={clsx(p.locked && 'invisible')}>
               <Check onChange={() => {}} value={ids.includes(p.id)} />
@@ -1728,13 +1735,13 @@ const ChannelsChecklist: FC<{
                   identifier={p.identifier}
                   size={15}
                   className="absolute z-10 -bottom-[5px] -end-[5px]"
-                  iconClassName="rounded-full border border-fifth"
+                  iconClassName="rounded-full border border-line"
                 />
               )}
             </div>
             <div className="flex-1 min-w-0 flex flex-wrap items-center gap-x-[10px]">
               <div className="truncate max-w-full">{p.name}</div>
-              <div className="text-[12px] opacity-60">
+              <div className="text-[12px] text-muted">
                 {[
                   p.status,
                   p.effect?.[ids.includes(p.id) ? 'ticked' : 'unticked'],
@@ -1743,7 +1750,7 @@ const ChannelsChecklist: FC<{
                   .join(' · ')}
               </div>
             </div>
-          </div>
+          </button>
         ))}
       </div>
       <Button

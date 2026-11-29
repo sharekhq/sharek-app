@@ -80,8 +80,8 @@ export const GeneralPreviewComponent: FC<{
                     identifier={integration?.identifier}
                     size={20}
                     className="absolute z-10 -bottom-[5px] -end-[5px]"
-                    iconClassName="min-w-[20px] min-h-[20px] rounded-full border border-fifth"
-                    markClassName="bg-newBgColorInner"
+                    iconClassName="min-w-[20px] min-h-[20px] rounded-full border border-line"
+                    markClassName="bg-surface"
                   />
                 )}
               </div>

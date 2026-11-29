@@ -104,7 +104,7 @@ export default async function Auth(
                         channel={post[0].integration.profile || ''}
                         className="absolute -end-[5px] -bottom-[5px] z-[20]"
                         iconClassName="w-[24px] h-[24px] bg-newBgColor aspect-square rounded-full"
-                        markClassName="bg-newBgColorInner"
+                        markClassName="bg-surface"
                       />
                     </div>
                   </div>

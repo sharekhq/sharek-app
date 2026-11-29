@@ -1270,8 +1270,8 @@ export const CalendarColumn: FC<{
                           identifier={selectedIntegrations.identifier}
                           size={20}
                           className="absolute z-10 -bottom-[5px] -end-[5px]"
-                          iconClassName="rounded-[8px] border border-fifth"
-                          markClassName="bg-newBgColorInner hidden group-hover/day:flex"
+                          iconClassName="rounded-[8px] border border-line"
+                          markClassName="bg-surface hidden group-hover/day:flex"
                         />
                       </div>
                     </div>

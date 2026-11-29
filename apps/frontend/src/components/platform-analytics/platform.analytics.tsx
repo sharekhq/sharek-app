@@ -95,7 +95,7 @@ const ChosenChannel: FC<{
         identifier={channel.identifier}
         size={phone ? 13 : 16}
         className="absolute z-10 bottom-[5px] -end-[5px]"
-        iconClassName="rounded-[8px] border border-fifth"
+        iconClassName="rounded-[8px] border border-line"
         markClassName="-mb-[5px] -me-[3px] bg-surface"
       />
     </span>

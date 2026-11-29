@@ -239,26 +239,29 @@ exports[`tags and repeat from 1026px up tags, open with one picked 1`] = `
 `;
 
 exports[`the channel grid from 1026px up a locked composer 1`] = `
-"<div class="flex opacity-50 pointer-events-none">
+"<div class="flex pointer-events-none">
   <div class="flex flex-1">
     <div class="flex flex-1 innerComponent">
       <div class="flex flex-1 flex-wrap gap-[12px]">
         <div class="flex gap-[8px] items-center" data-tooltip-content="Sharek Café" data-tooltip-id="tooltip">
-          <div class="bg-fifth border-[2px] border-brand cursor-pointer duration-500 filter flex items-center justify-center relative rounded-full transition-all">
+          <div class="bg-fifth border-[2px] border-brand cursor-pointer duration-500 filter flex items-center justify-center opacity-50 relative rounded-full transition-all">
             <i class="border-[1.5px] border-surface min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="instagram" data-height="42" data-mock="ImageWithFallback" data-src="https://pictures.test/1.png" data-width="42" />
-            <i class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" data-alt="instagram" data-height="16" data-mock="SafeImage" data-src="/icons/platforms/instagram.png" data-width="16" />
+            <img alt="instagram" class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" height="16" src="/icons/platforms/instagram.png" width="16" />
           </div>
         </div>
         <div class="flex gap-[8px] items-center" data-tooltip-content="مطعم الريف" data-tooltip-id="tooltip">
-          <div class="bg-fifth border-[2px] border-transparent cursor-pointer duration-500 filter flex grayscale items-center justify-center relative rounded-full transition-all">
+          <div class="bg-fifth border-[2px] border-transparent cursor-pointer duration-500 filter flex grayscale items-center justify-center opacity-50 relative rounded-full transition-all">
             <i class="border-[1.5px] border-transparent min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="linkedin" data-height="42" data-mock="ImageWithFallback" data-src="/no-picture.jpg" data-width="42" />
-            <i class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" data-alt="linkedin" data-height="16" data-mock="SafeImage" data-src="/icons/platforms/linkedin.png" data-width="16" />
+            <img alt="linkedin" class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" height="16" src="/icons/platforms/linkedin.png" width="16" />
           </div>
         </div>
         <div class="flex gap-[8px] items-center" data-tooltip-content="Sharek Videos" data-tooltip-id="tooltip">
-          <div class="bg-fifth border-[2px] border-transparent cursor-pointer duration-500 filter flex grayscale items-center justify-center relative rounded-full transition-all">
-            <i class="border-[1.5px] border-transparent min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="youtube" data-height="42" data-mock="ImageWithFallback" data-src="/no-picture.jpg" data-width="42" />
-            <img class="-end-[5px] absolute bottom-0 min-w-[16px] z-10" src="/icons/platforms/youtube.svg" width="16" />
+          <div class="bg-fifth border-[2px] border-transparent cursor-pointer duration-500 filter flex items-center justify-center relative rounded-full transition-all">
+            <i class="border-[1.5px] border-transparent grayscale min-h-[42px] min-w-[42px] opacity-50 rounded-full transition-all" data-alt="youtube" data-height="42" data-mock="ImageWithFallback" data-src="/no-picture.jpg" data-width="42" />
+            <span class="-end-[5px] -mb-[4px] -me-[4px] absolute bg-surface bottom-0 flex p-[1px] pointer-events-none rounded-[3px] shrink-0 z-10">
+              <img alt="youtube" class="[.light_&]:block hidden max-w-none" src="/icons/platforms/youtube-black.svg" style="width: 28.55px; height: 20px; min-width: 28.55px; min-height: 20px;" />
+              <img alt="youtube" class="[.light_&]:hidden block max-w-none" src="/icons/platforms/youtube-white.svg" style="width: 28.55px; height: 20px; min-width: 28.55px; min-height: 20px;" />
+            </span>
           </div>
         </div>
       </div>
@@ -276,19 +279,22 @@ exports[`the channel grid from 1026px up a new post 1`] = `
         <div class="flex gap-[8px] items-center" data-tooltip-content="Sharek Café" data-tooltip-id="tooltip">
           <div class="bg-fifth border-[2px] border-brand cursor-pointer duration-500 filter flex items-center justify-center relative rounded-full transition-all">
             <i class="border-[1.5px] border-surface min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="instagram" data-height="42" data-mock="ImageWithFallback" data-src="https://pictures.test/1.png" data-width="42" />
-            <i class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" data-alt="instagram" data-height="16" data-mock="SafeImage" data-src="/icons/platforms/instagram.png" data-width="16" />
+            <img alt="instagram" class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" height="16" src="/icons/platforms/instagram.png" width="16" />
           </div>
         </div>
         <div class="flex gap-[8px] items-center" data-tooltip-content="مطعم الريف" data-tooltip-id="tooltip">
           <div class="bg-fifth border-[2px] border-transparent cursor-pointer duration-500 filter flex grayscale items-center justify-center relative rounded-full transition-all">
             <i class="border-[1.5px] border-transparent min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="linkedin" data-height="42" data-mock="ImageWithFallback" data-src="/no-picture.jpg" data-width="42" />
-            <i class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" data-alt="linkedin" data-height="16" data-mock="SafeImage" data-src="/icons/platforms/linkedin.png" data-width="16" />
+            <img alt="linkedin" class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" height="16" src="/icons/platforms/linkedin.png" width="16" />
           </div>
         </div>
         <div class="flex gap-[8px] items-center" data-tooltip-content="Sharek Videos" data-tooltip-id="tooltip">
-          <div class="bg-fifth border-[2px] border-transparent cursor-pointer duration-500 filter flex grayscale items-center justify-center relative rounded-full transition-all">
-            <i class="border-[1.5px] border-transparent min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="youtube" data-height="42" data-mock="ImageWithFallback" data-src="/no-picture.jpg" data-width="42" />
-            <img class="-end-[5px] absolute bottom-0 min-w-[16px] z-10" src="/icons/platforms/youtube.svg" width="16" />
+          <div class="bg-fifth border-[2px] border-transparent cursor-pointer duration-500 filter flex items-center justify-center relative rounded-full transition-all">
+            <i class="border-[1.5px] border-transparent grayscale min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="youtube" data-height="42" data-mock="ImageWithFallback" data-src="/no-picture.jpg" data-width="42" />
+            <span class="-end-[5px] -mb-[4px] -me-[4px] absolute bg-surface bottom-0 flex p-[1px] pointer-events-none rounded-[3px] shrink-0 z-10">
+              <img alt="youtube" class="[.light_&]:block hidden max-w-none" src="/icons/platforms/youtube-black.svg" style="width: 28.55px; height: 20px; min-width: 28.55px; min-height: 20px;" />
+              <img alt="youtube" class="[.light_&]:hidden block max-w-none" src="/icons/platforms/youtube-white.svg" style="width: 28.55px; height: 20px; min-width: 28.55px; min-height: 20px;" />
+            </span>
           </div>
         </div>
       </div>
@@ -315,16 +321,18 @@ exports[`the channel tabs from 1026px up a new post 1`] = `
       <div class="-end-[3px] -top-[1px] absolute bg-brand h-[8px] rounded-full w-[8px]" data-tooltip-content="No longer in global mode" data-tooltip-id="tooltip" />
       <div class="duration-500 filter flex h-full items-center justify-center relative rounded-full transition-all w-full" data-tooltip-content="Sharek Café" data-tooltip-id="tooltip">
         <i class="min-w-[26px] rounded-full" data-alt="instagram" data-height="26" data-mock="SafeImage" data-src="https://pictures.test/1.png" data-width="26" />
-        <i class="absolute bottom-[6px] end-[6px] min-h-[12px] min-w-[12px] rounded-[3px] z-10" data-alt="instagram" data-height="12" data-mock="SafeImage" data-src="/icons/platforms/instagram.png" data-width="12" />
+        <img alt="instagram" class="absolute bottom-[6px] end-[6px] min-h-[12px] min-w-[12px] rounded-[3px] z-10" height="12" src="/icons/platforms/instagram.png" width="12" />
       </div>
     </div>
-    <div class="bg-surface border border-line coarse:h-[44px] coarse:w-[44px] cursor-pointer flex gap-[8px] h-[40px] items-center justify-center relative rounded-[8px] w-[40px]">
+    <div class="bg-surface border border-line coarse:h-[44px] cursor-pointer flex gap-[8px] h-[40px] items-center justify-center px-[6px] relative rounded-[8px] shrink-0">
       <div class="-start-[3px] -top-[1px] absolute bg-error flex h-[8px] items-center justify-center rounded-full text-[8px] text-[color:var(--on-error)] w-[8px]">
         "X"
       </div>
-      <div class="duration-500 filter flex h-full items-center justify-center relative rounded-full transition-all w-full" data-tooltip-content="Sharek Videos" data-tooltip-id="tooltip">
+      <div class="duration-500 filter flex gap-[6px] h-full items-center justify-center relative rounded-full transition-all w-full" data-tooltip-content="Sharek Videos" data-tooltip-id="tooltip">
         <i class="min-w-[26px] rounded-full" data-alt="youtube" data-height="26" data-mock="SafeImage" data-src="/no-picture.jpg" data-width="26" />
-        <img class="absolute bottom-[2px] end-[2px] min-w-[12px] z-10" src="/icons/platforms/youtube.svg" width="12" />
+        <span class="bg-surface flex p-[1px] pointer-events-none rounded-[3px] shrink-0">
+          <img alt="youtube" class="block max-w-none" src="/icons/platforms/youtube.svg" style="width: 28.55px; height: 20px; min-width: 28.55px; min-height: 20px;" />
+        </span>
       </div>
     </div>
   </div>
@@ -339,13 +347,13 @@ exports[`the channel tabs from 1026px up an existing post 1`] = `
     <div class="bg-surface border border-brand coarse:h-[44px] coarse:w-[44px] cursor-pointer flex gap-[8px] h-[40px] items-center justify-center relative rounded-[8px] text-brand w-[40px]">
       <div class="duration-500 filter flex h-full items-center justify-center relative rounded-full transition-all w-full" data-tooltip-content="Sharek Café" data-tooltip-id="tooltip">
         <i class="min-w-[26px] rounded-full" data-alt="instagram" data-height="26" data-mock="SafeImage" data-src="https://pictures.test/1.png" data-width="26" />
-        <i class="absolute bottom-[6px] end-[6px] min-h-[12px] min-w-[12px] rounded-[3px] z-10" data-alt="instagram" data-height="12" data-mock="SafeImage" data-src="/icons/platforms/instagram.png" data-width="12" />
+        <img alt="instagram" class="absolute bottom-[6px] end-[6px] min-h-[12px] min-w-[12px] rounded-[3px] z-10" height="12" src="/icons/platforms/instagram.png" width="12" />
       </div>
     </div>
     <div class="bg-surface border border-line coarse:h-[44px] coarse:w-[44px] cursor-pointer flex gap-[8px] h-[40px] items-center justify-center relative rounded-[8px] w-[40px]">
       <div class="duration-500 filter flex h-full items-center justify-center relative rounded-full transition-all w-full" data-tooltip-content="مطعم الريف" data-tooltip-id="tooltip">
         <i class="min-w-[26px] rounded-full" data-alt="linkedin" data-height="26" data-mock="SafeImage" data-src="/no-picture.jpg" data-width="26" />
-        <i class="absolute bottom-[6px] end-[6px] min-h-[12px] min-w-[12px] rounded-[3px] z-10" data-alt="linkedin" data-height="12" data-mock="SafeImage" data-src="/icons/platforms/linkedin.png" data-width="12" />
+        <img alt="linkedin" class="absolute bottom-[6px] end-[6px] min-h-[12px] min-w-[12px] rounded-[3px] z-10" height="12" src="/icons/platforms/linkedin.png" width="12" />
       </div>
     </div>
   </div>
@@ -380,7 +388,7 @@ exports[`the character counter from 1026px up every channel, empty 1`] = `
     </div>
     <div class="font-[500] gap-[8px] grid grid-cols-[auto_auto_auto] items-center text-[14px]">
       <div>
-        <i class="h-[16px] min-h-[16px] min-w-[16px] rounded-[4px] w-[16px]" data-alt="Sharek Café" data-height="16" data-mock="SafeImage" data-src="/icons/platforms/instagram.png" data-width="16" />
+        <img alt="instagram" class="h-[16px] min-h-[16px] min-w-[16px] rounded-[4px] w-[16px]" height="16" src="/icons/platforms/instagram.png" width="16" />
       </div>
       <div class="whitespace-nowrap">
         "Sharek Café"
@@ -391,7 +399,7 @@ exports[`the character counter from 1026px up every channel, empty 1`] = `
         "0/280"
       </div>
       <div>
-        <i class="h-[16px] min-h-[16px] min-w-[16px] rounded-[4px] w-[16px]" data-alt="مطعم الريف" data-height="16" data-mock="SafeImage" data-src="/icons/platforms/linkedin.png" data-width="16" />
+        <img alt="linkedin" class="h-[16px] min-h-[16px] min-w-[16px] rounded-[4px] w-[16px]" height="16" src="/icons/platforms/linkedin.png" width="16" />
       </div>
       <div class="whitespace-nowrap">
         "مطعم الريف"
@@ -466,19 +474,22 @@ exports[`the composer shell from 1026px up a new post 1`] = `
                         <div class="flex gap-[8px] items-center" data-tooltip-content="Sharek Café" data-tooltip-id="tooltip">
                           <div class="bg-fifth border-[2px] border-brand cursor-pointer duration-500 filter flex items-center justify-center relative rounded-full transition-all">
                             <i class="border-[1.5px] border-surface min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="instagram" data-height="42" data-mock="ImageWithFallback" data-src="https://pictures.test/1.png" data-width="42" />
-                            <i class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" data-alt="instagram" data-height="16" data-mock="SafeImage" data-src="/icons/platforms/instagram.png" data-width="16" />
+                            <img alt="instagram" class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" height="16" src="/icons/platforms/instagram.png" width="16" />
                           </div>
                         </div>
                         <div class="flex gap-[8px] items-center" data-tooltip-content="مطعم الريف" data-tooltip-id="tooltip">
                           <div class="bg-fifth border-[2px] border-brand cursor-pointer duration-500 filter flex items-center justify-center relative rounded-full transition-all">
                             <i class="border-[1.5px] border-surface min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="linkedin" data-height="42" data-mock="ImageWithFallback" data-src="/no-picture.jpg" data-width="42" />
-                            <i class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" data-alt="linkedin" data-height="16" data-mock="SafeImage" data-src="/icons/platforms/linkedin.png" data-width="16" />
+                            <img alt="linkedin" class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" height="16" src="/icons/platforms/linkedin.png" width="16" />
                           </div>
                         </div>
                         <div class="flex gap-[8px] items-center" data-tooltip-content="Sharek Videos" data-tooltip-id="tooltip">
-                          <div class="bg-fifth border-[2px] border-transparent cursor-pointer duration-500 filter flex grayscale items-center justify-center relative rounded-full transition-all">
-                            <i class="border-[1.5px] border-transparent min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="youtube" data-height="42" data-mock="ImageWithFallback" data-src="/no-picture.jpg" data-width="42" />
-                            <img class="-end-[5px] absolute bottom-0 min-w-[16px] z-10" src="/icons/platforms/youtube.svg" width="16" />
+                          <div class="bg-fifth border-[2px] border-transparent cursor-pointer duration-500 filter flex items-center justify-center relative rounded-full transition-all">
+                            <i class="border-[1.5px] border-transparent grayscale min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="youtube" data-height="42" data-mock="ImageWithFallback" data-src="/no-picture.jpg" data-width="42" />
+                            <span class="-end-[5px] -mb-[4px] -me-[4px] absolute bg-surface bottom-0 flex p-[1px] pointer-events-none rounded-[3px] shrink-0 z-10">
+                              <img alt="youtube" class="[.light_&]:block hidden max-w-none" src="/icons/platforms/youtube-black.svg" style="width: 28.55px; height: 20px; min-width: 28.55px; min-height: 20px;" />
+                              <img alt="youtube" class="[.light_&]:hidden block max-w-none" src="/icons/platforms/youtube-white.svg" style="width: 28.55px; height: 20px; min-width: 28.55px; min-height: 20px;" />
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -506,7 +517,7 @@ exports[`the composer shell from 1026px up a new post 1`] = `
                     </div>
                     <div class="duration-500 filter flex h-full items-center justify-center relative rounded-full transition-all w-full" data-tooltip-content="Sharek Café" data-tooltip-id="tooltip">
                       <i class="min-w-[26px] rounded-full" data-alt="instagram" data-height="26" data-mock="SafeImage" data-src="https://pictures.test/1.png" data-width="26" />
-                      <i class="absolute bottom-[6px] end-[6px] min-h-[12px] min-w-[12px] rounded-[3px] z-10" data-alt="instagram" data-height="12" data-mock="SafeImage" data-src="/icons/platforms/instagram.png" data-width="12" />
+                      <img alt="instagram" class="absolute bottom-[6px] end-[6px] min-h-[12px] min-w-[12px] rounded-[3px] z-10" height="12" src="/icons/platforms/instagram.png" width="12" />
                     </div>
                   </div>
                   <div class="bg-surface border border-line coarse:h-[44px] coarse:w-[44px] cursor-pointer flex gap-[8px] h-[40px] items-center justify-center relative rounded-[8px] w-[40px]">
@@ -515,7 +526,7 @@ exports[`the composer shell from 1026px up a new post 1`] = `
                     </div>
                     <div class="duration-500 filter flex h-full items-center justify-center relative rounded-full transition-all w-full" data-tooltip-content="مطعم الريف" data-tooltip-id="tooltip">
                       <i class="min-w-[26px] rounded-full" data-alt="linkedin" data-height="26" data-mock="SafeImage" data-src="/no-picture.jpg" data-width="26" />
-                      <i class="absolute bottom-[6px] end-[6px] min-h-[12px] min-w-[12px] rounded-[3px] z-10" data-alt="linkedin" data-height="12" data-mock="SafeImage" data-src="/icons/platforms/linkedin.png" data-width="12" />
+                      <img alt="linkedin" class="absolute bottom-[6px] end-[6px] min-h-[12px] min-w-[12px] rounded-[3px] z-10" height="12" src="/icons/platforms/linkedin.png" width="12" />
                     </div>
                   </div>
                 </div>
@@ -701,19 +712,22 @@ exports[`the composer shell from 1026px up a new post that a channel blocks from
                         <div class="flex gap-[8px] items-center" data-tooltip-content="Sharek Café" data-tooltip-id="tooltip">
                           <div class="bg-fifth border-[2px] border-brand cursor-pointer duration-500 filter flex items-center justify-center relative rounded-full transition-all">
                             <i class="border-[1.5px] border-surface min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="instagram" data-height="42" data-mock="ImageWithFallback" data-src="https://pictures.test/1.png" data-width="42" />
-                            <i class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" data-alt="instagram" data-height="16" data-mock="SafeImage" data-src="/icons/platforms/instagram.png" data-width="16" />
+                            <img alt="instagram" class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" height="16" src="/icons/platforms/instagram.png" width="16" />
                           </div>
                         </div>
                         <div class="flex gap-[8px] items-center" data-tooltip-content="مطعم الريف" data-tooltip-id="tooltip">
                           <div class="bg-fifth border-[2px] border-brand cursor-pointer duration-500 filter flex items-center justify-center relative rounded-full transition-all">
                             <i class="border-[1.5px] border-surface min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="linkedin" data-height="42" data-mock="ImageWithFallback" data-src="/no-picture.jpg" data-width="42" />
-                            <i class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" data-alt="linkedin" data-height="16" data-mock="SafeImage" data-src="/icons/platforms/linkedin.png" data-width="16" />
+                            <img alt="linkedin" class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" height="16" src="/icons/platforms/linkedin.png" width="16" />
                           </div>
                         </div>
                         <div class="flex gap-[8px] items-center" data-tooltip-content="Sharek Videos" data-tooltip-id="tooltip">
-                          <div class="bg-fifth border-[2px] border-transparent cursor-pointer duration-500 filter flex grayscale items-center justify-center relative rounded-full transition-all">
-                            <i class="border-[1.5px] border-transparent min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="youtube" data-height="42" data-mock="ImageWithFallback" data-src="/no-picture.jpg" data-width="42" />
-                            <img class="-end-[5px] absolute bottom-0 min-w-[16px] z-10" src="/icons/platforms/youtube.svg" width="16" />
+                          <div class="bg-fifth border-[2px] border-transparent cursor-pointer duration-500 filter flex items-center justify-center relative rounded-full transition-all">
+                            <i class="border-[1.5px] border-transparent grayscale min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="youtube" data-height="42" data-mock="ImageWithFallback" data-src="/no-picture.jpg" data-width="42" />
+                            <span class="-end-[5px] -mb-[4px] -me-[4px] absolute bg-surface bottom-0 flex p-[1px] pointer-events-none rounded-[3px] shrink-0 z-10">
+                              <img alt="youtube" class="[.light_&]:block hidden max-w-none" src="/icons/platforms/youtube-black.svg" style="width: 28.55px; height: 20px; min-width: 28.55px; min-height: 20px;" />
+                              <img alt="youtube" class="[.light_&]:hidden block max-w-none" src="/icons/platforms/youtube-white.svg" style="width: 28.55px; height: 20px; min-width: 28.55px; min-height: 20px;" />
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -741,7 +755,7 @@ exports[`the composer shell from 1026px up a new post that a channel blocks from
                     </div>
                     <div class="duration-500 filter flex h-full items-center justify-center relative rounded-full transition-all w-full" data-tooltip-content="Sharek Café" data-tooltip-id="tooltip">
                       <i class="min-w-[26px] rounded-full" data-alt="instagram" data-height="26" data-mock="SafeImage" data-src="https://pictures.test/1.png" data-width="26" />
-                      <i class="absolute bottom-[6px] end-[6px] min-h-[12px] min-w-[12px] rounded-[3px] z-10" data-alt="instagram" data-height="12" data-mock="SafeImage" data-src="/icons/platforms/instagram.png" data-width="12" />
+                      <img alt="instagram" class="absolute bottom-[6px] end-[6px] min-h-[12px] min-w-[12px] rounded-[3px] z-10" height="12" src="/icons/platforms/instagram.png" width="12" />
                     </div>
                   </div>
                   <div class="bg-surface border border-line coarse:h-[44px] coarse:w-[44px] cursor-pointer flex gap-[8px] h-[40px] items-center justify-center relative rounded-[8px] w-[40px]">
@@ -750,7 +764,7 @@ exports[`the composer shell from 1026px up a new post that a channel blocks from
                     </div>
                     <div class="duration-500 filter flex h-full items-center justify-center relative rounded-full transition-all w-full" data-tooltip-content="مطعم الريف" data-tooltip-id="tooltip">
                       <i class="min-w-[26px] rounded-full" data-alt="linkedin" data-height="26" data-mock="SafeImage" data-src="/no-picture.jpg" data-width="26" />
-                      <i class="absolute bottom-[6px] end-[6px] min-h-[12px] min-w-[12px] rounded-[3px] z-10" data-alt="linkedin" data-height="12" data-mock="SafeImage" data-src="/icons/platforms/linkedin.png" data-width="12" />
+                      <img alt="linkedin" class="absolute bottom-[6px] end-[6px] min-h-[12px] min-w-[12px] rounded-[3px] z-10" height="12" src="/icons/platforms/linkedin.png" width="12" />
                     </div>
                   </div>
                 </div>
@@ -936,19 +950,22 @@ exports[`the composer shell from 1026px up a new post with no channel picked 1`]
                         <div class="flex gap-[8px] items-center" data-tooltip-content="Sharek Café" data-tooltip-id="tooltip">
                           <div class="bg-fifth border-[2px] border-transparent cursor-pointer duration-500 filter flex grayscale items-center justify-center relative rounded-full transition-all">
                             <i class="border-[1.5px] border-transparent min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="instagram" data-height="42" data-mock="ImageWithFallback" data-src="https://pictures.test/1.png" data-width="42" />
-                            <i class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" data-alt="instagram" data-height="16" data-mock="SafeImage" data-src="/icons/platforms/instagram.png" data-width="16" />
+                            <img alt="instagram" class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" height="16" src="/icons/platforms/instagram.png" width="16" />
                           </div>
                         </div>
                         <div class="flex gap-[8px] items-center" data-tooltip-content="مطعم الريف" data-tooltip-id="tooltip">
                           <div class="bg-fifth border-[2px] border-transparent cursor-pointer duration-500 filter flex grayscale items-center justify-center relative rounded-full transition-all">
                             <i class="border-[1.5px] border-transparent min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="linkedin" data-height="42" data-mock="ImageWithFallback" data-src="/no-picture.jpg" data-width="42" />
-                            <i class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" data-alt="linkedin" data-height="16" data-mock="SafeImage" data-src="/icons/platforms/linkedin.png" data-width="16" />
+                            <img alt="linkedin" class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" height="16" src="/icons/platforms/linkedin.png" width="16" />
                           </div>
                         </div>
                         <div class="flex gap-[8px] items-center" data-tooltip-content="Sharek Videos" data-tooltip-id="tooltip">
-                          <div class="bg-fifth border-[2px] border-transparent cursor-pointer duration-500 filter flex grayscale items-center justify-center relative rounded-full transition-all">
-                            <i class="border-[1.5px] border-transparent min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="youtube" data-height="42" data-mock="ImageWithFallback" data-src="/no-picture.jpg" data-width="42" />
-                            <img class="-end-[5px] absolute bottom-0 min-w-[16px] z-10" src="/icons/platforms/youtube.svg" width="16" />
+                          <div class="bg-fifth border-[2px] border-transparent cursor-pointer duration-500 filter flex items-center justify-center relative rounded-full transition-all">
+                            <i class="border-[1.5px] border-transparent grayscale min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="youtube" data-height="42" data-mock="ImageWithFallback" data-src="/no-picture.jpg" data-width="42" />
+                            <span class="-end-[5px] -mb-[4px] -me-[4px] absolute bg-surface bottom-0 flex p-[1px] pointer-events-none rounded-[3px] shrink-0 z-10">
+                              <img alt="youtube" class="[.light_&]:block hidden max-w-none" src="/icons/platforms/youtube-black.svg" style="width: 28.55px; height: 20px; min-width: 28.55px; min-height: 20px;" />
+                              <img alt="youtube" class="[.light_&]:hidden block max-w-none" src="/icons/platforms/youtube-white.svg" style="width: 28.55px; height: 20px; min-width: 28.55px; min-height: 20px;" />
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -1153,19 +1170,22 @@ exports[`the composer shell from 1026px up a set being added 1`] = `
                         <div class="flex gap-[8px] items-center" data-tooltip-content="Sharek Café" data-tooltip-id="tooltip">
                           <div class="bg-fifth border-[2px] border-brand cursor-pointer duration-500 filter flex items-center justify-center relative rounded-full transition-all">
                             <i class="border-[1.5px] border-surface min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="instagram" data-height="42" data-mock="ImageWithFallback" data-src="https://pictures.test/1.png" data-width="42" />
-                            <i class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" data-alt="instagram" data-height="16" data-mock="SafeImage" data-src="/icons/platforms/instagram.png" data-width="16" />
+                            <img alt="instagram" class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" height="16" src="/icons/platforms/instagram.png" width="16" />
                           </div>
                         </div>
                         <div class="flex gap-[8px] items-center" data-tooltip-content="مطعم الريف" data-tooltip-id="tooltip">
                           <div class="bg-fifth border-[2px] border-transparent cursor-pointer duration-500 filter flex grayscale items-center justify-center relative rounded-full transition-all">
                             <i class="border-[1.5px] border-transparent min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="linkedin" data-height="42" data-mock="ImageWithFallback" data-src="/no-picture.jpg" data-width="42" />
-                            <i class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" data-alt="linkedin" data-height="16" data-mock="SafeImage" data-src="/icons/platforms/linkedin.png" data-width="16" />
+                            <img alt="linkedin" class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" height="16" src="/icons/platforms/linkedin.png" width="16" />
                           </div>
                         </div>
                         <div class="flex gap-[8px] items-center" data-tooltip-content="Sharek Videos" data-tooltip-id="tooltip">
-                          <div class="bg-fifth border-[2px] border-transparent cursor-pointer duration-500 filter flex grayscale items-center justify-center relative rounded-full transition-all">
-                            <i class="border-[1.5px] border-transparent min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="youtube" data-height="42" data-mock="ImageWithFallback" data-src="/no-picture.jpg" data-width="42" />
-                            <img class="-end-[5px] absolute bottom-0 min-w-[16px] z-10" src="/icons/platforms/youtube.svg" width="16" />
+                          <div class="bg-fifth border-[2px] border-transparent cursor-pointer duration-500 filter flex items-center justify-center relative rounded-full transition-all">
+                            <i class="border-[1.5px] border-transparent grayscale min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="youtube" data-height="42" data-mock="ImageWithFallback" data-src="/no-picture.jpg" data-width="42" />
+                            <span class="-end-[5px] -mb-[4px] -me-[4px] absolute bg-surface bottom-0 flex p-[1px] pointer-events-none rounded-[3px] shrink-0 z-10">
+                              <img alt="youtube" class="[.light_&]:block hidden max-w-none" src="/icons/platforms/youtube-black.svg" style="width: 28.55px; height: 20px; min-width: 28.55px; min-height: 20px;" />
+                              <img alt="youtube" class="[.light_&]:hidden block max-w-none" src="/icons/platforms/youtube-white.svg" style="width: 28.55px; height: 20px; min-width: 28.55px; min-height: 20px;" />
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -1193,7 +1213,7 @@ exports[`the composer shell from 1026px up a set being added 1`] = `
                     </div>
                     <div class="duration-500 filter flex h-full items-center justify-center relative rounded-full transition-all w-full" data-tooltip-content="Sharek Café" data-tooltip-id="tooltip">
                       <i class="min-w-[26px] rounded-full" data-alt="instagram" data-height="26" data-mock="SafeImage" data-src="https://pictures.test/1.png" data-width="26" />
-                      <i class="absolute bottom-[6px] end-[6px] min-h-[12px] min-w-[12px] rounded-[3px] z-10" data-alt="instagram" data-height="12" data-mock="SafeImage" data-src="/icons/platforms/instagram.png" data-width="12" />
+                      <img alt="instagram" class="absolute bottom-[6px] end-[6px] min-h-[12px] min-w-[12px] rounded-[3px] z-10" height="12" src="/icons/platforms/instagram.png" width="12" />
                     </div>
                   </div>
                 </div>
@@ -1360,13 +1380,13 @@ exports[`the composer shell from 1026px up an existing post with another channel
                         <div class="flex gap-[8px] items-center" data-tooltip-content="Sharek Café" data-tooltip-id="tooltip">
                           <div class="bg-fifth border-[2px] border-brand cursor-pointer duration-500 filter flex items-center justify-center relative rounded-full transition-all">
                             <i class="border-[1.5px] border-surface min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="instagram" data-height="42" data-mock="ImageWithFallback" data-src="https://pictures.test/1.png" data-width="42" />
-                            <i class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" data-alt="instagram" data-height="16" data-mock="SafeImage" data-src="/icons/platforms/instagram.png" data-width="16" />
+                            <img alt="instagram" class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" height="16" src="/icons/platforms/instagram.png" width="16" />
                           </div>
                         </div>
                         <div class="flex gap-[8px] items-center" data-tooltip-content="مطعم الريف" data-tooltip-id="tooltip">
                           <div class="bg-fifth border-[2px] border-brand cursor-pointer duration-500 filter flex items-center justify-center relative rounded-full transition-all">
                             <i class="border-[1.5px] border-surface min-h-[42px] min-w-[42px] rounded-full transition-all" data-alt="linkedin" data-height="42" data-mock="ImageWithFallback" data-src="/no-picture.jpg" data-width="42" />
-                            <i class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" data-alt="linkedin" data-height="16" data-mock="SafeImage" data-src="/icons/platforms/linkedin.png" data-width="16" />
+                            <img alt="linkedin" class="-end-[5px] absolute bottom-0 min-h-[16px] min-w-[16px] rounded-[4px] z-10" height="16" src="/icons/platforms/linkedin.png" width="16" />
                           </div>
                         </div>
                       </div>
@@ -1382,13 +1402,13 @@ exports[`the composer shell from 1026px up an existing post with another channel
                   <div class="bg-surface border border-brand coarse:h-[44px] coarse:w-[44px] cursor-pointer flex gap-[8px] h-[40px] items-center justify-center relative rounded-[8px] text-brand w-[40px]">
                     <div class="duration-500 filter flex h-full items-center justify-center relative rounded-full transition-all w-full" data-tooltip-content="Sharek Café" data-tooltip-id="tooltip">
                       <i class="min-w-[26px] rounded-full" data-alt="instagram" data-height="26" data-mock="SafeImage" data-src="https://pictures.test/1.png" data-width="26" />
-                      <i class="absolute bottom-[6px] end-[6px] min-h-[12px] min-w-[12px] rounded-[3px] z-10" data-alt="instagram" data-height="12" data-mock="SafeImage" data-src="/icons/platforms/instagram.png" data-width="12" />
+                      <img alt="instagram" class="absolute bottom-[6px] end-[6px] min-h-[12px] min-w-[12px] rounded-[3px] z-10" height="12" src="/icons/platforms/instagram.png" width="12" />
                     </div>
                   </div>
                   <div class="bg-surface border border-line coarse:h-[44px] coarse:w-[44px] cursor-pointer flex gap-[8px] h-[40px] items-center justify-center relative rounded-[8px] w-[40px]">
                     <div class="duration-500 filter flex h-full items-center justify-center relative rounded-full transition-all w-full" data-tooltip-content="مطعم الريف" data-tooltip-id="tooltip">
                       <i class="min-w-[26px] rounded-full" data-alt="linkedin" data-height="26" data-mock="SafeImage" data-src="/no-picture.jpg" data-width="26" />
-                      <i class="absolute bottom-[6px] end-[6px] min-h-[12px] min-w-[12px] rounded-[3px] z-10" data-alt="linkedin" data-height="12" data-mock="SafeImage" data-src="/icons/platforms/linkedin.png" data-width="12" />
+                      <img alt="linkedin" class="absolute bottom-[6px] end-[6px] min-h-[12px] min-w-[12px] rounded-[3px] z-10" height="12" src="/icons/platforms/linkedin.png" width="12" />
                     </div>
                   </div>
                 </div>
@@ -1411,7 +1431,7 @@ exports[`the composer shell from 1026px up an existing post with another channel
               <div class="bg-brandSoft2 border border-transparent cursor-pointer flex gap-[8px] items-center p-[12px] rounded-[12px]">
                 <div class="flex-1 font-[600] text-[14px] text-brandText">
                   <div class="flex gap-[10px] items-center">
-                    <img alt="instagram" class="h-[20px] rounded-[4px] w-[20px]" src="/icons/platforms/instagram.png" />
+                    <img alt="instagram" class="h-[20px] rounded-[4px] w-[20px]" height="20" src="/icons/platforms/instagram.png" width="20" />
                     <div>
                       "⁨Sharek Café⁩ Settings"
                     </div>

@@ -25,7 +25,7 @@ const PlatformBadge: FC<{ integration: Integrations; inactive?: boolean }> = ({
       className="absolute z-10 bottom-0 -end-[5px]"
       iconClassName="rounded-[4px] min-w-[16px] min-h-[16px]"
       // a brand mark hangs a little off the corner, to hide less of the picture
-      markClassName="-mb-[4px] -me-[4px] bg-newBgColorInner"
+      markClassName="-mb-[4px] -me-[4px] bg-surface"
     />
   );
 };

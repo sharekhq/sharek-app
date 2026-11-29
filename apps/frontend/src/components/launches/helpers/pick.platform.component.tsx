@@ -278,8 +278,8 @@ export const PickPlatforms: FC<{
                             ) === -1
                           }
                           className="absolute z-10 -bottom-[5px] -end-[5px]"
-                          iconClassName="rounded-full border border-fifth"
-                          markClassName="bg-newBgColorInner"
+                          iconClassName="rounded-full border border-line"
+                          markClassName="bg-surface"
                         />
                       </div>
                     </div>
@@ -320,7 +320,7 @@ export const PickPlatforms: FC<{
                                 !isBrandMark(integration.identifier) &&
                                   'absolute z-10 -bottom-[5px] -end-[5px]'
                               )}
-                              iconClassName="rounded-full border border-fifth"
+                              iconClassName="rounded-full border border-line"
                             />
                           </div>
                           <div>
