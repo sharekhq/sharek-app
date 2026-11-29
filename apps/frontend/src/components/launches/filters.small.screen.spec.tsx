@@ -73,10 +73,11 @@ jest.mock(
 );
 jest.mock('@gitroom/react/helpers/image.with.fallback', () => ({
   __esModule: true,
-  default: ({ src, alt, className }: Record<string, string>) => (
+  default: ({ src, fallbackSrc, alt, className }: Record<string, string>) => (
     <i
       data-mock="ImageWithFallback"
       data-src={src}
+      data-fallback={fallbackSrc}
       data-alt={alt}
       className={className}
     />
@@ -784,6 +785,20 @@ describe('the first row at 1025px and below', () => {
     expect(classes(pictures[1])).toContain('-ms-[10px]');
     expect(classes(pictures[2])).toContain('-ms-[10px]');
     expect(button!.textContent).toBe('10');
+  });
+
+  // The fallback of a picture that fails to load is the platform's square
+  // icon, rounded with the picture. YouTube's mark is never rounded or under
+  // 20px high (research R12), so a 24px avatar takes the no-picture image.
+  it("falls back to the platform's icon, but not to YouTube's mark", async () => {
+    const host = await mount({
+      integrations: [{ ...channel('y'), identifier: 'youtube' }, channel('z')],
+    });
+    const fallbacks = Array.from(
+      chip(host)!.querySelectorAll('[data-mock="ImageWithFallback"]')
+    ).map((p) => p.getAttribute('data-fallback'));
+
+    expect(fallbacks).toEqual(['/no-picture.jpg', '/icons/platforms/x.png']);
   });
 
   it('reads shown of total while channels are hidden', async () => {

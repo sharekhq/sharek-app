@@ -17,6 +17,7 @@ import { useChatRun } from '@gitroom/frontend/components/agents/agent.created.me
 import { Integrations } from '@gitroom/frontend/components/launches/calendar.context';
 import { FOCUS_RING } from '@gitroom/frontend/components/launches/channel.panel';
 import { PlusIcon } from '@gitroom/frontend/components/ui/icons';
+import { isBrandMark } from '@gitroom/frontend/components/ui/platform.icon.component';
 
 /**
  * The open chat's bar, above its messages (contracts/pages-ui.md, R15): its
@@ -196,7 +197,11 @@ export const ChannelSummary: FC = () => {
             {picks.slice(0, 3).map((pick, index) => (
               <ImageWithFallback
                 key={pick.id}
-                fallbackSrc={`/icons/platforms/${pick.identifier}.png`}
+                fallbackSrc={
+                  isBrandMark(pick.identifier)
+                    ? '/no-picture.jpg'
+                    : `/icons/platforms/${pick.identifier}.png`
+                }
                 src={pick.picture}
                 alt=""
                 width={22}

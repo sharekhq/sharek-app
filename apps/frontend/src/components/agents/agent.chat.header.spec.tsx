@@ -83,6 +83,19 @@ jest.mock('@gitroom/frontend/components/new-launch/add.edit.modal', () => ({
   AddEditModal: () => null,
 }));
 // The address of a chat started from New chat keeps the word `new` (C21).
+// The picture's fallback is the real component's prop, shown here as a
+// data attribute: the real one only draws its `src`.
+jest.mock('@gitroom/react/helpers/image.with.fallback', () => ({
+  __esModule: true,
+  default: ({ src, fallbackSrc, alt, className }: Record<string, string>) => (
+    <img
+      src={src}
+      data-fallback={fallbackSrc}
+      alt={alt}
+      className={className}
+    />
+  ),
+}));
 jest.mock('next/navigation', () => ({ useParams: () => ({ id: 'new' }) }));
 jest.mock('next/link', () => ({
   __esModule: true,
@@ -844,6 +857,24 @@ describe('ChannelSummary', () => {
     ]);
     expect(pictures[0].parentElement!.getAttribute('aria-hidden')).toBe('true');
     expect(summary(host).textContent).toContain('· 4 channels');
+  });
+
+  // The fallback of a picture that fails to load is the platform's square
+  // icon, rounded with the picture. YouTube's mark is never rounded or under
+  // 20px high (research R12), so a 22px avatar takes the no-picture image.
+  it("falls back to the platform's icon, but not to YouTube's mark", async () => {
+    const { host } = await render(<ChannelSummary />, {
+      properties: [
+        { ...channel('a', BAYT), identifier: 'youtube' },
+        channel('b', BAYT),
+      ],
+    });
+
+    expect(
+      Array.from(summary(host).querySelectorAll('img')).map((picture) =>
+        picture.getAttribute('data-fallback')
+      )
+    ).toEqual(['/no-picture.jpg', '/icons/platforms/instagram.png']);
   });
 
   it("counts in each language's plural forms", async () => {

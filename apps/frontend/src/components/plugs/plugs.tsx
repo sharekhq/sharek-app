@@ -5,7 +5,6 @@ import { useCallback, useMemo, useState } from 'react';
 import { capitalize, orderBy } from 'lodash';
 import clsx from 'clsx';
 import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
-import SafeImage from '@gitroom/react/helpers/safe.image';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { Select } from '@gitroom/react/form/select';
 import { EmptyState } from '@gitroom/frontend/components/ui/empty.state';
@@ -15,6 +14,10 @@ import { PlugsContext } from '@gitroom/frontend/components/plugs/plugs.context';
 import { Plug } from '@gitroom/frontend/components/plugs/plug';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
+import {
+  isBrandMark,
+  PlatformIcon,
+} from '@gitroom/frontend/components/ui/platform.icon.component';
 const PlugsEmptyIllustration = () => (
   <svg
     width="132"
@@ -160,7 +163,11 @@ export const Plugs = () => {
                 <div
                   className={clsx(
                     'relative rounded-full flex justify-center items-center',
-                    integration.disabled && 'opacity-50'
+                    // a brand mark can't be dimmed, so its avatar is instead
+                    // (see isBrandMark)
+                    integration.disabled &&
+                      !isBrandMark(integration.identifier) &&
+                      'opacity-50'
                   )}
                 >
                   {(integration.inBetweenSteps ||
@@ -173,19 +180,29 @@ export const Plugs = () => {
                     </div>
                   )}
                   <ImageWithFallback
-                    fallbackSrc={`/icons/platforms/${integration.identifier}.png`}
+                    fallbackSrc={
+                      isBrandMark(integration.identifier)
+                        ? '/no-picture.jpg'
+                        : `/icons/platforms/${integration.identifier}.png`
+                    }
                     src={integration.picture}
-                    className="rounded-[8px]"
+                    className={clsx(
+                      'rounded-[8px]',
+                      integration.disabled &&
+                        isBrandMark(integration.identifier) &&
+                        'opacity-50'
+                    )}
                     alt={integration.identifier}
                     width={36}
                     height={36}
                   />
-                  <SafeImage
-                    src={`/icons/platforms/${integration.identifier}.png`}
-                    className="rounded-[8px] absolute z-10 bottom-[-5px] -end-[5px] border border-fifth"
-                    alt={integration.identifier}
-                    width={18.41}
-                    height={18.41}
+                  <PlatformIcon
+                    identifier={integration.identifier}
+                    size={18.41}
+                    inactive={integration.disabled}
+                    className="absolute z-10 bottom-[-5px] -end-[5px]"
+                    iconClassName="rounded-[8px] border border-fifth"
+                    markClassName="bg-surface"
                   />
                 </div>
                 <div

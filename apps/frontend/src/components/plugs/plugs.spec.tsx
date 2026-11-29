@@ -40,11 +40,15 @@ jest.mock('@gitroom/frontend/components/plugs/plug', () => {
 });
 jest.mock('@gitroom/react/helpers/image.with.fallback', () => ({
   __esModule: true,
-  default: () => null,
+  default: ({ src, alt, className }: Record<string, string>) => (
+    <img src={src} alt={alt} className={className} data-avatar="" />
+  ),
 }));
 jest.mock('@gitroom/react/helpers/safe.image', () => ({
   __esModule: true,
-  default: () => null,
+  default: ({ src, alt, className }: Record<string, string>) => (
+    <img src={src} alt={alt} className={className} />
+  ),
 }));
 jest.mock('@gitroom/frontend/components/layout/loading', () => ({
   LoadingComponent: () => null,
@@ -256,5 +260,67 @@ describe('the channel chips', () => {
     expect(other.className).toContain('border-line');
     expect(open.className).not.toMatch(/(^|\s)ring-/);
     expect(other.className).not.toMatch(/opacity-\d/);
+  });
+});
+
+// YouTube's mark is never dimmed, rounded or covered (research R12): a disabled
+// YouTube chip dims its avatar alone and the mark is the monochrome one. Other
+// platforms dim the avatar and badge together, as before.
+describe('the channel chips of a disabled channel', () => {
+  const chipOf = async (identifier: string, disabled: boolean) => {
+    mockIntegrations = [channel('d', identifier, { disabled })];
+    mockPlugs = { plugs: [{ identifier, plugs: [] }] };
+    return chip(await plugs(), 'd');
+  };
+  const dimmed = (el: Element) =>
+    el.className.split(' ').includes('opacity-50');
+  const marks = (one: HTMLElement) =>
+    Array.from(one.querySelectorAll('img')).filter((img) =>
+      /youtube(-white|-black)?\.svg$/.test(img.getAttribute('src') ?? '')
+    );
+
+  it('dims the avatar of a disabled YouTube channel, not a wrapper of the mark, and shows the monochrome mark', async () => {
+    const one = await chipOf('youtube', true);
+    const avatar = one.querySelector('[data-avatar]')!;
+
+    expect(dimmed(avatar)).toBe(true);
+    marks(one).forEach((mark) => {
+      for (
+        let el: Element | null = mark;
+        el && el !== one;
+        el = el.parentElement
+      )
+        expect(dimmed(el)).toBe(false);
+    });
+    expect(
+      marks(one)
+        .map((mark) => mark.getAttribute('src'))
+        .sort()
+    ).toEqual([
+      '/icons/platforms/youtube-black.svg',
+      '/icons/platforms/youtube-white.svg',
+    ]);
+  });
+
+  it('shows the full-colour, undimmed mark of an enabled YouTube channel', async () => {
+    const one = await chipOf('youtube', false);
+
+    expect(marks(one).map((mark) => mark.getAttribute('src'))).toEqual([
+      '/icons/platforms/youtube.svg',
+    ]);
+    expect(one.querySelector('[data-avatar]')!.className).not.toContain(
+      'opacity-50'
+    );
+  });
+
+  it('dims the avatar and badge of another platform together, as before', async () => {
+    const one = await chipOf('bluesky', true);
+    const badge = one.querySelector('img[src="/icons/platforms/bluesky.png"]')!;
+
+    expect(dimmed(badge.parentElement!)).toBe(true);
+    expect(
+      badge.parentElement!.contains(one.querySelector('[data-avatar]'))
+    ).toBe(true);
+    expect(dimmed(badge)).toBe(false);
   });
 });

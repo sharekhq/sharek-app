@@ -30,6 +30,7 @@ export const BrandChannel: FC<{
       <ChannelPicture
         channel={channel}
         className={clsx(channel.disabled && 'opacity-50')}
+        inactive={channel.disabled}
       />
       <span className="flex-1 min-w-0 flex flex-col items-start gap-[1px]">
         <bdi
