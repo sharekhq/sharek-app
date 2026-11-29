@@ -73,14 +73,21 @@ const location = window.location;
 beforeEach(() => {
   query = consentQuery;
   request.mockReset();
-  request.mockImplementation(async (_url: string, options?: RequestInit) => ({
-    json: async () =>
-      options?.method === 'POST'
+  request.mockImplementation(async (url: string, options?: RequestInit) => ({
+    json: async () => {
+      if (url === '/user/self') {
+        return { orgId: 'o1' };
+      }
+      if (url === '/user/organizations') {
+        return [{ id: 'o1', name: 'Acme' }];
+      }
+      return options?.method === 'POST'
         ? {
             redirect:
               'https://claude.ai/api/mcp/auth_callback?code=c1&state=s1',
           }
-        : appInfo,
+        : appInfo;
+    },
   }));
   Object.defineProperty(window, 'location', {
     configurable: true,
@@ -137,6 +144,7 @@ describe('signed in', () => {
       client_id: 'pcd_abc',
       state: 's1',
       action: 'approve',
+      organization_id: 'o1',
       redirect_uri: 'https://claude.ai/api/mcp/auth_callback',
       code_challenge: 'xyz',
       code_challenge_method: 'S256',
@@ -144,6 +152,12 @@ describe('signed in', () => {
     expect(window.location.href).toBe(
       'https://claude.ai/api/mcp/auth_callback?code=c1&state=s1'
     );
+  });
+
+  it('names the organization the access goes to', async () => {
+    const host = await render(true);
+
+    expect(host.textContent).toContain('Acme');
   });
 
   it('shows no self-hosted option while the relay is off', async () => {

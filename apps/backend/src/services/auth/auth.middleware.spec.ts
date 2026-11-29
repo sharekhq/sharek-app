@@ -81,3 +81,65 @@ describe('AuthMiddleware', () => {
     expect(next).not.toHaveBeenCalled();
   });
 });
+
+describe('AuthMiddleware, a selection that no longer holds', () => {
+  const stale = async (
+    user: { isSuperAdmin: boolean },
+    cookies: Record<string, string>
+  ) => {
+    process.env.FRONTEND_URL = 'https://dash.sharek.app';
+    const users = {
+      getUserById: jest.fn().mockResolvedValue({ ...loginToken, ...user }),
+    };
+    // the user left org-gone; the impersonated user no longer exists
+    const organizations = {
+      getOrgsByUserId: jest
+        .fn()
+        .mockResolvedValue([
+          { id: 'org-1', apiKey: 'key-1', users: [{ disabled: false }] },
+        ]),
+      getUserOrg: jest.fn().mockResolvedValue(null),
+    };
+    const req: any = {
+      headers: { auth: AuthService.signJWT(loginToken) },
+      cookies,
+    };
+    const res: any = {
+      cookie: jest.fn(),
+      header: jest.fn(),
+      status: jest.fn().mockReturnThis(),
+      send: jest.fn(),
+    };
+    const next = jest.fn();
+
+    const outcome = await new AuthMiddleware(organizations as any, users as any)
+      .use(req, res, next)
+      .catch((err) => err);
+
+    return { outcome, req, res, next };
+  };
+
+  it.each([
+    ['showorg', { isSuperAdmin: false }],
+    ['impersonate', { isSuperAdmin: true }],
+  ])(
+    'answers 403 with an empty body to a stale %s cookie, clears it and asks the app to reload',
+    async (cookie, user) => {
+      const { outcome, req, res, next } = await stale(user, {
+        [cookie]: 'org-gone',
+      });
+
+      expect(outcome).toBeUndefined();
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(res.send).toHaveBeenCalledWith();
+      expect(res.cookie).toHaveBeenCalledWith(
+        cookie,
+        '',
+        expect.objectContaining({ expires: new Date(0) })
+      );
+      expect(res.header).toHaveBeenCalledWith('reload', 'true');
+      expect(req.org).toBeUndefined();
+      expect(next).not.toHaveBeenCalled();
+    }
+  );
+});

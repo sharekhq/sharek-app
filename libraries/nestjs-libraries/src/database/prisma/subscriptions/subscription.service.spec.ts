@@ -109,6 +109,53 @@ describe('checkCredits', () => {
 });
 
 // The public API's POST /credits/reset, behind the existing super-admin check.
+describe('checkCredits, a staff grant', () => {
+  // A grant is a row with a negative `credits`: it lowers the net sum
+  // getCreditsFrom returns, and that already adds it to what is left. The
+  // grants report reads the same rows through getGrantedCreditsFrom, so
+  // adding that figure to the quota as well would count the grant twice.
+  const rows = (...credits: number[]) => ({
+    net: credits.reduce((sum, n) => sum + n, 0),
+    granted: -credits.filter((n) => n < 0).reduce((sum, n) => sum + n, 0),
+  });
+
+  const withRows = (...credits: number[]) => {
+    const { net, granted } = rows(...credits);
+    const made = makeService({ totalUse: net });
+    Object.assign(made.repository, {
+      getGrantedCreditsFrom: jest.fn().mockResolvedValue(granted),
+    });
+    return made;
+  };
+
+  it('leaves the organization with exactly the granted credits more', async () => {
+    const grant = 30;
+    const without = await withRows(12).service.checkCredits(org(), 'ai_images');
+    const { service, repository } = withRows(12, -grant);
+
+    const result = await service.checkCredits(org(), 'ai_images');
+
+    expect(result.credits).toBe(without.credits + grant);
+    expect(result.credits).toBe(
+      pricing.STANDARD.image_generation_count - 12 + grant
+    );
+    expect(result.resetsAt).toBe(without.resetsAt);
+    expect(repository.getGrantedCreditsFrom).not.toHaveBeenCalled();
+  });
+
+  it('shows the grant in the grants report as the same number', async () => {
+    const grant = 30;
+    const { service, repository } = withRows(12, -grant);
+    repository.getSubscription.mockResolvedValue({
+      createdAt,
+    });
+
+    const report = await service.getGrantedCredits('org-1');
+
+    expect(report.ai_images).toBe(grant);
+  });
+});
+
 describe('resetCredits', () => {
   it('answers null for an organization without a subscription, and deletes nothing', async () => {
     const { service, repository } = makeService();

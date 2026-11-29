@@ -17,13 +17,19 @@ jest.mock('@gitroom/nestjs-libraries/services/payment/payment.service', () => ({
   PaymentService: class {},
 }));
 
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, RequestMethod } from '@nestjs/common';
+import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { Test } from '@nestjs/testing';
 import { BillingController } from './billing.controller';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { NotificationService } from '@gitroom/nestjs-libraries/database/prisma/notifications/notification.service';
 import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/users.service';
 import { PaymentService } from '@gitroom/nestjs-libraries/services/payment/payment.service';
+import {
+  AuthorizationActions,
+  Sections,
+} from '@gitroom/backend/services/auth/permissions/permission.exception.class';
+import { CHECK_POLICIES_KEY } from '@gitroom/backend/services/auth/permissions/permissions.ability';
 
 // Real routing, because the query name is the contract with the return page: a
 // wrong one loses the session without an error, and the page spins forever.
@@ -85,5 +91,66 @@ describe('GET /billing/check/:id', () => {
       'v0R882f9Rs',
       undefined
     );
+  });
+});
+
+// Billing belongs to the organization's admins: a member who is not one never
+// reads the invoices or moves the subscription. The routes are read from the
+// controller's own metadata, so a route added later without the policy fails
+// here instead of shipping open.
+describe('BillingController, who may call each route', () => {
+  const routes = Object.getOwnPropertyNames(BillingController.prototype)
+    .map((name) => ({
+      name,
+      handler: (BillingController.prototype as any)[name],
+    }))
+    .filter(({ handler }) => Reflect.hasMetadata(METHOD_METADATA, handler))
+    .map(({ handler }) => ({
+      key: `${
+        RequestMethod[Reflect.getMetadata(METHOD_METADATA, handler)]
+      } ${Reflect.getMetadata(PATH_METADATA, handler)}`,
+      policies: Reflect.getMetadata(CHECK_POLICIES_KEY, handler),
+    }));
+
+  // The two with no policy: the current plan every member sees, and the sync
+  // the provider return page calls. The super-admin routes check the user
+  // inside the method instead.
+  const withoutPolicy = [
+    'GET /',
+    'POST /sync',
+    'GET /charges',
+    'GET /granted-credits',
+    'POST /grant-credits',
+    'POST /refund-charges',
+    'POST /cancel-subscription',
+    'GET /coupon-info',
+    'POST /apply-coupon',
+    'POST /cancel-coupon',
+    'POST /add-subscription',
+  ];
+
+  it('puts every other route behind the admin policy', () => {
+    const guarded = routes.filter(({ key }) => !withoutPolicy.includes(key));
+
+    expect(guarded).toHaveLength(14);
+    expect(guarded.map(({ key }) => key)).toEqual(
+      expect.arrayContaining([
+        'POST /apply-discount',
+        'GET /invoices',
+        'GET /chatbase-refund/preview',
+      ])
+    );
+    for (const { policies } of guarded) {
+      expect(policies).toEqual([[AuthorizationActions.Create, Sections.ADMIN]]);
+    }
+  });
+
+  it('names every route that has no policy, so a new one is a decision', () => {
+    expect(
+      routes
+        .filter(({ policies }) => !policies)
+        .map(({ key }) => key)
+        .sort()
+    ).toEqual([...withoutPolicy].sort());
   });
 });
