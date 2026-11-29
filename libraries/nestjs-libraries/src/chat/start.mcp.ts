@@ -92,6 +92,12 @@ export const startMcp = async (app: INestApplication) => {
     'clippingTool',
     'clippingStatusTool',
     'clippingWidgetTicketTool',
+    // new since the Claude directory review was submitted: they stay off the
+    // reviewed endpoint until that review ends, then leave this list
+    'integrationConnectTool',
+    'integrationAnalyticsTool',
+    'postAnalyticsTool',
+    'postAttachmentsTool',
   ];
   const withoutClaudeHidden = <T extends Record<string, unknown>>(source: T) =>
     Object.fromEntries(

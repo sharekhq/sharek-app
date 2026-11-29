@@ -1643,6 +1643,196 @@ exports[`the MCP tool contracts groupList keeps its contract 1`] = `
 }
 `;
 
+exports[`the MCP tool contracts integrationAnalyticsTool keeps its contract 1`] = `
+{
+  "_meta": undefined,
+  "annotations": {
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": true,
+    "readOnlyHint": false,
+    "title": "Channel Analytics",
+  },
+  "description": "
+Get the analytics of one channel (integration) for the last days, for example followers, impressions and engagement (the same data as the "Channel Analytics" API endpoint).
+Pass the channel "id" from the integrationList tool.
+The metrics differ per platform - each one has a "label" and a list of data points.
+The data is loaded from the platform and kept for up to an hour, so calling again within the hour returns the same numbers.
+An empty list means the platform has no analytics, returned nothing for this period, or the channel has to be reconnected.
+If the channel is not found, the result contains output.errors.
+",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "days": {
+        "description": "How many days back to load, for example 7, 30 or 90. Defaults to 7",
+        "minimum": 1,
+        "type": "integer",
+      },
+      "id": {
+        "description": "The "id" of the channel (integration)",
+        "type": "string",
+      },
+    },
+    "required": [
+      "id",
+    ],
+    "type": "object",
+  },
+  "name": "integrationAnalyticsTool",
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "output": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "analytics": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                          },
+                          "total": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "total",
+                          "date",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                    "label": {
+                      "description": "The metric name",
+                      "type": "string",
+                    },
+                    "percentageChange": {
+                      "type": "number",
+                    },
+                  },
+                  "required": [
+                    "label",
+                    "percentageChange",
+                    "data",
+                  ],
+                  "type": "object",
+                },
+                "type": "array",
+              },
+            },
+            "required": [
+              "analytics",
+            ],
+            "type": "object",
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "errors": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "errors",
+            ],
+            "type": "object",
+          },
+        ],
+      },
+    },
+    "required": [
+      "output",
+    ],
+    "type": "object",
+  },
+}
+`;
+
+exports[`the MCP tool contracts integrationConnectTool keeps its contract 1`] = `
+{
+  "_meta": undefined,
+  "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false,
+    "title": "Connect Channel",
+  },
+  "description": "
+Use this when the user wants to add (connect) a new social media channel to Sharek: an account, a profile, a page or a business page, for example a Facebook Page, a LinkedIn Page or Google My Business.
+It returns the URL of a Sharek page. The user opens it in a browser, reads what connecting the channel means, and continues to the platform to sign in and approve the access.
+The channel is added only after the user completes that page, and is listed with the other integrations afterwards. The URL works for one hour.
+With a redirectUrl the browser is sent to that address once the channel is connected, and the Sharek page names that website before the user continues. Without it a user who is signed in to Sharek lands on their calendar, and anyone else sees a confirmation that the channel is connected.
+It cannot reconnect or refresh an existing channel. Platforms that need an API key, an instance URL, a wallet or the browser extension are added from the Sharek dashboard instead.
+If the URL cannot be created, the result contains output.errors explaining why.
+",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "platform": {
+        "description": "platform identifier (x, linkedin)",
+        "type": "string",
+      },
+      "redirectUrl": {
+        "description": "An http(s) URL, without a #fragment, the browser is sent to once the channel is connected, with "added" (the platform identifier) and "msg" (a short status text) added to its query string. Use it only when the user or the application they are in gave an address to return to.",
+        "type": "string",
+      },
+    },
+    "required": [
+      "platform",
+    ],
+    "type": "object",
+  },
+  "name": "integrationConnectTool",
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "output": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "url": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "url",
+            ],
+            "type": "object",
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "errors": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "errors",
+            ],
+            "type": "object",
+          },
+        ],
+      },
+    },
+    "required": [
+      "output",
+    ],
+    "type": "object",
+  },
+}
+`;
+
 exports[`the MCP tool contracts integrationList keeps its contract 1`] = `
 {
   "_meta": undefined,
@@ -2149,6 +2339,229 @@ Only a media with the status "processing" needs checking: check it once, and whi
         "type": "string",
       },
     },
+    "type": "object",
+  },
+}
+`;
+
+exports[`the MCP tool contracts postAnalyticsTool keeps its contract 1`] = `
+{
+  "_meta": undefined,
+  "annotations": {
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": true,
+    "readOnlyHint": false,
+    "title": "Post Analytics",
+  },
+  "description": "
+Get the analytics of one published post, for example views, likes and comments (the same data as the "Post Analytics" API endpoint).
+Find the post first (list your posts) and pass its "id" here - a post created for several channels has a separate id on each channel.
+The metrics differ per platform - each one has a "label" and a list of data points.
+An empty list means the post was not found, was not published yet, the platform has no post analytics, returned nothing for this period, or the channel has to be reconnected.
+If the post is published but Sharek does not know its id on the platform, the result contains output.errors.
+",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "days": {
+        "description": "How many days back to load, for example 7, 30 or 90. Defaults to 7",
+        "minimum": 1,
+        "type": "integer",
+      },
+      "id": {
+        "description": "The "id" of the post",
+        "type": "string",
+      },
+    },
+    "required": [
+      "id",
+    ],
+    "type": "object",
+  },
+  "name": "postAnalyticsTool",
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "output": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "analytics": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                          },
+                          "total": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "total",
+                          "date",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                    "label": {
+                      "description": "The metric name",
+                      "type": "string",
+                    },
+                    "percentageChange": {
+                      "type": "number",
+                    },
+                  },
+                  "required": [
+                    "label",
+                    "percentageChange",
+                    "data",
+                  ],
+                  "type": "object",
+                },
+                "type": "array",
+              },
+            },
+            "required": [
+              "analytics",
+            ],
+            "type": "object",
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "errors": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "errors",
+            ],
+            "type": "object",
+          },
+        ],
+      },
+    },
+    "required": [
+      "output",
+    ],
+    "type": "object",
+  },
+}
+`;
+
+exports[`the MCP tool contracts postAttachmentsTool keeps its contract 1`] = `
+{
+  "_meta": undefined,
+  "annotations": {
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false,
+    "title": "Update Post Attachments",
+  },
+  "description": "
+Replace the attachments (media) of an existing post (scheduled or draft) that was NOT published yet.
+Only the attachments change - the content, the settings and the publish date stay exactly as they are.
+Find the post first (list your posts) and pass its "id" here.
+The attachments you pass REPLACE all the existing ones: pass the full list the post should have, anything you don't pass is removed, and an empty list removes all the attachments.
+Only the attachments of the main post are changed, the attachments of its comments stay as they are.
+If validation fails, the result contains output.errors describing what to fix; the call can be retried with corrected parameters.
+",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "attachments": {
+        "description": "The full new list of media of the post, an empty list removes all of it: either an uploaded media URL string, or { path, alt?, thumbnail?, thumbnailTimestamp? } where path is the uploaded media URL, alt is its alt text, thumbnail is the path of an uploaded jpeg/png (returned by uploadFromUrlTool) used as the video thumbnail / cover, and thumbnailTimestamp is the video frame to use as the cover, in milliseconds",
+        "items": {
+          "anyOf": [
+            {
+              "type": "string",
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "alt": {
+                  "type": "string",
+                },
+                "path": {
+                  "type": "string",
+                },
+                "thumbnail": {
+                  "type": "string",
+                },
+                "thumbnailTimestamp": {
+                  "minimum": 0,
+                  "type": "integer",
+                },
+              },
+              "required": [
+                "path",
+              ],
+              "type": "object",
+            },
+          ],
+        },
+        "type": "array",
+      },
+      "id": {
+        "description": "The "id" of the post to replace its attachments",
+        "type": "string",
+      },
+    },
+    "required": [
+      "id",
+      "attachments",
+    ],
+    "type": "object",
+  },
+  "name": "postAttachmentsTool",
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "output": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "postId": {
+                "type": "string",
+              },
+              "publishDate": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "postId",
+              "publishDate",
+            ],
+            "type": "object",
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "errors": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "errors",
+            ],
+            "type": "object",
+          },
+        ],
+      },
+    },
+    "required": [
+      "output",
+    ],
     "type": "object",
   },
 }
@@ -3074,6 +3487,196 @@ exports[`the self-hosted connection groupList keeps its self-hosted contract 1`]
 }
 `;
 
+exports[`the self-hosted connection integrationAnalyticsTool keeps its self-hosted contract 1`] = `
+{
+  "_meta": undefined,
+  "annotations": {
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": true,
+    "readOnlyHint": false,
+    "title": "Channel Analytics",
+  },
+  "description": "
+Get the analytics of one channel (integration) for the last days, for example followers, impressions and engagement (the same data as the "Channel Analytics" API endpoint).
+Pass the channel "id" from the integrationList tool.
+The metrics differ per platform - each one has a "label" and a list of data points.
+The data is loaded from the platform and kept for up to an hour, so calling again within the hour returns the same numbers.
+An empty list means the platform has no analytics, returned nothing for this period, or the channel has to be reconnected.
+If the channel is not found, the result contains output.errors.
+",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "days": {
+        "description": "How many days back to load, for example 7, 30 or 90. Defaults to 7",
+        "minimum": 1,
+        "type": "integer",
+      },
+      "id": {
+        "description": "The "id" of the channel (integration)",
+        "type": "string",
+      },
+    },
+    "required": [
+      "id",
+    ],
+    "type": "object",
+  },
+  "name": "integrationAnalyticsTool",
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "output": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "analytics": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                          },
+                          "total": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "total",
+                          "date",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                    "label": {
+                      "description": "The metric name",
+                      "type": "string",
+                    },
+                    "percentageChange": {
+                      "type": "number",
+                    },
+                  },
+                  "required": [
+                    "label",
+                    "percentageChange",
+                    "data",
+                  ],
+                  "type": "object",
+                },
+                "type": "array",
+              },
+            },
+            "required": [
+              "analytics",
+            ],
+            "type": "object",
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "errors": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "errors",
+            ],
+            "type": "object",
+          },
+        ],
+      },
+    },
+    "required": [
+      "output",
+    ],
+    "type": "object",
+  },
+}
+`;
+
+exports[`the self-hosted connection integrationConnectTool keeps its self-hosted contract 1`] = `
+{
+  "_meta": undefined,
+  "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false,
+    "title": "Connect Channel",
+  },
+  "description": "
+Use this when the user wants to add (connect) a new social media channel to Sharek: an account, a profile, a page or a business page, for example a Facebook Page, a LinkedIn Page or Google My Business.
+It returns the URL of a Sharek page. The user opens it in a browser, reads what connecting the channel means, and continues to the platform to sign in and approve the access.
+The channel is added only after the user completes that page, and is listed with the other integrations afterwards. The URL works for one hour.
+With a redirectUrl the browser is sent to that address once the channel is connected, and the Sharek page names that website before the user continues. Without it a user who is signed in to Sharek lands on their calendar, and anyone else sees a confirmation that the channel is connected.
+It cannot reconnect or refresh an existing channel. Platforms that need an API key, an instance URL, a wallet or the browser extension are added from the Sharek dashboard instead.
+If the URL cannot be created, the result contains output.errors explaining why.
+",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "platform": {
+        "description": "platform identifier (x, linkedin)",
+        "type": "string",
+      },
+      "redirectUrl": {
+        "description": "An http(s) URL, without a #fragment, the browser is sent to once the channel is connected, with "added" (the platform identifier) and "msg" (a short status text) added to its query string. Use it only when the user or the application they are in gave an address to return to.",
+        "type": "string",
+      },
+    },
+    "required": [
+      "platform",
+    ],
+    "type": "object",
+  },
+  "name": "integrationConnectTool",
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "output": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "url": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "url",
+            ],
+            "type": "object",
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "errors": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "errors",
+            ],
+            "type": "object",
+          },
+        ],
+      },
+    },
+    "required": [
+      "output",
+    ],
+    "type": "object",
+  },
+}
+`;
+
 exports[`the self-hosted connection integrationList keeps its self-hosted contract 1`] = `
 {
   "_meta": undefined,
@@ -3526,6 +4129,229 @@ Use the returned path as an attachment URL in integrationSchedulePostTool instea
     },
     "required": [
       "pages",
+      "output",
+    ],
+    "type": "object",
+  },
+}
+`;
+
+exports[`the self-hosted connection postAnalyticsTool keeps its self-hosted contract 1`] = `
+{
+  "_meta": undefined,
+  "annotations": {
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": true,
+    "readOnlyHint": false,
+    "title": "Post Analytics",
+  },
+  "description": "
+Get the analytics of one published post, for example views, likes and comments (the same data as the "Post Analytics" API endpoint).
+Find the post first (list your posts) and pass its "id" here - a post created for several channels has a separate id on each channel.
+The metrics differ per platform - each one has a "label" and a list of data points.
+An empty list means the post was not found, was not published yet, the platform has no post analytics, returned nothing for this period, or the channel has to be reconnected.
+If the post is published but Sharek does not know its id on the platform, the result contains output.errors.
+",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "days": {
+        "description": "How many days back to load, for example 7, 30 or 90. Defaults to 7",
+        "minimum": 1,
+        "type": "integer",
+      },
+      "id": {
+        "description": "The "id" of the post",
+        "type": "string",
+      },
+    },
+    "required": [
+      "id",
+    ],
+    "type": "object",
+  },
+  "name": "postAnalyticsTool",
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "output": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "analytics": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                          },
+                          "total": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "total",
+                          "date",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                    "label": {
+                      "description": "The metric name",
+                      "type": "string",
+                    },
+                    "percentageChange": {
+                      "type": "number",
+                    },
+                  },
+                  "required": [
+                    "label",
+                    "percentageChange",
+                    "data",
+                  ],
+                  "type": "object",
+                },
+                "type": "array",
+              },
+            },
+            "required": [
+              "analytics",
+            ],
+            "type": "object",
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "errors": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "errors",
+            ],
+            "type": "object",
+          },
+        ],
+      },
+    },
+    "required": [
+      "output",
+    ],
+    "type": "object",
+  },
+}
+`;
+
+exports[`the self-hosted connection postAttachmentsTool keeps its self-hosted contract 1`] = `
+{
+  "_meta": undefined,
+  "annotations": {
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false,
+    "title": "Update Post Attachments",
+  },
+  "description": "
+Replace the attachments (media) of an existing post (scheduled or draft) that was NOT published yet.
+Only the attachments change - the content, the settings and the publish date stay exactly as they are.
+Find the post first (list your posts) and pass its "id" here.
+The attachments you pass REPLACE all the existing ones: pass the full list the post should have, anything you don't pass is removed, and an empty list removes all the attachments.
+Only the attachments of the main post are changed, the attachments of its comments stay as they are.
+If validation fails, the result contains output.errors describing what to fix; the call can be retried with corrected parameters.
+",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "attachments": {
+        "description": "The full new list of media of the post, an empty list removes all of it: either an uploaded media URL string, or { path, alt?, thumbnail?, thumbnailTimestamp? } where path is the uploaded media URL, alt is its alt text, thumbnail is the path of an uploaded jpeg/png (returned by uploadFromUrlTool) used as the video thumbnail / cover, and thumbnailTimestamp is the video frame to use as the cover, in milliseconds",
+        "items": {
+          "anyOf": [
+            {
+              "type": "string",
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "alt": {
+                  "type": "string",
+                },
+                "path": {
+                  "type": "string",
+                },
+                "thumbnail": {
+                  "type": "string",
+                },
+                "thumbnailTimestamp": {
+                  "minimum": 0,
+                  "type": "integer",
+                },
+              },
+              "required": [
+                "path",
+              ],
+              "type": "object",
+            },
+          ],
+        },
+        "type": "array",
+      },
+      "id": {
+        "description": "The "id" of the post to replace its attachments",
+        "type": "string",
+      },
+    },
+    "required": [
+      "id",
+      "attachments",
+    ],
+    "type": "object",
+  },
+  "name": "postAttachmentsTool",
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "output": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "postId": {
+                "type": "string",
+              },
+              "publishDate": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "postId",
+              "publishDate",
+            ],
+            "type": "object",
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "errors": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "errors",
+            ],
+            "type": "object",
+          },
+        ],
+      },
+    },
+    "required": [
       "output",
     ],
     "type": "object",
