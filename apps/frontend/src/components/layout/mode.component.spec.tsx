@@ -306,8 +306,18 @@ describe('while it switches the theme', () => {
     expect(document.body.classList.contains('light')).toBe(true);
   });
 
+  it('leaves the fades alone on first load, where the server set the theme', () => {
+    document.body.classList.add('dark');
+    render();
+
+    expect(bodyWhenStyled).toEqual([]);
+    expect(document.body.classList.contains('theme-switching')).toBe(false);
+    expect(document.body.classList.contains('dark')).toBe(true);
+  });
+
   it('leaves the fades on when it goes away mid-switch', () => {
-    switchTo('dark');
+    switchTo('light');
+    expect(document.body.classList.contains('theme-switching')).toBe(true);
     act(() => {
       mounted.splice(0).forEach((root) => root.unmount());
     });
