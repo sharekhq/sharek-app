@@ -20,6 +20,10 @@ const ModeComponent = () => {
   }, [mode]);
 
   useEffect(() => {
+    // On first load the server has already set the theme class
+    if (document.body.classList.contains(mode)) {
+      return;
+    }
     // The hover and focus fades would stagger a switch, so they are off
     // (global.scss) until reading a style applies the new colours
     document.body.classList.add('theme-switching');
