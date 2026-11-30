@@ -4,6 +4,7 @@ import { FC, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import DrawChart from 'chart.js/auto';
 import i18next from 'i18next';
 import useCookie from 'react-use-cookie';
+import { resolveThemeClass } from '@gitroom/helpers/utils/resolve.theme.mode';
 import { TotalList } from '@gitroom/frontend/components/analytics/stars.and.forks.interface';
 import {
   CHART_CARD_HUES,
@@ -40,7 +41,8 @@ export const MetricChart: FC<{
   color: (typeof CHART_CARD_HUES)[number];
 }> = ({ label, data, color }) => {
   const t = useT();
-  const [mode, setMode] = useCookie('mode', 'dark');
+  const [savedMode, setMode] = useCookie('mode');
+  const mode = resolveThemeClass(savedMode);
   // The cookie is read once, so the theme switch on the open page comes
   // through modeEmitter, as for NoMediaIcon. Off with its own listener only:
   // the other charts on the page are still listening.
