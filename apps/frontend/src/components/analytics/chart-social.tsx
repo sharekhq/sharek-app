@@ -6,6 +6,7 @@ import i18next from 'i18next';
 import { TotalList } from '@gitroom/frontend/components/analytics/stars.and.forks.interface';
 import { chunk } from 'lodash';
 import useCookie from 'react-use-cookie';
+import { resolveThemeClass } from '@gitroom/helpers/utils/resolve.theme.mode';
 
 // Per-card palette for analytics grids: cycle the 6 v3 categorical slots so
 // each metric card reads distinctly instead of a single blue. The chart hue
@@ -115,7 +116,8 @@ export const ChartSocial: FC<{
     | 'mulberry';
 }> = (props) => {
   const { data, color = 'purple' } = props;
-  const [mode] = useCookie('mode', 'dark');
+  const [savedMode] = useCookie('mode');
+  const mode = resolveThemeClass(savedMode);
 
   const list = useMemo(() => {
     const merged = data.length < 7 ? data : mergeDataPoints(data, 7);
