@@ -53,7 +53,7 @@ let mockMode = 'dark';
 jest.mock('react-use-cookie', () => {
   const { useState } = jest.requireActual('react');
   const useCookieMock = (key: string, initial: string) =>
-    useState(key === 'mode' ? mockMode : initial);
+    useState(key === 'mode' ? mockMode || initial : initial);
   return { __esModule: true, default: useCookieMock };
 });
 
@@ -61,6 +61,7 @@ import i18next from 'i18next';
 import {
   CHART_CARD_HUES,
   chartColorSchemes,
+  chartTooltipColors,
 } from '@gitroom/frontend/components/analytics/chart-social';
 import { REDUCED_MOTION_QUERY } from '@gitroom/react/helpers/use.media.query';
 import { modeEmitter } from '@gitroom/frontend/components/layout/mode.component';
@@ -379,6 +380,27 @@ describe('MetricChart', () => {
     expect(dataset.borderColor).toBe(chartColorSchemes('dark')[color].border);
     expect(dataset.backgroundColor).toBe(chartColorSchemes('dark')[color].end);
   });
+
+  // No cookie yet: the first visit's theme is light, as the page's is
+  it.each(['saffron', 'purple'] as Hue[])(
+    "draws in the light theme's colours when no theme is saved, in %s",
+    async (color) => {
+      mockMode = '';
+      await mount(days(REACH), 'Reach', color);
+      const { options, data } = drawn().config;
+      const hue = chartColorSchemes('light')[color];
+
+      expect(data.datasets[0]).toEqual(
+        expect.objectContaining({
+          borderColor: hue.border,
+          backgroundColor: hue.end,
+        })
+      );
+      expect(options.plugins.tooltip).toEqual(
+        expect.objectContaining(chartTooltipColors('light'))
+      );
+    }
+  );
 
   // the same points, so only the colour changes
   it('draws again in a new colour when given one', async () => {
