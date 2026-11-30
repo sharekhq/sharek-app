@@ -12,6 +12,8 @@ import React, {
   useImperativeHandle,
 } from 'react';
 import clsx from 'clsx';
+import { getCookie } from 'react-use-cookie';
+import { resolveThemeClass } from '@gitroom/helpers/utils/resolve.theme.mode';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import EmojiPicker from 'emoji-picker-react';
 import { Theme } from 'emoji-picker-react';
@@ -1185,8 +1187,9 @@ export const Editor: FC<{
                             <EmojiPicker
                               height={400}
                               theme={
-                                (localStorage.getItem('mode') as Theme) ||
-                                Theme.DARK
+                                resolveThemeClass(getCookie('mode')) === 'dark'
+                                  ? Theme.DARK
+                                  : Theme.LIGHT
                               }
                               onEmojiClick={(e) => {
                                 addText(e.emoji);
