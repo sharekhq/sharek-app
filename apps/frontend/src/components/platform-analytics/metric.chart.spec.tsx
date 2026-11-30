@@ -381,26 +381,27 @@ describe('MetricChart', () => {
     expect(dataset.backgroundColor).toBe(chartColorSchemes('dark')[color].end);
   });
 
-  // No cookie yet: the first visit's theme is light, as the page's is
-  it.each(['saffron', 'purple'] as Hue[])(
-    "draws in the light theme's colours when no theme is saved, in %s",
-    async (color) => {
-      mockMode = '';
-      await mount(days(REACH), 'Reach', color);
-      const { options, data } = drawn().config;
-      const hue = chartColorSchemes('light')[color];
+  // No choice saved, or one Sharek doesn't know: the page is light, so the
+  // chart is too
+  it.each([
+    ['no theme is saved', ''],
+    ['the saved theme is unknown', 'purple'],
+  ])("draws in the light theme's colours when %s", async (_case, saved) => {
+    mockMode = saved;
+    await mount(days(REACH), 'Reach', 'saffron');
+    const { options, data } = drawn().config;
+    const hue = chartColorSchemes('light').saffron;
 
-      expect(data.datasets[0]).toEqual(
-        expect.objectContaining({
-          borderColor: hue.border,
-          backgroundColor: hue.end,
-        })
-      );
-      expect(options.plugins.tooltip).toEqual(
-        expect.objectContaining(chartTooltipColors('light'))
-      );
-    }
-  );
+    expect(data.datasets[0]).toEqual(
+      expect.objectContaining({
+        borderColor: hue.border,
+        backgroundColor: hue.end,
+      })
+    );
+    expect(options.plugins.tooltip).toEqual(
+      expect.objectContaining(chartTooltipColors('light'))
+    );
+  });
 
   // the same points, so only the colour changes
   it('draws again in a new colour when given one', async () => {
