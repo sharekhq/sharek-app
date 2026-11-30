@@ -102,8 +102,6 @@ beforeAll(() => {
   const globals = globalThis as unknown as Record<string, unknown>;
   const dom = window as unknown as Record<string, unknown>;
   globals.MutationObserver = dom.MutationObserver;
-  // the picker's theme is read from here today
-  globals.localStorage = dom.localStorage;
 });
 
 beforeEach(() => {
