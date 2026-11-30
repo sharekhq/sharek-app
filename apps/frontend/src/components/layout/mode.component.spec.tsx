@@ -7,9 +7,10 @@ import { createRoot } from 'react-dom/client';
 let mockMode = 'dark';
 const mockSetMode = jest.fn();
 
+// Like the library's getCookie: the saved value, else the hook's initial value.
 jest.mock('react-use-cookie', () => ({
   __esModule: true,
-  default: () => [mockMode, mockSetMode],
+  default: (_key: string, initial = '') => [mockMode || initial, mockSetMode],
 }));
 jest.mock('@gitroom/react/translation/get.transation.service.client', () => ({
   useT: () => (_key: string, fallback: string) => fallback,
@@ -116,8 +117,22 @@ describe('while the mode is dark', () => {
   it('switches the cookie to light and tells the app', () => {
     press(buttonIn(render()));
 
-    expect(mockSetMode).toHaveBeenCalledWith('light');
+    expect(mockSetMode).toHaveBeenCalledWith('light', { days: 365 });
     expect(listener).toHaveBeenCalledWith('light');
+  });
+
+  it('tells the app before it saves, so its year-long save is the last write', () => {
+    press(buttonIn(render()));
+
+    expect(listener.mock.invocationCallOrder[0]).toBeLessThan(
+      mockSetMode.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('saves nothing when it mounts', () => {
+    render();
+
+    expect(mockSetMode).not.toHaveBeenCalled();
   });
 
   it('shows the 22px sun, hidden from the accessibility tree', () => {
@@ -156,7 +171,7 @@ describe('while the mode is light', () => {
   it('switches the cookie to dark and tells the app', () => {
     press(buttonIn(render()));
 
-    expect(mockSetMode).toHaveBeenCalledWith('dark');
+    expect(mockSetMode).toHaveBeenCalledWith('dark', { days: 365 });
     expect(listener).toHaveBeenCalledWith('dark');
   });
 
@@ -179,5 +194,52 @@ describe('while the mode is light', () => {
 
     expect(document.body.classList.contains('light')).toBe(true);
     expect(document.body.classList.contains('dark')).toBe(false);
+  });
+});
+
+describe('with no saved mode', () => {
+  beforeEach(() => {
+    mockMode = '';
+  });
+
+  it('is named Switch to dark mode', () => {
+    expect(buttonIn(render()).getAttribute('aria-label')).toBe(
+      'Switch to dark mode'
+    );
+  });
+
+  it('shows the 24px moon', () => {
+    const svgs = render().querySelectorAll('svg');
+
+    expect(svgs).toHaveLength(1);
+    expect(svgs[0].getAttribute('width')).toBe('24');
+    expect(svgs[0].querySelector('path')!.getAttribute('d')).toBe(MOON);
+  });
+
+  it('puts light on the body', () => {
+    render();
+
+    expect(document.body.classList.contains('light')).toBe(true);
+    expect(document.body.classList.contains('dark')).toBe(false);
+  });
+
+  it('saves nothing when it mounts', () => {
+    render();
+
+    expect(mockSetMode).not.toHaveBeenCalled();
+  });
+});
+
+describe('with an unknown saved mode', () => {
+  beforeEach(() => {
+    mockMode = 'purple';
+  });
+
+  it('puts light on the body and never the saved value', () => {
+    render();
+
+    expect(document.body.classList.contains('light')).toBe(true);
+    expect(document.body.classList.contains('dark')).toBe(false);
+    expect(document.body.classList.contains('purple')).toBe(false);
   });
 });
