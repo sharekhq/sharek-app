@@ -95,3 +95,42 @@ describe('the sign-in layout', () => {
     expect(fixed).toEqual([]);
   });
 });
+
+describe('the sign-in headline', () => {
+  // The wide-screen column beside the form, and its one centred line.
+  const headline = async () => {
+    const { host } = await render();
+    const column = Array.from(host.querySelectorAll('div')).find((el) =>
+      classesOf(el).includes('text-[36px]')
+    )!;
+    const block = column.querySelector('.text-center') as HTMLElement;
+    return { column, block };
+  };
+
+  it('reads the headline as one line, with no break', async () => {
+    const { block } = await headline();
+
+    expect(block.querySelector('br')).toBeNull();
+    expect(block.textContent).toBe('Share your content with the world.');
+  });
+
+  it("puts only the line's end in the brand colour", async () => {
+    const { block } = await headline();
+    const spans = block.querySelectorAll('span');
+
+    expect(spans).toHaveLength(1);
+    expect(classesOf(spans[0])).toContain('text-brand');
+    expect(spans[0].textContent).toBe('with the world.');
+  });
+
+  it('keeps the regular weight', async () => {
+    const { column, block } = await headline();
+    const weights = [...classesOf(column), ...classesOf(block)].filter((name) =>
+      /^font-(thin|extralight|light|normal|medium|semibold|bold|extrabold|black)$/.test(
+        name
+      )
+    );
+
+    expect(weights).toEqual([]);
+  });
+});
