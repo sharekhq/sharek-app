@@ -4,16 +4,19 @@ import { useCallback, useEffect, useState } from 'react';
 import useCookie from 'react-use-cookie';
 import EventEmitter from 'events';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { resolveThemeClass } from '@gitroom/helpers/utils/resolve.theme.mode';
 
 export const modeEmitter = new EventEmitter();
 
 const ModeComponent = () => {
   const t = useT();
-  const [mode, setMode] = useCookie('mode', 'dark');
+  const [savedMode, setMode] = useCookie('mode');
+  const mode = resolveThemeClass(savedMode);
 
   const changeMode = useCallback(() => {
-    modeEmitter.emit('mode', mode === 'dark' ? 'light' : 'dark');
-    setMode(mode === 'dark' ? 'light' : 'dark');
+    const next = mode === 'dark' ? 'light' : 'dark';
+    modeEmitter.emit('mode', next);
+    setMode(next, { days: 365 });
   }, [mode]);
 
   useEffect(() => {
