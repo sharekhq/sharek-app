@@ -7,9 +7,10 @@ import { createRoot } from 'react-dom/client';
 let mockMode = 'dark';
 const mockSetMode = jest.fn();
 
+// Like the library's getCookie: the saved value, else the hook's initial value.
 jest.mock('react-use-cookie', () => ({
   __esModule: true,
-  default: () => [mockMode, mockSetMode],
+  default: (_key: string, initial = '') => [mockMode || initial, mockSetMode],
 }));
 jest.mock('@gitroom/react/translation/get.transation.service.client', () => ({
   useT: () => (_key: string, fallback: string) => fallback,
@@ -116,8 +117,22 @@ describe('while the mode is dark', () => {
   it('switches the cookie to light and tells the app', () => {
     press(buttonIn(render()));
 
-    expect(mockSetMode).toHaveBeenCalledWith('light');
+    expect(mockSetMode).toHaveBeenCalledWith('light', { days: 365 });
     expect(listener).toHaveBeenCalledWith('light');
+  });
+
+  it('tells the app before it saves, so its year-long save is the last write', () => {
+    press(buttonIn(render()));
+
+    expect(listener.mock.invocationCallOrder[0]).toBeLessThan(
+      mockSetMode.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('saves nothing when it mounts', () => {
+    render();
+
+    expect(mockSetMode).not.toHaveBeenCalled();
   });
 
   it('shows the 22px sun, hidden from the accessibility tree', () => {
@@ -156,7 +171,7 @@ describe('while the mode is light', () => {
   it('switches the cookie to dark and tells the app', () => {
     press(buttonIn(render()));
 
-    expect(mockSetMode).toHaveBeenCalledWith('dark');
+    expect(mockSetMode).toHaveBeenCalledWith('dark', { days: 365 });
     expect(listener).toHaveBeenCalledWith('dark');
   });
 
@@ -179,5 +194,134 @@ describe('while the mode is light', () => {
 
     expect(document.body.classList.contains('light')).toBe(true);
     expect(document.body.classList.contains('dark')).toBe(false);
+  });
+});
+
+describe('with no saved mode', () => {
+  beforeEach(() => {
+    mockMode = '';
+  });
+
+  it('is named Switch to dark mode', () => {
+    expect(buttonIn(render()).getAttribute('aria-label')).toBe(
+      'Switch to dark mode'
+    );
+  });
+
+  it('shows the 24px moon', () => {
+    const svgs = render().querySelectorAll('svg');
+
+    expect(svgs).toHaveLength(1);
+    expect(svgs[0].getAttribute('width')).toBe('24');
+    expect(svgs[0].querySelector('path')!.getAttribute('d')).toBe(MOON);
+  });
+
+  it('puts light on the body', () => {
+    render();
+
+    expect(document.body.classList.contains('light')).toBe(true);
+    expect(document.body.classList.contains('dark')).toBe(false);
+  });
+
+  it('saves nothing when it mounts', () => {
+    render();
+
+    expect(mockSetMode).not.toHaveBeenCalled();
+  });
+});
+
+describe('with an unknown saved mode', () => {
+  beforeEach(() => {
+    mockMode = 'purple';
+  });
+
+  it('puts light on the body and never the saved value', () => {
+    render();
+
+    expect(document.body.classList.contains('light')).toBe(true);
+    expect(document.body.classList.contains('dark')).toBe(false);
+    expect(document.body.classList.contains('purple')).toBe(false);
+  });
+});
+
+// A switch changes every colour at once. The hover and focus fades would
+// stagger it, each element easing into the new colours at its own pace, so
+// they are off (global.scss's theme-switching) until the new colours apply.
+describe('while it switches the theme', () => {
+  let bodyWhenStyled: string[][];
+  let styleRead: jest.SpyInstance;
+
+  // The saved mode changes and the button renders again, as after a press.
+  const switchTo = (next: string) => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    mounted.push(root);
+    act(() => {
+      root.render(<ModeComponent />);
+    });
+    mockMode = next;
+    act(() => {
+      root.render(<ModeComponent />);
+    });
+  };
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    bodyWhenStyled = [];
+    const read = window.getComputedStyle.bind(window);
+    styleRead = jest
+      .spyOn(window, 'getComputedStyle')
+      .mockImplementation((element, pseudo) => {
+        bodyWhenStyled.push(Array.from(document.body.classList));
+        return read(element, pseudo);
+      });
+  });
+
+  afterEach(() => {
+    styleRead.mockRestore();
+    jest.useRealTimers();
+  });
+
+  it('applies the new colours with the fades off', () => {
+    switchTo('light');
+    // the last style read is the switch's; the first render reads one too
+    const switched = bodyWhenStyled[bodyWhenStyled.length - 1] ?? [];
+
+    expect(switched).toEqual(
+      expect.arrayContaining(['theme-switching', 'light'])
+    );
+    expect(switched).not.toContain('dark');
+  });
+
+  it('turns the fades back on once the new colours apply', () => {
+    switchTo('light');
+    expect(document.body.classList.contains('theme-switching')).toBe(true);
+
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+
+    expect(document.body.classList.contains('theme-switching')).toBe(false);
+    expect(document.body.classList.contains('light')).toBe(true);
+  });
+
+  it('leaves the fades alone on first load, where the server set the theme', () => {
+    document.body.classList.add('dark');
+    render();
+
+    expect(bodyWhenStyled).toEqual([]);
+    expect(document.body.classList.contains('theme-switching')).toBe(false);
+    expect(document.body.classList.contains('dark')).toBe(true);
+  });
+
+  it('leaves the fades on when it goes away mid-switch', () => {
+    switchTo('light');
+    expect(document.body.classList.contains('theme-switching')).toBe(true);
+    act(() => {
+      mounted.splice(0).forEach((root) => root.unmount());
+    });
+
+    expect(document.body.classList.contains('theme-switching')).toBe(false);
   });
 });

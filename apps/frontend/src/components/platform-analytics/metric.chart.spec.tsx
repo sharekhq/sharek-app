@@ -53,7 +53,7 @@ let mockMode = 'dark';
 jest.mock('react-use-cookie', () => {
   const { useState } = jest.requireActual('react');
   const useCookieMock = (key: string, initial: string) =>
-    useState(key === 'mode' ? mockMode : initial);
+    useState(key === 'mode' ? mockMode || initial : initial);
   return { __esModule: true, default: useCookieMock };
 });
 
@@ -61,6 +61,7 @@ import i18next from 'i18next';
 import {
   CHART_CARD_HUES,
   chartColorSchemes,
+  chartTooltipColors,
 } from '@gitroom/frontend/components/analytics/chart-social';
 import { REDUCED_MOTION_QUERY } from '@gitroom/react/helpers/use.media.query';
 import { modeEmitter } from '@gitroom/frontend/components/layout/mode.component';
@@ -378,6 +379,28 @@ describe('MetricChart', () => {
 
     expect(dataset.borderColor).toBe(chartColorSchemes('dark')[color].border);
     expect(dataset.backgroundColor).toBe(chartColorSchemes('dark')[color].end);
+  });
+
+  // No choice saved, or one Sharek doesn't know: the page is light, so the
+  // chart is too
+  it.each([
+    ['no theme is saved', ''],
+    ['the saved theme is unknown', 'purple'],
+  ])("draws in the light theme's colours when %s", async (_case, saved) => {
+    mockMode = saved;
+    await mount(days(REACH), 'Reach', 'saffron');
+    const { options, data } = drawn().config;
+    const hue = chartColorSchemes('light').saffron;
+
+    expect(data.datasets[0]).toEqual(
+      expect.objectContaining({
+        borderColor: hue.border,
+        backgroundColor: hue.end,
+      })
+    );
+    expect(options.plugins.tooltip).toEqual(
+      expect.objectContaining(chartTooltipColors('light'))
+    );
   });
 
   // the same points, so only the colour changes

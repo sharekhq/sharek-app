@@ -12,6 +12,7 @@ import {
 } from '@stripe/react-stripe-js/checkout';
 import { modeEmitter } from '@gitroom/frontend/components/layout/mode.component';
 import useCookie from 'react-use-cookie';
+import { resolveThemeClass } from '@gitroom/helpers/utils/resolve.theme.mode';
 import { Button, buttonClassName } from '@gitroom/react/form/button';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { useToaster } from '@gitroom/react/toaster/toaster';
@@ -25,7 +26,8 @@ export const EmbeddedBilling: FC<{
 }> = ({ stripe, secret, showCoupon = false, autoApplyCoupon }) => {
   const [saveSecret, setSaveSecret] = useState(secret);
   const [loading, setLoading] = useState(false);
-  const [mode, setMode] = useCookie('mode', 'dark');
+  const [savedMode, setMode] = useCookie('mode');
+  const mode = resolveThemeClass(savedMode);
 
   useEffect(() => {
     modeEmitter.on('mode', (value) => {

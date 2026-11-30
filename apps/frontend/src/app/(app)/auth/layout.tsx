@@ -37,10 +37,9 @@ export default async function AuthLayout({
       </div>
       <div className="text-[36px] flex-1 pt-[88px] hidden lg:flex flex-col items-center">
         <div className="text-center">
-          {t('auth_headline_lead', 'Create with AI.')}
-          <br />
+          {t('auth_headline_lead', 'Share your content')}{' '}
           <span className="text-brand">
-            {t('auth_headline_highlight', 'Share everywhere.')}
+            {t('auth_headline_highlight', 'with the world.')}
           </span>
         </div>
         <VignettesComponent language={language} />

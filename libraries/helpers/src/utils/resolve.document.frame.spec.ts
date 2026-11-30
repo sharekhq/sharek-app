@@ -82,7 +82,7 @@ describe('resolveDocumentFrame', () => {
     });
   });
 
-  describe('theme — composes the existing resolver, dark unless explicitly light', () => {
+  describe('theme — composes the existing resolver, light unless explicitly dark', () => {
     it('returns light when the mode cookie is "light"', () => {
       expect(resolveDocumentFrame(fallbackLng, 'light').theme).toBe('light');
     });
@@ -91,16 +91,16 @@ describe('resolveDocumentFrame', () => {
       expect(resolveDocumentFrame(fallbackLng, 'dark').theme).toBe('dark');
     });
 
-    it('defaults to dark when the mode cookie is absent', () => {
-      expect(resolveDocumentFrame(fallbackLng, undefined).theme).toBe('dark');
+    it('defaults to light when the mode cookie is absent', () => {
+      expect(resolveDocumentFrame(fallbackLng, undefined).theme).toBe('light');
     });
 
-    it('defaults to dark for an empty mode cookie', () => {
-      expect(resolveDocumentFrame(fallbackLng, '').theme).toBe('dark');
+    it('defaults to light for an empty mode cookie', () => {
+      expect(resolveDocumentFrame(fallbackLng, '').theme).toBe('light');
     });
 
-    it('defaults to dark for an unrecognised mode cookie', () => {
-      expect(resolveDocumentFrame(fallbackLng, 'purple').theme).toBe('dark');
+    it('defaults to light for an unrecognised mode cookie', () => {
+      expect(resolveDocumentFrame(fallbackLng, 'purple').theme).toBe('light');
     });
 
     it('resolves the theme independently of the language', () => {
@@ -127,7 +127,7 @@ describe('resolveDocumentFrame', () => {
         expect(resolveDocumentFrame(code, undefined)).toEqual({
           language,
           direction: rtlLanguages.includes(language) ? 'rtl' : 'ltr',
-          theme: 'dark',
+          theme: 'light',
         });
       }
     });
@@ -147,7 +147,7 @@ describe('resolveDocumentFrame', () => {
       expect(resolveDocumentFrame()).toEqual({
         language: fallbackLng,
         direction: 'ltr',
-        theme: 'dark',
+        theme: 'light',
       });
     });
   });

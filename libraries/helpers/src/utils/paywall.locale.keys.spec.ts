@@ -229,3 +229,27 @@ describe('paywall header strings the brand sweep could not reach', () => {
     }
   );
 });
+
+describe('the sign-in headline (spec 068)', () => {
+  const HEADLINE: Record<string, [string, string]> = {
+    en: ['Share your content', 'with the world.'],
+    ar: ['شارك محتواك', 'مع العالم.'],
+    de: ['Teile deine Inhalte', 'mit der Welt.'],
+    es: ['Comparte tu contenido', 'con el mundo.'],
+    fr: ['Partagez votre contenu', 'avec le monde.'],
+    it: ['Condividi i tuoi contenuti', 'con il mondo.'],
+    pt: ['Compartilhe seu conteúdo', 'com o mundo.'],
+    ru: ['Делитесь своим контентом', 'с миром.'],
+  };
+
+  it('covers every language Sharek offers', () => {
+    expect(Object.keys(HEADLINE).sort()).toEqual([...languages].sort());
+  });
+
+  it.each(languages)('reads the one-line tagline in %s', (lng) => {
+    const locale = readLocale(lng);
+    expect([locale.auth_headline_lead, locale.auth_headline_highlight]).toEqual(
+      HEADLINE[lng]
+    );
+  });
+});

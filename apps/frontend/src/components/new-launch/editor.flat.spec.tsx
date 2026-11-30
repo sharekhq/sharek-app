@@ -118,8 +118,6 @@ beforeAll(() => {
   const globals = globalThis as unknown as Record<string, unknown>;
   const dom = window as unknown as Record<string, unknown>;
   globals.MutationObserver = dom.MutationObserver;
-  // the emoji picker's theme is read from here
-  globals.localStorage = dom.localStorage;
 });
 
 beforeEach(() => {

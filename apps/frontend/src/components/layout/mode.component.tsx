@@ -4,21 +4,39 @@ import { useCallback, useEffect, useState } from 'react';
 import useCookie from 'react-use-cookie';
 import EventEmitter from 'events';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { resolveThemeClass } from '@gitroom/helpers/utils/resolve.theme.mode';
 
 export const modeEmitter = new EventEmitter();
 
 const ModeComponent = () => {
   const t = useT();
-  const [mode, setMode] = useCookie('mode', 'dark');
+  const [savedMode, setMode] = useCookie('mode');
+  const mode = resolveThemeClass(savedMode);
 
   const changeMode = useCallback(() => {
-    modeEmitter.emit('mode', mode === 'dark' ? 'light' : 'dark');
-    setMode(mode === 'dark' ? 'light' : 'dark');
+    const next = mode === 'dark' ? 'light' : 'dark';
+    modeEmitter.emit('mode', next);
+    setMode(next, { days: 365 });
   }, [mode]);
 
   useEffect(() => {
+    // On first load the server has already set the theme class
+    if (document.body.classList.contains(mode)) {
+      return;
+    }
+    // The hover and focus fades would stagger a switch, so they are off
+    // (global.scss) until reading a style applies the new colours
+    document.body.classList.add('theme-switching');
     document.body.classList.remove('dark', 'light');
     document.body.classList.add(mode);
+    window.getComputedStyle(document.body).getPropertyValue('color');
+    const fadesBack = setTimeout(() =>
+      document.body.classList.remove('theme-switching')
+    );
+    return () => {
+      clearTimeout(fadesBack);
+      document.body.classList.remove('theme-switching');
+    };
   }, [mode]);
   return (
     <button
