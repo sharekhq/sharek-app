@@ -243,3 +243,75 @@ describe('with an unknown saved mode', () => {
     expect(document.body.classList.contains('purple')).toBe(false);
   });
 });
+
+// A switch changes every colour at once. The hover and focus fades would
+// stagger it, each element easing into the new colours at its own pace, so
+// they are off (global.scss's theme-switching) until the new colours apply.
+describe('while it switches the theme', () => {
+  let bodyWhenStyled: string[][];
+  let styleRead: jest.SpyInstance;
+
+  // The saved mode changes and the button renders again, as after a press.
+  const switchTo = (next: string) => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    mounted.push(root);
+    act(() => {
+      root.render(<ModeComponent />);
+    });
+    mockMode = next;
+    act(() => {
+      root.render(<ModeComponent />);
+    });
+  };
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    bodyWhenStyled = [];
+    const read = window.getComputedStyle.bind(window);
+    styleRead = jest
+      .spyOn(window, 'getComputedStyle')
+      .mockImplementation((element, pseudo) => {
+        bodyWhenStyled.push(Array.from(document.body.classList));
+        return read(element, pseudo);
+      });
+  });
+
+  afterEach(() => {
+    styleRead.mockRestore();
+    jest.useRealTimers();
+  });
+
+  it('applies the new colours with the fades off', () => {
+    switchTo('light');
+
+    expect(bodyWhenStyled).toContainEqual(
+      expect.arrayContaining(['theme-switching', 'light'])
+    );
+    expect(bodyWhenStyled).not.toContainEqual(
+      expect.arrayContaining(['theme-switching', 'dark'])
+    );
+  });
+
+  it('turns the fades back on once the new colours apply', () => {
+    switchTo('light');
+    expect(document.body.classList.contains('theme-switching')).toBe(true);
+
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+
+    expect(document.body.classList.contains('theme-switching')).toBe(false);
+    expect(document.body.classList.contains('light')).toBe(true);
+  });
+
+  it('leaves the fades on when it goes away mid-switch', () => {
+    switchTo('dark');
+    act(() => {
+      mounted.splice(0).forEach((root) => root.unmount());
+    });
+
+    expect(document.body.classList.contains('theme-switching')).toBe(false);
+  });
+});
