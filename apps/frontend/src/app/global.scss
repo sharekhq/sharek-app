@@ -1137,6 +1137,16 @@ html[dir='rtl'] .lbox {
   }
 }
 
+/* A theme switch changes every colour at once: the theme button sets this on
+   <body> while it swaps the theme class, so the hover and focus fades don't
+   stagger the switch (channel rows, the calendar's Today and arrows). */
+.theme-switching,
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+
 /* Arabic typography layer (DESIGN.md §Typography): Arabic carries dots and
    marks above/below the baseline — prose surfaces get extra leading, and
    Latin tracking utilities must never letter-space Arabic script. Requires

@@ -20,8 +20,19 @@ const ModeComponent = () => {
   }, [mode]);
 
   useEffect(() => {
+    // The hover and focus fades would stagger a switch, so they are off
+    // (global.scss) until reading a style applies the new colours
+    document.body.classList.add('theme-switching');
     document.body.classList.remove('dark', 'light');
     document.body.classList.add(mode);
+    window.getComputedStyle(document.body).getPropertyValue('color');
+    const fadesBack = setTimeout(() =>
+      document.body.classList.remove('theme-switching')
+    );
+    return () => {
+      clearTimeout(fadesBack);
+      document.body.classList.remove('theme-switching');
+    };
   }, [mode]);
   return (
     <button
