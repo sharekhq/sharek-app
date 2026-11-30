@@ -285,13 +285,13 @@ describe('while it switches the theme', () => {
 
   it('applies the new colours with the fades off', () => {
     switchTo('light');
+    // the last style read is the switch's; the first render reads one too
+    const switched = bodyWhenStyled[bodyWhenStyled.length - 1] ?? [];
 
-    expect(bodyWhenStyled).toContainEqual(
+    expect(switched).toEqual(
       expect.arrayContaining(['theme-switching', 'light'])
     );
-    expect(bodyWhenStyled).not.toContainEqual(
-      expect.arrayContaining(['theme-switching', 'dark'])
-    );
+    expect(switched).not.toContain('dark');
   });
 
   it('turns the fades back on once the new colours apply', () => {
