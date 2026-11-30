@@ -9,7 +9,10 @@ jest.mock('chart.js/auto', () => ({
   __esModule: true,
   default: class {
     destroy = jest.fn();
-    constructor(_canvas: HTMLCanvasElement, config: ChartConfiguration<'line'>) {
+    constructor(
+      _canvas: HTMLCanvasElement,
+      config: ChartConfiguration<'line'>
+    ) {
       mockConfigs.push(config);
     }
   },
@@ -66,7 +69,10 @@ describe('chartColorSchemes', () => {
 });
 
 describe('ChartSocial', () => {
-  const canvasProto = window.HTMLCanvasElement.prototype as any;
+  // happy-dom draws nothing, so the gradient the chart fills with is a stub.
+  const canvasProto = window.HTMLCanvasElement.prototype as unknown as {
+    getContext: unknown;
+  };
   const realGetContext = canvasProto.getContext;
 
   beforeEach(() => {
@@ -85,7 +91,7 @@ describe('ChartSocial', () => {
     const root = createRoot(document.createElement('div'));
     await act(async () => {
       root.render(
-        <ChartSocial data={[{ date: '1', total: 1 }] as any} color="green" />
+        <ChartSocial data={[{ date: '1', total: 1 }]} color="green" />
       );
     });
     await act(async () => root.unmount());
