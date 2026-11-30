@@ -21,9 +21,11 @@ jest.mock('@gitroom/react/toaster/toaster', () => ({
 jest.mock('@gitroom/frontend/components/layout/mode.component', () => ({
   modeEmitter: { on: jest.fn(), removeAllListeners: jest.fn() },
 }));
+// Like the library's getCookie: the saved mode, else the hook's initial value.
+let mockMode = 'dark';
 jest.mock('react-use-cookie', () => ({
   __esModule: true,
-  default: () => ['dark', jest.fn()],
+  default: (_key: string, initial = '') => [mockMode || initial, jest.fn()],
 }));
 
 // A trial on Team with a 10% promotion code: the breakdown shows the discount, the next payment
@@ -48,11 +50,26 @@ const mockCheckout = {
   removePromotionCode: jest.fn(),
   confirm: jest.fn(),
 };
-// The breakdown and the coupon render only once the payment form reports ready.
+// The breakdown and the coupon render only once the payment form reports ready. The provider
+// records the appearance it is given, which colours Stripe's own fields.
+type Appearance = {
+  variables: Record<string, string>;
+  rules: Record<string, Record<string, string>>;
+};
+let mockAppearance: Appearance | undefined;
 jest.mock('@stripe/react-stripe-js/checkout', () => {
   const { useEffect } = jest.requireActual('react');
   return {
-    CheckoutProvider: ({ children }: { children: unknown }) => children,
+    CheckoutProvider: ({
+      children,
+      options,
+    }: {
+      children: unknown;
+      options: { elementsOptions: { appearance: Appearance } };
+    }) => {
+      mockAppearance = options.elementsOptions.appearance;
+      return children;
+    },
     PaymentElement: ({ onReady }: { onReady: () => void }) => {
       useEffect(() => onReady(), [onReady]);
       return null;
@@ -91,6 +108,8 @@ afterEach(() => {
   });
   document.body.innerHTML = '';
   jest.clearAllMocks();
+  mockMode = 'dark';
+  mockAppearance = undefined;
 });
 
 describe('the checkout amounts', () => {
@@ -188,5 +207,37 @@ describe("the checkout's look", () => {
       );
       expect(apply).not.toContain('bg-boxFocused');
     });
+  });
+});
+
+// Stripe's fields take the page's theme, which is light unless dark is saved (spec 068).
+describe("the payment form's colours", () => {
+  const colours = () => ({
+    text: mockAppearance?.variables.colorText,
+    background: mockAppearance?.variables.colorBackground,
+    input: mockAppearance?.rules['.Input'].backgroundColor,
+  });
+  const light = { text: '#1A1413', background: '#F7F5F4', input: '#F7F5F4' };
+  const dark = { text: '#F7F1EF', background: '#1D1518', input: '#1D1518' };
+
+  it('uses the light colours when no theme is saved', async () => {
+    mockMode = '';
+    await render();
+
+    expect(colours()).toEqual(light);
+  });
+
+  it('uses the dark colours when dark is saved', async () => {
+    mockMode = 'dark';
+    await render();
+
+    expect(colours()).toEqual(dark);
+  });
+
+  it('uses the light colours for an unknown saved value', async () => {
+    mockMode = 'purple';
+    await render();
+
+    expect(colours()).toEqual(light);
   });
 });
