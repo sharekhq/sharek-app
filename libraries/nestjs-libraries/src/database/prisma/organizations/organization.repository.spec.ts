@@ -48,8 +48,7 @@ describe('OrganizationRepository org lookups behind credit checks', () => {
     await repository.getUserOrg('user-org-id');
 
     expect(
-      findFirst.mock.calls[0][0].select.organization.include.subscription
-        .select
+      findFirst.mock.calls[0][0].select.organization.include.subscription.select
     ).toEqual(expect.objectContaining({ createdAt: true }));
   });
 
