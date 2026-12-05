@@ -7,12 +7,10 @@ jest.mock('@gitroom/nestjs-libraries/database/prisma/prisma.service', () => ({
 
 import { OAuthRepository } from './oauth.repository';
 
-// Credit checks count usage from the start of the billing period, which they
-// work out from subscription.createdAt; an org loaded without it is counted
-// over the last month instead. The ChatGPT and Claude connectors load the org
-// with findByAccessToken.
+// Credit checks count usage from subscription.createdAt; an org loaded
+// without it is counted over the last month instead.
 describe('OAuthRepository.findByAccessToken', () => {
-  it('loads the subscription start', async () => {
+  it('loads the subscription start (ChatGPT and Claude connectors)', async () => {
     const findFirst = jest.fn().mockResolvedValue(null);
     const repository = new OAuthRepository(
       {} as unknown as ConstructorParameters<typeof OAuthRepository>[0],

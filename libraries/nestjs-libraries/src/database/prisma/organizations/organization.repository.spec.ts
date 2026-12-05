@@ -7,20 +7,29 @@ jest.mock('@gitroom/nestjs-libraries/database/prisma/prisma.service', () => ({
 
 import { OrganizationRepository } from './organization.repository';
 
+const makeRepository = (models: {
+  organization?: Record<string, jest.Mock>;
+  userOrganization?: Record<string, jest.Mock>;
+}) =>
+  new OrganizationRepository(
+    {
+      model: { organization: models.organization },
+    } as unknown as ConstructorParameters<typeof OrganizationRepository>[0],
+    {
+      model: { userOrganization: models.userOrganization },
+    } as unknown as ConstructorParameters<typeof OrganizationRepository>[1],
+    {} as unknown as ConstructorParameters<typeof OrganizationRepository>[2]
+  );
+
 // The admin search (Impersonate, Switch User, public GET /users) lists every
 // match, so its order has to be stated: the newest sign-up comes first.
 describe('OrganizationRepository.getImpersonateUser', () => {
   it('lists the newest sign-up first', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
-    const repository = new OrganizationRepository(
-      {} as unknown as ConstructorParameters<typeof OrganizationRepository>[0],
-      {
-        model: { userOrganization: { findMany } },
-      } as unknown as ConstructorParameters<typeof OrganizationRepository>[1],
-      {} as unknown as ConstructorParameters<typeof OrganizationRepository>[2]
-    );
 
-    await repository.getImpersonateUser('@');
+    await makeRepository({ userOrganization: { findMany } }).getImpersonateUser(
+      '@'
+    );
 
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -30,39 +39,27 @@ describe('OrganizationRepository.getImpersonateUser', () => {
   });
 });
 
-// Credit checks count usage from the start of the billing period, which they
-// work out from subscription.createdAt; an org loaded without it is counted
-// over the last month instead. Impersonation loads the org with getUserOrg,
-// the public API and API-key MCP with getOrgByApiKey.
+// Credit checks count usage from subscription.createdAt; an org loaded
+// without it is counted over the last month instead.
 describe('OrganizationRepository org lookups behind credit checks', () => {
-  it('getUserOrg loads the subscription start', async () => {
+  it('getUserOrg (impersonation) loads the subscription start', async () => {
     const findFirst = jest.fn().mockResolvedValue(null);
-    const repository = new OrganizationRepository(
-      {} as unknown as ConstructorParameters<typeof OrganizationRepository>[0],
-      {
-        model: { userOrganization: { findFirst } },
-      } as unknown as ConstructorParameters<typeof OrganizationRepository>[1],
-      {} as unknown as ConstructorParameters<typeof OrganizationRepository>[2]
-    );
 
-    await repository.getUserOrg('user-org-id');
+    await makeRepository({ userOrganization: { findFirst } }).getUserOrg(
+      'user-org-id'
+    );
 
     expect(
       findFirst.mock.calls[0][0].select.organization.include.subscription.select
     ).toEqual(expect.objectContaining({ createdAt: true }));
   });
 
-  it('getOrgByApiKey loads the subscription start', async () => {
+  it('getOrgByApiKey (public API, API-key MCP) loads the subscription start', async () => {
     const findFirst = jest.fn().mockResolvedValue(null);
-    const repository = new OrganizationRepository(
-      {
-        model: { organization: { findFirst } },
-      } as unknown as ConstructorParameters<typeof OrganizationRepository>[0],
-      {} as unknown as ConstructorParameters<typeof OrganizationRepository>[1],
-      {} as unknown as ConstructorParameters<typeof OrganizationRepository>[2]
-    );
 
-    await repository.getOrgByApiKey('api-key');
+    await makeRepository({ organization: { findFirst } }).getOrgByApiKey(
+      'api-key'
+    );
 
     expect(findFirst.mock.calls[0][0].include.subscription.select).toEqual(
       expect.objectContaining({ createdAt: true })
