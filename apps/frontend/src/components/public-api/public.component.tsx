@@ -33,9 +33,14 @@ export const remoteMcpClients = {
   ChatGPT: {
     key: 'mcp_hint_remote_chatgpt',
     defaultValue:
-      'In ChatGPT go to Settings > Connectors > Create and paste this URL.',
+      'Or, if your ChatGPT plan allows custom MCP servers: open Plugins, select +, then Add custom MCP server, and paste this URL.',
   },
 } as const;
+
+// Sharek's listing in ChatGPT's plugin directory: it installs the reviewed
+// toolset and asks the user to sign in to Sharek
+export const chatgptPluginUrl =
+  'https://chatgpt.com/plugins/plugin_asdk_app_6ae8e266b4648191a53587ef68adfccb';
 
 // Clients with no MCP or CLI settings: you paste instructions into the chat,
 // the agent installs the CLI itself and asks you for the API key.
@@ -425,6 +430,10 @@ const McpSection = ({
           </div>
         </div>
         <div className="flex gap-[6px] shrink-0 pt-[2px]">
+          <a className={SMALL_BUTTON} href={chatgptPluginUrl} target="_blank">
+            <McpClientIcon client="ChatGPT" />
+            {t('add_to_chatgpt', 'Add to ChatGPT')}
+          </a>
           <a
             className={SMALL_BUTTON}
             href="https://docs.sharek.app/mcp/introduction"

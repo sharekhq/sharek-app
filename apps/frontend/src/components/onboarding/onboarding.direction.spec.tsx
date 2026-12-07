@@ -47,6 +47,7 @@ jest.mock('swr', () => ({
 }));
 
 import { OnboardingModal } from '@gitroom/frontend/components/onboarding/onboarding.modal';
+import { chatgptPluginUrl } from '@gitroom/frontend/components/public-api/public.component';
 
 const mount = () => {
   const container = document.createElement('div');
@@ -291,5 +292,21 @@ describe('the onboarding marks the step the reader is on', () => {
       UNMARKED,
       UNMARKED,
     ]);
+  });
+});
+
+describe("the agents step offers Sharek's ChatGPT plugin", () => {
+  // The listing installs the reviewed toolset with one sign-in, so the ChatGPT
+  // tab leads with it, in the Connector card Cursor already uses.
+  it('links the ChatGPT tab to the listing in its directory', () => {
+    const container = mount();
+    toAgents(container);
+    click(container, 'ChatGPT');
+    const link = Array.from(container.querySelectorAll('a')).find(
+      (node) => node.textContent?.trim() === 'Add to ChatGPT'
+    )!;
+
+    expect(link.getAttribute('href')).toBe(chatgptPluginUrl);
+    expect(link.getAttribute('target')).toBe('_blank');
   });
 });
