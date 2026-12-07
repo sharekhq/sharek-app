@@ -116,6 +116,15 @@ describe('MCP client configurations', () => {
     ]);
   });
 
+  // ChatGPT moved custom servers to Plugins > + > Add custom MCP server; the
+  // Settings > Connectors > Create path the hint named is gone.
+  it("sends ChatGPT's paste-a-URL route through its custom MCP server menu", () => {
+    expect(remoteMcpClients.ChatGPT.defaultValue).toContain(
+      'Add custom MCP server'
+    );
+    expect(remoteMcpClients.ChatGPT.defaultValue).not.toContain('Connectors');
+  });
+
   // A hint left inline renders English under Arabic, which is the bug that made
   // the app look half-translated.
   it('resolves every hint through a translation key', () => {
@@ -318,6 +327,24 @@ describe('the Sharek API tab', () => {
           ?.getAttribute('data-client-icon')
       ).toBe(option.textContent);
     }
+  });
+
+  // Sharek is listed in ChatGPT's plugin directory, which installs the reviewed
+  // toolset, so the MCP card offers it beside its docs link.
+  it("links the MCP card to Sharek's listing in ChatGPT's plugin directory", async () => {
+    const host = await render();
+    const link = Array.from(host.querySelectorAll('a')).find(
+      (element) => element.textContent === 'Add to ChatGPT'
+    )!;
+
+    expect(link.getAttribute('href')).toBe(
+      'https://chatgpt.com/plugins/plugin_asdk_app_6ae8e266b4648191a53587ef68adfccb'
+    );
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(classes(link)).toEqual(look('secondary', 'small'));
+    expect(
+      link.querySelector('[data-client-icon]')?.getAttribute('data-client-icon')
+    ).toBe('ChatGPT');
   });
 
   // FR-034: the box the API key sits in is a field's 40px.
