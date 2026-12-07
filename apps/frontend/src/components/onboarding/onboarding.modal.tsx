@@ -18,6 +18,7 @@ import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import {
   AnyMcpClient,
+  chatgptPluginUrl,
   CopyButton,
   getMcpConfig,
   getMcpOauthUrl,
@@ -363,6 +364,11 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
       ? {
           href: getCursorInstallUrl(auth, mcpBase, apiKey),
           label: t('add_to_cursor', 'Add to Cursor'),
+        }
+      : agent === 'ChatGPT'
+      ? {
+          href: chatgptPluginUrl,
+          label: t('add_to_chatgpt', 'Add to ChatGPT'),
         }
       : null;
 
