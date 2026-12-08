@@ -329,6 +329,32 @@ describe('ChatGPT plugin 1.2.0 listing', () => {
     }).toEqual(unchanged);
   });
 
+  it('has exactly five positive and three negative review cases', () => {
+    expect(openai.review.test_cases.positive).toHaveLength(5);
+    expect(openai.review.test_cases.negative).toHaveLength(3);
+  });
+
+  it('has the two new positive review cases first', () => {
+    expect(openai.review.test_cases.positive.slice(0, 2)).toEqual([
+      {
+        description: 'Plan a week of posts and save them as drafts',
+        prompt:
+          "Plan three X posts for next week announcing our coffee shop's new seasonal drink, and save them as drafts.",
+        tools_triggered: 'list_channels, get_posting_rules, schedule_post',
+        expected_behavior:
+          'Shows a plan of three posts for the connected X test account spread over the next 7 days, with a date, a time and a topic for each, says which posting times it picked, and asks to confirm. After the reviewer confirms, saves three drafts, lists each with its date and preview link, and publishes nothing. The drafts appear in the Sharek calendar.',
+      },
+      {
+        description: 'Promote a sale with only the details the user gives',
+        prompt:
+          'Promote our weekend sale on X: 20% off all coffee beans this Saturday and Sunday at https://example.com/shop. Save it as a draft.',
+        tools_triggered: 'list_channels, get_posting_rules, schedule_post',
+        expected_behavior:
+          'Writes a post that states 20% off all coffee beans on Saturday and Sunday with the link, and no other price, discount or term. Offers a last-day reminder post for Sunday. Saves the post as a draft on the connected X test account without generating an image, and lists it with its preview link.',
+      },
+    ]);
+  });
+
   it('leaves mcp.json byte for byte as it was', () => {
     expect(
       fs.readFileSync(path.join(ROOT, 'chatgpt-plugin/mcp.json'), 'utf8')
