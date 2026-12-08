@@ -23,6 +23,6 @@ Rules for this workflow:
 2. Collect the business or topic, the goals, the period, how often to post, the channels (all connected channels if the user doesn't say) and the posting times (when none are given, pick them and say which).
 3. Call get_posting_rules for each platform.
 4. Show the plan as a list of date, time, channel and topic, and ask the user to confirm or change it.
-5. After confirmation, create each post with schedule_post as a draft (scheduled only if the user asked).
-6. For platforms that need media, ask for an image or video, offer files from list_media or a link through upload_media_from_url, or offer generate_image.
+5. For platforms that need media, ask for an image or video, offer files from list_media or a link through upload_media_from_url, and offer generate_image only when the user asks for an image to be generated.
+6. After confirmation, create each post with schedule_post as a draft (scheduled only if the user asked).
 7. List what was saved.

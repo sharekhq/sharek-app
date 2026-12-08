@@ -24,4 +24,4 @@ Rules for this workflow:
 3. Call get_posting_rules for each platform.
 4. Write one post per channel in that platform's shape. When it's too long for one post, split it into a thread or comments, where the platform takes them (schedule_post's postsAndComments).
 5. Keep to the source's facts and add nothing it doesn't say.
-6. Save drafts and list them.
+6. Save drafts with schedule_post and list them.
