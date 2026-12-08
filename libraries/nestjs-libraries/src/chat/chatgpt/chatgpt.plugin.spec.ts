@@ -353,6 +353,12 @@ describe('ChatGPT plugin 1.2.0 listing', () => {
     ]);
   });
 
+  it('points the review demo at the new recording', () => {
+    expect(openai.review.demo_recording_url).toEqual(
+      'https://www.youtube.com/watch?v=W224hJEIAJw'
+    );
+  });
+
   it('leaves mcp.json byte for byte as it was', () => {
     expect(
       fs.readFileSync(path.join(ROOT, 'chatgpt-plugin/mcp.json'), 'utf8')
