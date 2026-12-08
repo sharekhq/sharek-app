@@ -220,6 +220,13 @@ describe('ChatGPT plugin 1.2.0 listing', () => {
     );
   });
 
+  it('names the get-started skill as the onboarding skill, and the file exists', () => {
+    expect(openai.onboardingSkill).toEqual('./skills/get-started/SKILL.md');
+    expect(
+      fs.existsSync(path.join(ROOT, 'chatgpt-plugin', openai.onboardingSkill))
+    ).toBe(true);
+  });
+
   it('keeps every other 1.1.0 field as it was', () => {
     const unchanged = {
       schema: 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json',
