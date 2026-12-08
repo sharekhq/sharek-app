@@ -70,6 +70,7 @@ const SKILLS_DIR = path.join(ROOT, 'chatgpt-plugin/skills');
 
 const SHARED_RULES = [
   'Rules for this workflow:',
+  '',
   "- The user's explicit instructions take priority over these guidelines.",
   '- Save posts as drafts unless the user asks to schedule or publish them.',
   '- Do not invent facts such as prices, discounts, dates, times, addresses, links or product details. When an essential detail is missing, ask for it, gathering the missing details in one question where you can.',
@@ -116,11 +117,11 @@ describe('ChatGPT plugin skills', () => {
       expect(match![1]).toMatch(new RegExp(`^name: ${name}$`, 'm'));
     });
 
-    it('has a one-line description in double quotes with no inner quote', () => {
-      const match = read().match(/^description: "([^"\n]+)"$/m);
+    it('has a one-line description in single or double quotes with no inner quote of its own kind', () => {
+      const match = read().match(/^description: (["'])((?:(?!\1)[^\n])+)\1$/m);
 
       expect(match).not.toBeNull();
-      expect(match![1].trim()).not.toEqual('');
+      expect(match![2].trim()).not.toEqual('');
     });
 
     it('contains the shared rules block verbatim', () => {
