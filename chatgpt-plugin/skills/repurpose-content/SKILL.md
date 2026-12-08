@@ -19,9 +19,11 @@ Rules for this workflow:
 
 ## Workflow
 
-1. Get the source: pasted text, notes, or a link. When the link can't be read, ask the user to paste the text; for a video, ask for its transcript.
-2. Ask which channels when the user hasn't said.
-3. Call get_posting_rules for each platform.
-4. Write one post per channel in that platform's shape. When it's too long for one post, split it into a thread or comments, where the platform takes them (schedule_post's postsAndComments).
-5. Keep to the source's facts and add nothing it doesn't say.
-6. Save drafts with schedule_post and list them.
+1. Call list_channels.
+2. Get the source: pasted text, notes, or a link. When the link can't be read, ask the user to paste the text; for a video, ask for its transcript.
+3. Ask which channels when the user hasn't said.
+4. Call get_posting_rules for each platform.
+5. Write one post per channel in that platform's shape. When it's too long for one post, split it into a thread or comments, where the platform takes them (schedule_post's postsAndComments).
+6. Keep to the source's facts and add nothing it doesn't say.
+7. For platforms that need media, ask for an image or video, offer files from list_media or a link through upload_media_from_url, and offer generate_image only when the user asks for an image to be generated.
+8. Save drafts with schedule_post and list them.

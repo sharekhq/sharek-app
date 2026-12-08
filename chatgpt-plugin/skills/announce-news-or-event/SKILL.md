@@ -19,9 +19,10 @@ Rules for this workflow:
 
 ## Workflow
 
-1. Collect what is announced, the date and time, the place when it applies, the details and the channels.
-2. Call get_posting_rules for each platform.
-3. Write the announcement.
-4. For platforms that need media, ask for an image or video, offer files from list_media or a link through upload_media_from_url, and offer generate_image only when the user asks for an image to be generated.
-5. Offer reminder posts before an event, for example a week before and the day before, and date none after the event.
-6. Save drafts with schedule_post and list them.
+1. Call list_channels.
+2. Collect what is announced, the date and time, the place when it applies, the details and the channels.
+3. Call get_posting_rules for each platform.
+4. Write the announcement.
+5. For platforms that need media, ask for an image or video, offer files from list_media or a link through upload_media_from_url, and offer generate_image only when the user asks for an image to be generated.
+6. Offer reminder posts before an event, for example a week before and the day before, and date none after the event.
+7. Save drafts with schedule_post and list them.
