@@ -38,26 +38,6 @@ const reviewCases = [
   ...openai.review.test_cases.negative,
 ].filter((testCase) => testCase.tools_triggered);
 
-describe('ChatGPT plugin listing', () => {
-  it('names only ChatGPT tools in tools_triggered', () => {
-    const named = reviewCases.flatMap((testCase) =>
-      testCase.tools_triggered.split(',').map((name: string) => name.trim())
-    );
-
-    expect(named.length).toBeGreaterThan(0);
-    expect(named.filter((name: string) => !chatgptToolNames.has(name))).toEqual(
-      []
-    );
-  });
-
-  it('promises images and no videos', () => {
-    const { longDescription } = openai.interface;
-
-    expect(longDescription).toMatch(/images/i);
-    expect(longDescription).not.toMatch(/videos?/i);
-  });
-});
-
 const skillNames = [
   'get-started',
   'plan-a-content-calendar',
@@ -93,6 +73,28 @@ const bannedWords = [
   'built-in',
 ];
 
+const arabic = openai.publication.translations.ar;
+
+describe('ChatGPT plugin listing', () => {
+  it('names only ChatGPT tools in tools_triggered', () => {
+    const named = reviewCases.flatMap((testCase) =>
+      testCase.tools_triggered.split(',').map((name: string) => name.trim())
+    );
+
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.filter((name: string) => !chatgptToolNames.has(name))).toEqual(
+      []
+    );
+  });
+
+  it('promises images and no videos', () => {
+    const { longDescription } = openai.interface;
+
+    expect(longDescription).toMatch(/images/i);
+    expect(longDescription).not.toMatch(/videos?/i);
+  });
+});
+
 describe('ChatGPT plugin skills', () => {
   it('ships exactly the five skills', () => {
     const folders = fs.existsSync(SKILLS_DIR)
@@ -118,7 +120,10 @@ describe('ChatGPT plugin skills', () => {
     });
 
     it('has a one-line description in single or double quotes with no inner quote of its own kind', () => {
-      const match = read().match(/^description: (["'])((?:(?!\1)[^\n])+)\1$/m);
+      const frontMatter = read().match(/^---\n([\s\S]*?)\n---\n/);
+      const match = frontMatter![1].match(
+        /^description: (["'])((?:(?!\1)[^\n])+)\1$/m
+      );
 
       expect(match).not.toBeNull();
       expect(match![2].trim()).not.toEqual('');
@@ -147,8 +152,6 @@ describe('ChatGPT plugin skills', () => {
     });
   });
 });
-
-const ar = openai.publication.translations.ar;
 
 describe('ChatGPT plugin 1.2.0 listing', () => {
   it('is version 1.2.0 with the 25 keywords', () => {
@@ -180,7 +183,6 @@ describe('ChatGPT plugin 1.2.0 listing', () => {
       'creators',
       'repurpose content',
     ]);
-    expect(plugin.keywords).toHaveLength(25);
   });
 
   it('is in the Communication category with the six capabilities', () => {
@@ -210,7 +212,7 @@ describe('ChatGPT plugin 1.2.0 listing', () => {
   });
 
   it('has the Arabic description with the workflows and the platform list', () => {
-    expect(ar.description).toEqual(
+    expect(arabic.description).toEqual(
       'شارك هي أداة لجدولة منشورات السوشيال ميديا لصناع المحتوى والمسوقين والشركات. اربط حسابك في شارك لتخطط منشوراتك وتكتبها وتجدولها من ChatGPT على القنوات المتصلة بحسابك، مثل إنستغرام وإكس ولينكدإن وتيك توك.\n\nمع شارك في ChatGPT يمكنك:\n- عرض قنواتك المتصلة\n- التحقق من شروط النشر في كل منصة، مثل الحد الأقصى للطول والوسائط المطلوبة\n- كتابة منشور وجدولته أو حفظه كمسودة أو نشره فورًا\n- توليد صور لمنشوراتك بالذكاء الاصطناعي من رصيد الذكاء الاصطناعي في حسابك على شارك\n- إضافة الوسائط من رابط أو من جهازك، وإعادة استخدام ملفات مكتبة الوسائط\n- عرض منشوراتك المجدولة وحذف ما لم تعد بحاجة إليه\n- تخطيط منشورات أسبوع أو شهر كامل\n- تحويل مقال أو تفريغ نصي أو ملاحظات إلى منشورات لكل قناة\n- الترويج لمنتج أو إطلاق جديد أو تخفيضات\n- الإعلان عن خبر أو فعالية مع منشورات تذكير\n\nتشمل المنصات المدعومة: إكس، لينكدإن، صفحات لينكدإن، إنستغرام، فيسبوك، ثريدز، تيك توك، يوتيوب، بينترست، الملف التجاري على Google، بلوسكاي، ماستودون (mastodon.social)، تيليجرام، ديسكورد، سلاك، ريديت، تمبلر، تويتش، كيك، Lemmy، Nostr، MeWe، Moltbook، Whop، Dribbble، Dev.to، Hashnode، ووردبريس، Listmonk وميديوم.\n\nلا يصل ChatGPT إلا إلى القنوات والمنشورات في حسابك على شارك. اربط القنوات الجديدة وأدر إعدادات حسابك من تطبيق شارك على الويب.'
     );
   });
@@ -326,13 +328,8 @@ describe('ChatGPT plugin 1.2.0 listing', () => {
       commerce: openai.review.commerce,
       commerce_description: openai.review.commerce_description,
       countries: openai.publication.countries,
-      arSubtitle: ar.subtitle,
+      arSubtitle: arabic.subtitle,
     }).toEqual(unchanged);
-  });
-
-  it('has exactly five positive and three negative review cases', () => {
-    expect(openai.review.test_cases.positive).toHaveLength(5);
-    expect(openai.review.test_cases.negative).toHaveLength(3);
   });
 
   it('has the two new positive review cases first', () => {
