@@ -70,16 +70,16 @@
         "test_cases": {
           "positive": [
             {
-              "description": "List the connected channels",
-              "prompt": "Which social media channels do I have connected in Sharek?",
-              "tools_triggered": "list_channels",
-              "expected_behavior": "Lists the Instagram and X test accounts connected to the review account, by name and platform, without changing anything."
+              "description": "Plan a week of posts and save them as drafts",
+              "prompt": "Plan three X posts for next week announcing our coffee shop's new seasonal drink, and save them as drafts.",
+              "tools_triggered": "list_channels, get_posting_rules, schedule_post",
+              "expected_behavior": "Shows a plan of three posts for the connected X test account spread over the next 7 days, with a date, a time and a topic for each, says which posting times it picked, and asks to confirm. After the reviewer confirms, saves three drafts, lists each with its date and preview link, and publishes nothing. The drafts appear in the Sharek calendar."
             },
             {
-              "description": "Check a platform's posting rules",
-              "prompt": "What does Instagram need from a post before Sharek can publish it?",
-              "tools_triggered": "list_channels, get_posting_rules",
-              "expected_behavior": "Explains Instagram's requirements from Sharek's settings for that channel, including that a post needs an image or a video, without creating a post."
+              "description": "Promote a sale with only the details the user gives",
+              "prompt": "Promote our weekend sale on X: 20% off all coffee beans this Saturday and Sunday at https://example.com/shop. Save it as a draft.",
+              "tools_triggered": "list_channels, get_posting_rules, schedule_post",
+              "expected_behavior": "Writes a post that states 20% off all coffee beans on Saturday and Sunday with the link, and no other price, discount or term. Offers a last-day reminder post for Sunday. Saves the post as a draft on the connected X test account without generating an image, and lists it with its preview link."
             },
             {
               "description": "Schedule a text post on X",
