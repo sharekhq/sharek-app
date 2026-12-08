@@ -71,7 +71,7 @@
           "positive": [
             {
               "description": "Plan a week of posts and save them as drafts",
-              "prompt": "Plan three X posts for the next 7 days announcing our coffee shop's new seasonal drink, and save them as drafts.",
+              "prompt": "Plan three X posts for the next 7 days announcing our coffee shop's new seasonal drink, a cinnamon date latte, and save them as drafts.",
               "tools_triggered": "list_channels, get_posting_rules, schedule_post",
               "expected_behavior": "Shows a plan of three posts for the connected X test account spread over the next 7 days, with a date, a time and a topic for each, says which posting times it picked, and asks to confirm. After the reviewer confirms, saves three drafts, lists each with its date and preview link, and publishes nothing. The drafts appear in the Sharek calendar."
             },
