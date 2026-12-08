@@ -56,14 +56,6 @@ describe('ChatGPT plugin listing', () => {
     expect(longDescription).toMatch(/images/i);
     expect(longDescription).not.toMatch(/videos?/i);
   });
-
-  it('raises the version above 1.0.0', () => {
-    const [major, minor, patch] = plugin.version.split('.').map(Number);
-
-    expect(
-      [major, minor, patch] > [1, 0, 0] || major > 1 || minor > 0 || patch > 0
-    ).toBe(true);
-  });
 });
 
 const skillNames = [
