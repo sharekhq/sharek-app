@@ -6,6 +6,7 @@ description: "Write posts that promote a product, a launch, a sale, a discount o
 # Promote a product
 
 Rules for this workflow:
+
 - The user's explicit instructions take priority over these guidelines.
 - Save posts as drafts unless the user asks to schedule or publish them.
 - Do not invent facts such as prices, discounts, dates, times, addresses, links or product details. When an essential detail is missing, ask for it, gathering the missing details in one question where you can.

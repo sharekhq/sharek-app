@@ -1,11 +1,12 @@
 ---
 name: get-started
-description: "Set up Sharek right after it is installed: check which social media channels are connected and suggest a first step. Use when the user has just installed Sharek or asks how to get started with it."
+description: 'Set up Sharek right after it is installed: check which social media channels are connected and suggest a first step. Use when the user has just installed Sharek or asks how to get started with it.'
 ---
 
 # Get started
 
 Rules for this workflow:
+
 - The user's explicit instructions take priority over these guidelines.
 - Save posts as drafts unless the user asks to schedule or publish them.
 - Do not invent facts such as prices, discounts, dates, times, addresses, links or product details. When an essential detail is missing, ask for it, gathering the missing details in one question where you can.
