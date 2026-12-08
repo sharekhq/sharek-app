@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "sharek",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Schedule and manage social media posts in Sharek from ChatGPT.",
   "author": {
     "name": "Allure Ventures Limited",
@@ -14,24 +14,52 @@
     "instagram",
     "x",
     "linkedin",
-    "tiktok"
+    "tiktok",
+    "facebook",
+    "threads",
+    "youtube",
+    "pinterest",
+    "twitter",
+    "bluesky",
+    "telegram",
+    "google business profile",
+    "social media scheduler",
+    "schedule posts",
+    "content calendar",
+    "social media management",
+    "post planner",
+    "ai images",
+    "marketing",
+    "small business",
+    "ecommerce",
+    "creators",
+    "repurpose content"
   ],
   "extensions": {
     "com.openai": {
+      "onboardingSkill": "./skills/get-started/SKILL.md",
       "interface": {
         "displayName": "Sharek",
         "shortDescription": "Schedule social media posts",
-        "longDescription": "Sharek is a social media scheduler for creators, marketers and businesses. Connect your Sharek account to plan, write and schedule posts from ChatGPT for the channels connected in Sharek, such as Instagram, X, LinkedIn and TikTok.\n\nWith Sharek in ChatGPT you can:\n- See your connected channels\n- Check each platform's posting rules, such as length limits and required media\n- Write a post and schedule it, save it as a draft, or publish it now\n- Generate images for your posts with AI, using the AI credits in your Sharek account\n- Add media from a link or from your device, and reuse files from your media library\n- See your scheduled posts and delete the ones you no longer need\n\nChatGPT only reaches the channels and posts in your own Sharek account. Connect new channels and manage your account settings in the Sharek web app.",
+        "longDescription": "Sharek is a social media scheduler for creators, marketers and businesses. Connect your Sharek account to plan, write and schedule posts from ChatGPT for the channels connected in Sharek, such as Instagram, X, LinkedIn and TikTok.\n\nWith Sharek in ChatGPT you can:\n- See your connected channels\n- Check each platform's posting rules, such as length limits and required media\n- Write a post and schedule it, save it as a draft, or publish it now\n- Generate images for your posts with AI, using the AI credits in your Sharek account\n- Add media from a link or from your device, and reuse files from your media library\n- See your scheduled posts and delete the ones you no longer need\n- Plan a week or a month of posts\n- Turn an article, a transcript or notes into posts for each channel\n- Promote a product, a launch or a sale\n- Announce news or an event, with reminders\n\nSupported platforms include X, LinkedIn, LinkedIn Pages, Instagram, Facebook, Threads, TikTok, YouTube, Pinterest, Google Business Profile, Bluesky, Mastodon (mastodon.social), Telegram, Discord, Slack, Reddit, Tumblr, Twitch, Kick, Lemmy, Nostr, MeWe, Moltbook, Whop, Dribbble, Medium, Dev.to, Hashnode, WordPress and Listmonk.\n\nChatGPT only reaches the channels and posts in your own Sharek account. Connect new channels and manage your account settings in the Sharek web app.",
         "developerName": "Allure Ventures Limited",
-        "category": "Productivity",
+        "category": "Communication",
+        "capabilities": [
+          "Create draft, scheduled and immediate posts",
+          "See connected channels and brands",
+          "Check each platform's posting rules",
+          "Generate images for posts with AI",
+          "Add media from a link, your device or your media library",
+          "Review and delete scheduled posts, and change their settings"
+        ],
         "websiteURL": "https://sharek.app",
         "supportURL": "https://sharek.app/contact",
         "privacyPolicyURL": "https://sharek.app/privacy-policy",
         "termsOfServiceURL": "https://sharek.app/terms-of-service",
         "defaultPrompt": [
-          "Which social media channels do I have connected?",
-          "Schedule a post on X for tomorrow at 10:00 announcing our weekend opening hours.",
-          "Use Sharek to create an image of a coffee cup and save it as an Instagram draft."
+          "Plan next week's posts for my channels and save them as drafts.",
+          "Write a post announcing a new product for each of my channels and save them as drafts.",
+          "Show me what's scheduled on my channels this week."
         ],
         "brandColor": "#B92D43",
         "brandColorDark": "#B92D43",
@@ -42,16 +70,16 @@
         "test_cases": {
           "positive": [
             {
-              "description": "List the connected channels",
-              "prompt": "Which social media channels do I have connected in Sharek?",
-              "tools_triggered": "list_channels",
-              "expected_behavior": "Lists the Instagram and X test accounts connected to the review account, by name and platform, without changing anything."
+              "description": "Plan a week of posts and save them as drafts",
+              "prompt": "Plan three X posts for the next 7 days announcing our coffee shop's new seasonal drink, a cinnamon date latte, and save them as drafts.",
+              "tools_triggered": "list_channels, get_posting_rules, schedule_post",
+              "expected_behavior": "Shows a plan of three posts for the connected X test account spread over the next 7 days, with a date, a time and a topic for each, says which posting times it picked, and asks to confirm. After the reviewer confirms, saves three drafts, lists each with its date and preview link, and publishes nothing. The drafts appear in the Sharek calendar."
             },
             {
-              "description": "Check a platform's posting rules",
-              "prompt": "What does Instagram need from a post before Sharek can publish it?",
-              "tools_triggered": "list_channels, get_posting_rules",
-              "expected_behavior": "Explains Instagram's requirements from Sharek's settings for that channel, including that a post needs an image or a video, without creating a post."
+              "description": "Promote a sale with only the details the user gives",
+              "prompt": "Promote our weekend sale on X: 20% off all coffee beans this Saturday and Sunday at https://example.com/shop. Save it as a draft.",
+              "tools_triggered": "list_channels, get_posting_rules, schedule_post",
+              "expected_behavior": "Writes a post that states 20% off all coffee beans on Saturday and Sunday with the link, and no other price, discount or term. Offers a last-day reminder post for Sunday. Saves the post as a draft on the connected X test account without generating an image, and lists it with its preview link."
             },
             {
               "description": "Schedule a text post on X",
@@ -92,15 +120,15 @@
         },
         "commerce": false,
         "commerce_description": "Sharek sells nothing in ChatGPT. It schedules and manages posts for an existing Sharek account.",
-        "demo_recording_url": "https://www.youtube.com/watch?v=mUK8lV9tVS8"
+        "demo_recording_url": "https://www.youtube.com/watch?v=W224hJEIAJw"
       },
       "publication": {
         "countries": [],
-        "release_notes": "First release: see connected channels, check each platform's posting rules, write, schedule and draft posts, generate AI images for them, add media, and see or delete scheduled posts.",
+        "release_notes": "Adds five workflows: setup after installing, planning a content calendar, turning existing content into posts, promoting a product, and announcing news or an event. The listing now names every supported platform, lists capabilities, has new starter prompts and moves to the Communication category. The tools are unchanged.",
         "translations": {
           "ar": {
             "subtitle": "جدولة منشورات السوشيال ميديا",
-            "description": "شارك هي أداة لجدولة منشورات السوشيال ميديا لصناع المحتوى والمسوقين والشركات. اربط حسابك في شارك لتخطط منشوراتك وتكتبها وتجدولها من ChatGPT على القنوات المتصلة بحسابك، مثل إنستغرام وإكس ولينكدإن وتيك توك.\n\nمع شارك في ChatGPT يمكنك:\n- عرض قنواتك المتصلة\n- التحقق من شروط النشر في كل منصة، مثل الحد الأقصى للطول والوسائط المطلوبة\n- كتابة منشور وجدولته أو حفظه كمسودة أو نشره فورًا\n- توليد صور لمنشوراتك بالذكاء الاصطناعي من رصيد الذكاء الاصطناعي في حسابك على شارك\n- إضافة الوسائط من رابط أو من جهازك، وإعادة استخدام ملفات مكتبة الوسائط\n- عرض منشوراتك المجدولة وحذف ما لم تعد بحاجة إليه\n\nلا يصل ChatGPT إلا إلى القنوات والمنشورات في حسابك على شارك. اربط القنوات الجديدة وأدر إعدادات حسابك من تطبيق شارك على الويب."
+            "description": "شارك هي أداة لجدولة منشورات السوشيال ميديا لصناع المحتوى والمسوقين والشركات. اربط حسابك في شارك لتخطط منشوراتك وتكتبها وتجدولها من ChatGPT على القنوات المتصلة بحسابك، مثل إنستغرام وإكس ولينكدإن وتيك توك.\n\nمع شارك في ChatGPT يمكنك:\n- عرض قنواتك المتصلة\n- التحقق من شروط النشر في كل منصة، مثل الحد الأقصى للطول والوسائط المطلوبة\n- كتابة منشور وجدولته أو حفظه كمسودة أو نشره فورًا\n- توليد صور لمنشوراتك بالذكاء الاصطناعي من رصيد الذكاء الاصطناعي في حسابك على شارك\n- إضافة الوسائط من رابط أو من جهازك، وإعادة استخدام ملفات مكتبة الوسائط\n- عرض منشوراتك المجدولة وحذف ما لم تعد بحاجة إليه\n- تخطيط منشورات أسبوع أو شهر كامل\n- تحويل مقال أو تفريغ نصي أو ملاحظات إلى منشورات لكل قناة\n- الترويج لمنتج أو إطلاق جديد أو تخفيضات\n- الإعلان عن خبر أو فعالية مع منشورات تذكير\n\nتشمل المنصات المدعومة: إكس، لينكدإن، صفحات لينكدإن، إنستغرام، فيسبوك، ثريدز، تيك توك، يوتيوب، بينترست، الملف التجاري على Google، بلوسكاي، ماستودون (mastodon.social)، تيليجرام، ديسكورد، سلاك، ريديت، تمبلر، تويتش، كيك، Lemmy، Nostr، MeWe، Moltbook، Whop، Dribbble، ميديوم، Dev.to، Hashnode، ووردبريس وListmonk.\n\nلا يصل ChatGPT إلا إلى القنوات والمنشورات في حسابك على شارك. اربط القنوات الجديدة وأدر إعدادات حسابك من تطبيق شارك على الويب."
           }
         }
       }
