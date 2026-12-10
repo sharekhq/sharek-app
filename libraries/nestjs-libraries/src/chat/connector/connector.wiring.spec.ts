@@ -2,10 +2,11 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 /**
- * startMcp builds every connection at boot, so the wiring of the ChatGPT one
- * is pinned from the source: /mcp-oauth-chatgpt gets its own server, built
- * from ConnectorToolsService and its own widget resource map, with no agent and
- * no self-hosted relay, while the other OAuth paths keep the servers they had
+ * startMcp builds every connection at boot, so the wiring of the ChatGPT and
+ * Claude ones is pinned from the source: /mcp-oauth-chatgpt and
+ * /mcp-oauth-claude each get their own server, built from ConnectorToolsService
+ * for that connection and one widget resource map, with no agent and no
+ * self-hosted relay, while the other OAuth paths keep the servers they had
  * (as at b80ec8112).
  */
 
@@ -35,13 +36,15 @@ describe('the ChatGPT connection wiring in start.mcp.ts', () => {
     expect(chatgptEntry).not.toContain('selfHostedServer');
   });
 
-  it('builds that server from the service tools and its own resources, without agents', () => {
+  it('builds that server from the ChatGPT tools and the shared resources, without agents', () => {
     const body = serverBody(serverName!)!;
 
     expect(body).toBeDefined();
     expect(body).toContain('name: CONNECTOR_SERVER_NAME');
-    expect(body).toMatch(/tools: connectorToolsService\.tools/);
-    expect(body).toMatch(/appResources: connectorToolsService\.resources/);
+    expect(body).toContain(
+      "tools: connectorToolsService.tools(tools, 'chatgpt')"
+    );
+    expect(body).toContain('appResources: connectorResources');
     expect(body).not.toContain('agents');
     expect(source).toContain('ConnectorToolsService');
   });
@@ -50,11 +53,49 @@ describe('the ChatGPT connection wiring in start.mcp.ts', () => {
     expect(entry('/mcp-oauth')).toBe(
       "'/mcp-oauth': { middleware: createResourceMiddleware('/mcp-oauth', '/mcp-oauth-dynamic'), mcpServer: oauthServer, selfHostedServer },"
     );
-    expect(entry('/mcp-oauth-claude')).toBe(
-      "'/mcp-oauth-claude': { middleware: createResourceMiddleware('/mcp-oauth-claude', '/mcp-oauth-dynamic'), mcpServer: claudeOauthServer, selfHostedServer: claudeSelfHostedServer },"
-    );
     expect(entry('/mcp-oauth-dynamic')).toBe(
       "'/mcp-oauth-dynamic': { middleware: createResourceMiddleware('/mcp-oauth-dynamic', '/mcp-oauth-dynamic'), mcpServer: oauthServer, selfHostedServer },"
     );
+  });
+});
+
+describe('the Claude connection wiring in start.mcp.ts', () => {
+  const claudeEntry = entry('/mcp-oauth-claude')!;
+
+  it('answers /mcp-oauth-claude with its own server and no self-hosted relay', () => {
+    expect(claudeEntry).toBe(
+      "'/mcp-oauth-claude': { middleware: createResourceMiddleware('/mcp-oauth-claude', '/mcp-oauth-dynamic'), mcpServer: claudeServer },"
+    );
+  });
+
+  it('builds that server from the Claude tools and the shared resources, without agents', () => {
+    const body = serverBody('claudeServer')!;
+
+    expect(body).toBeDefined();
+    expect(body).toContain('name: CONNECTOR_SERVER_NAME');
+    expect(body).toContain(
+      "tools: connectorToolsService.tools(tools, 'claude')"
+    );
+    expect(body).toContain('appResources: connectorResources');
+    expect(body).not.toContain('agents');
+  });
+
+  it('builds the resources once for both connections', () => {
+    expect(source).toContain(
+      'const connectorResources = connectorToolsService.resources('
+    );
+    expect(source.match(/connectorToolsService\.resources\(/g)).toHaveLength(1);
+  });
+
+  it('keeps none of the old Claude filtering', () => {
+    for (const name of [
+      'claudeHiddenTools',
+      'withoutClaudeHidden',
+      'claudeAppResources',
+      'claudeOauthServer',
+      'claudeSelfHostedServer',
+    ]) {
+      expect(source).not.toContain(name);
+    }
   });
 });

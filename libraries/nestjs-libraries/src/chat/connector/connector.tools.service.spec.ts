@@ -52,6 +52,7 @@ import {
 } from '@gitroom/nestjs-libraries/chat/connector/connector.tools.service';
 import {
   CONNECTOR_SERVER_NAME,
+  CONNECTOR_TOOLSET,
   CONNECTOR_UPLOAD_WIDGET_URI,
 } from '@gitroom/nestjs-libraries/chat/connector/connector.toolset';
 
@@ -450,7 +451,10 @@ describe('the ChatGPT wording', () => {
 
 // Both lists are read when the tools are built, so each case sets them and
 // puts them back.
-const build = (env: Record<string, string | undefined> = {}) => {
+const build = (
+  env: Record<string, string | undefined> = {},
+  connector: 'chatgpt' | 'claude' = 'chatgpt'
+) => {
   const values = {
     SHAREK_LISTED_PROVIDERS: undefined,
     HIDDEN_PROVIDERS: undefined,
@@ -465,7 +469,7 @@ const build = (env: Record<string, string | undefined> = {}) => {
     );
   apply(values);
   try {
-    return service.tools(sourceWithTrigger, 'chatgpt');
+    return service.tools(sourceWithTrigger, connector);
   } finally {
     apply(before);
   }
@@ -868,5 +872,122 @@ describe('the ChatGPT resources', () => {
     const { html: baseHtml, ...base } = upload;
 
     expect(rest).toEqual(base);
+  });
+});
+
+describe('the Claude toolset', () => {
+  const claude = build({}, 'claude');
+  const chatgptBuilt = build();
+  const generateImage = 'generate_image';
+  // ChatGPT's text without generate_image, the one difference of this field.
+  const attachments =
+    "The media of the post: a media path from upload_media_from_url, list_media or get_upload_status, or { path, alt?, thumbnail?, thumbnailTimestamp? } where alt is the alt text, thumbnail is the path of an uploaded JPEG or PNG used as a video's cover, and thumbnailTimestamp is the video frame to use as the cover, in milliseconds";
+  const attachmentsOf = (tool: any) =>
+    tool.inputSchema.properties.socialPost.items.properties.postsAndComments
+      .items.properties.attachments;
+
+  it("has ChatGPT's names without generate_image, lookups included", () => {
+    expect(Object.keys(claude).sort()).toEqual(
+      Object.keys(chatgptBuilt)
+        .filter((name) => name !== generateImage)
+        .sort()
+    );
+  });
+
+  it('serves every other tool as ChatGPT does, except the attachments text of schedule_post', async () => {
+    const claudeListed = await listed(claude);
+    const chatgptListed = await listed(chatgptBuilt);
+
+    for (const tool of claudeListed) {
+      const same = JSON.parse(
+        JSON.stringify(chatgptListed.find((t) => t.name === tool.name))
+      );
+      const own = JSON.parse(JSON.stringify(tool));
+
+      if (tool.name === 'schedule_post') {
+        expect(attachmentsOf(own).description).toBe(attachments);
+        attachmentsOf(own).description = attachmentsOf(same).description;
+      }
+      expect(own).toEqual(same);
+    }
+  });
+
+  it('gives every tool a name of at most 64 characters, a title and explicit read and destructive hints', async () => {
+    for (const tool of await listed(claude)) {
+      expect(tool.name.length).toBeLessThanOrEqual(64);
+      expect(typeof tool.annotations?.title).toBe('string');
+      expect(tool.annotations?.title).not.toBe('');
+      expect(typeof tool.annotations?.readOnlyHint).toBe('boolean');
+      expect(typeof tool.annotations?.destructiveHint).toBe('boolean');
+    }
+  });
+
+  it('gives every omittedOn reason of the list a text', () => {
+    for (const row of Object.values(CONNECTOR_TOOLSET)) {
+      for (const reason of Object.values(row.omittedOn ?? {})) {
+        expect(typeof reason).toBe('string');
+        expect(reason).not.toBe('');
+      }
+    }
+  });
+
+  describe('what Claude can read', () => {
+    const sourceNames = Object.keys(source).concat(
+      Object.values(source).map((tool: any) => tool.id)
+    );
+    const banned: [string, RegExp][] = [
+      ['generate_image', /generate_image/i],
+      ['generateImageTool', /generateImageTool/i],
+      ['ChatGPT', /chatgpt/i],
+      ['Postiz', /postiz/i],
+      ['CLI', /\bCLI\b/i],
+      ['public API', /public API/i],
+      ['generate an image', /generate an image/i],
+      ['image credits', /image credits/i],
+      ['a source tool name', new RegExp(`\\b(${sourceNames.join('|')})\\b`)],
+    ];
+    const check = (where: string, text: string) => {
+      for (const [label, pattern] of banned) {
+        if (pattern.test(text)) {
+          throw new Error(`${where} has ${label}`);
+        }
+      }
+    };
+
+    it('has none of the banned wording in the listed tools', async () => {
+      check('the listed tools', JSON.stringify(await listed(claude)));
+    });
+
+    it('has none of the banned wording in the posting rules, settings and lookups of any provider', async () => {
+      for (const { identifier } of socialIntegrationList) {
+        const { output } = await claude.get_posting_rules.execute(
+          { isPremium: false, platform: identifier },
+          context()
+        );
+
+        check(
+          `the rules of ${identifier}`,
+          JSON.stringify([output.rules, output.settings, output.lookups])
+        );
+      }
+    });
+
+    it('has none of the banned wording in the upload box', () => {
+      for (const adjustable of [true, false]) {
+        check(
+          'the upload box',
+          service.resources(
+            {
+              name: 'Upload Media',
+              description: 'Upload',
+              html: '',
+              meta: {},
+            },
+            'https://api.sharek.test/api',
+            adjustable
+          )[CONNECTOR_UPLOAD_WIDGET_URI].html
+        );
+      }
+    });
   });
 });

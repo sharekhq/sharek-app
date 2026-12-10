@@ -144,48 +144,6 @@ describe('the MCP tool contracts', () => {
   });
 });
 
-// The Claude connector hides these (claudeHiddenTools in start.mcp.ts); its
-// definitions are the full set's, pinned above.
-const claudeHiddenTools = [
-  'generateImageTool',
-  'generateVideoTool',
-  'videoStatusTool',
-  'generateVideoOptions',
-  'videoFunctionTool',
-  'clippingTool',
-  'clippingStatusTool',
-  'clippingWidgetTicketTool',
-  'integrationConnectTool',
-  'integrationAnalyticsTool',
-  'postAnalyticsTool',
-  'postAttachmentsTool',
-];
-
-describe('the Claude connection', () => {
-  it('exposes exactly the pinned tools', () => {
-    expect(
-      Object.keys(tools)
-        .filter((name) => !claudeHiddenTools.includes(name))
-        .sort()
-    ).toEqual([
-      'deletePostTool',
-      'groupList',
-      'integrationList',
-      'integrationSchedulePostTool',
-      'integrationSchema',
-      'mediaListTool',
-      'mediaStatusTool',
-      'postSettingsTool',
-      'postsListTool',
-      'triggerTool',
-      'uploadFromUrlTool',
-      'uploadWidgetStatusTool',
-      'uploadWidgetTicketTool',
-      'uploadWidgetTool',
-    ]);
-  });
-});
-
 // What startMcp passes to McpRelayService.tools: the agent's tools, so not the
 // ui:// widgets (mcpOnly) and not a tool this install has switched off. The
 // pinned storage reports no processor and no clipping.
@@ -251,29 +209,34 @@ describe('the self-hosted connection', () => {
   );
 });
 
-// What startMcp builds for the ChatGPT connection: ConnectorToolsService over the
-// full set, with the lookups of the providers Add Channel offers. Both lists
-// are read when the tools are built, so they are fixed here and put back.
-const chatgptEnv = {
+// What startMcp builds for the ChatGPT and Claude connections:
+// ConnectorToolsService over the full set, with the lookups of the providers
+// Add Channel offers. Both lists are read when the tools are built, so they
+// are fixed here and put back.
+const connectorEnv = {
   SHAREK_LISTED_PROVIDERS: 'pinterest,instagram',
   HIDDEN_PROVIDERS: 'instagram',
 };
-const chatgptTools: Record<string, any> = (() => {
+const connectorTools = (
+  connector: 'chatgpt' | 'claude'
+): Record<string, any> => {
   const before = Object.fromEntries(
-    Object.keys(chatgptEnv).map((key) => [key, process.env[key]])
+    Object.keys(connectorEnv).map((key) => [key, process.env[key]])
   );
-  Object.assign(process.env, chatgptEnv);
+  Object.assign(process.env, connectorEnv);
   try {
     return new ConnectorToolsService(new IntegrationManager(), {} as any).tools(
       tools,
-      'chatgpt'
+      connector
     );
   } finally {
     Object.entries(before).forEach(([key, value]) =>
       value === undefined ? delete process.env[key] : (process.env[key] = value)
     );
   }
-})();
+};
+const chatgptTools = connectorTools('chatgpt');
+const claudeTools = connectorTools('claude');
 const chatgptServer = new MCPServer({
   name: 'Sharek',
   version: '1.0.0',
@@ -336,4 +299,25 @@ describe('the ChatGPT connection', () => {
       }).toMatchSnapshot();
     }
   );
+});
+
+describe('the Claude connection', () => {
+  it('exposes exactly the pinned tools', () => {
+    expect(Object.keys(claudeTools).sort()).toEqual([
+      'delete_post',
+      'get_media_status',
+      'get_posting_rules',
+      'get_upload_status',
+      'get_upload_ticket',
+      'list_brands',
+      'list_channels',
+      'list_media',
+      'list_pinterest_boards',
+      'list_posts',
+      'schedule_post',
+      'update_post_settings',
+      'upload_media_from_device',
+      'upload_media_from_url',
+    ]);
+  });
 });
