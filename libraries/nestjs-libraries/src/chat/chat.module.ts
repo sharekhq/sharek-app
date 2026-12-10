@@ -10,7 +10,7 @@ import { ChatThreadsService } from '@gitroom/nestjs-libraries/chat/chat.threads.
 import { ReadWebPageTool } from '@gitroom/nestjs-libraries/chat/tools/read.web.page.tool';
 import { WebSearchTool } from '@gitroom/nestjs-libraries/chat/tools/web.search.tool';
 import { BrandKitTool } from '@gitroom/nestjs-libraries/chat/tools/brand.kit.tool';
-import { ChatgptToolsService } from '@gitroom/nestjs-libraries/chat/chatgpt/chatgpt.tools.service';
+import { ConnectorToolsService } from '@gitroom/nestjs-libraries/chat/connector/connector.tools.service';
 
 @Global()
 @Module({
@@ -18,7 +18,7 @@ import { ChatgptToolsService } from '@gitroom/nestjs-libraries/chat/chatgpt/chat
   providers: [
     MastraService,
     LoadToolsService,
-    ChatgptToolsService,
+    ConnectorToolsService,
     McpRelayService,
     SamyImageTool,
     BrandKitTool,

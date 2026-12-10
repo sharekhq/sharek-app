@@ -47,13 +47,14 @@ import { Tool } from '@gitroom/nestjs-libraries/integrations/tool.decorator';
 import { toolList } from '@gitroom/nestjs-libraries/chat/tools/tool.list';
 import { AgentToolInterface } from '@gitroom/nestjs-libraries/chat/agent.tool.interface';
 import {
-  ChatgptToolsService,
+  ConnectorToolsService,
   withDescriptions,
-} from '@gitroom/nestjs-libraries/chat/chatgpt/chatgpt.tools.service';
+} from '@gitroom/nestjs-libraries/chat/connector/connector.tools.service';
 import {
-  CHATGPT_SERVER_NAME,
-  CHATGPT_UPLOAD_WIDGET_URI,
-} from '@gitroom/nestjs-libraries/chat/chatgpt/chatgpt.toolset';
+  CONNECTOR_SERVER_NAME,
+  CONNECTOR_TOOLSET,
+  CONNECTOR_UPLOAD_WIDGET_URI,
+} from '@gitroom/nestjs-libraries/chat/connector/connector.toolset';
 
 // Every constructor argument gets the same stub. The media service's upload
 // rejects, so the real uploadFromUrlTool reaches its failed-upload branch.
@@ -79,17 +80,17 @@ const source: Record<string, any> = Object.fromEntries(
 
 // The integration manager and service are used by the lookups.
 const getIntegrationById = jest.fn();
-const service = new ChatgptToolsService(manager, {
+const service = new ConnectorToolsService(manager, {
   getIntegrationById,
 } as any);
-const chatgpt: Record<string, any> = service.tools(source);
+const chatgpt: Record<string, any> = service.tools(source, 'chatgpt');
 
 // getToolListInfo leaves the annotations out; the tools/list handler adds
 // them from the tool's own `mcp`, so they are read from there.
 const listed = async (tools: Record<string, any>) =>
   (
     await new MCPServer({
-      name: CHATGPT_SERVER_NAME,
+      name: CONNECTOR_SERVER_NAME,
       version: '1.0.0',
       tools,
     }).getToolListInfo()
@@ -199,7 +200,7 @@ describe('the ChatGPT toolset', () => {
   it('leaves get_media_status out when the source has no media status tool', () => {
     const { mediaStatusTool, ...without } = source;
 
-    expect(Object.keys(service.tools(without))).not.toContain(
+    expect(Object.keys(service.tools(without, 'chatgpt'))).not.toContain(
       'get_media_status'
     );
   });
@@ -271,8 +272,10 @@ describe('the ChatGPT toolset', () => {
       (t) => t.name === 'upload_media_from_device'
     )!;
 
-    expect(CHATGPT_UPLOAD_WIDGET_URI).toBe('ui://sharek/upload');
-    expect((tool as any)._meta.ui.resourceUri).toBe(CHATGPT_UPLOAD_WIDGET_URI);
+    expect(CONNECTOR_UPLOAD_WIDGET_URI).toBe('ui://sharek/upload');
+    expect((tool as any)._meta.ui.resourceUri).toBe(
+      CONNECTOR_UPLOAD_WIDGET_URI
+    );
   });
 });
 
@@ -306,7 +309,8 @@ describe('the ChatGPT names in returned text', () => {
           errors:
             'try integrationSchedulePostTool, schedulePostTool or uploadFromUrlTool, then integrationList; xintegrationListx stays',
         },
-      }))
+      })),
+      'chatgpt'
     ).schedule_post;
 
     const result = await run.execute({ socialPost: [] }, context());
@@ -335,7 +339,8 @@ describe('the ChatGPT names in returned text', () => {
             count: 3,
           },
         })
-      )
+      ),
+      'chatgpt'
     ).list_posts;
 
     const result = (
@@ -358,7 +363,8 @@ describe('the ChatGPT names in returned text', () => {
     const run = service.tools(
       sourceRunning('postsListTool', async () =>
         posts({ content: 'about groupList today' })
-      )
+      ),
+      'chatgpt'
     ).list_posts;
 
     const result = await run.execute({ startDate: '', endDate: '' }, context());
@@ -372,7 +378,8 @@ describe('the ChatGPT names in returned text', () => {
         output: [
           { id: '1', picture: '', platform: 'x', name: 'integrationList' },
         ],
-      }))
+      })),
+      'chatgpt'
     ).list_channels;
 
     expect((await run.execute({}, context())).output[0].name).toBe(
@@ -385,7 +392,8 @@ describe('the ChatGPT names in returned text', () => {
     const run = service.tools(
       sourceRunning('integrationList', async () => {
         throw error;
-      })
+      }),
+      'chatgpt'
     ).list_channels;
 
     await expect(run.execute({}, context())).rejects.toBe(error);
@@ -443,7 +451,10 @@ describe('the ChatGPT wording', () => {
 
 // Both lists are read when the tools are built, so each case sets them and
 // puts them back.
-const build = (env: Record<string, string | undefined> = {}) => {
+const build = (
+  env: Record<string, string | undefined> = {},
+  connector: 'chatgpt' | 'claude' = 'chatgpt'
+) => {
   const values = {
     SHAREK_LISTED_PROVIDERS: undefined,
     HIDDEN_PROVIDERS: undefined,
@@ -458,7 +469,7 @@ const build = (env: Record<string, string | undefined> = {}) => {
     );
   apply(values);
   try {
-    return service.tools(sourceWithTrigger);
+    return service.tools(sourceWithTrigger, connector);
   } finally {
     apply(before);
   }
@@ -554,19 +565,22 @@ describe('the lookup tools', () => {
       .mockImplementation(() => undefined);
     try {
       const names = Object.keys(
-        service.tools({
-          ...sourceWithTrigger,
-          integrationList: {
-            ...source.integrationList,
-            inputSchema: z.object({}),
+        service.tools(
+          {
+            ...sourceWithTrigger,
+            integrationList: {
+              ...source.integrationList,
+              inputSchema: z.object({}),
+            },
           },
-        })
+          'chatgpt'
+        )
       );
 
       expect(names).not.toContain('list_channels');
       expect(names).toContain('list_posts');
       expect(logged).toHaveBeenCalledWith(
-        expect.stringMatching(/list_channels/)
+        expect.stringMatching(/list_channels is left out on chatgpt/)
       );
     } finally {
       logged.mockRestore();
@@ -830,8 +844,8 @@ describe('the ChatGPT resources', () => {
   it('serves only the upload widget, under a sharek uri', () => {
     const resources = service.resources(upload, backendUrl, true);
 
-    expect(Object.keys(resources)).toEqual([CHATGPT_UPLOAD_WIDGET_URI]);
-    expect(CHATGPT_UPLOAD_WIDGET_URI).toBe('ui://sharek/upload');
+    expect(Object.keys(resources)).toEqual([CONNECTOR_UPLOAD_WIDGET_URI]);
+    expect(CONNECTOR_UPLOAD_WIDGET_URI).toBe('ui://sharek/upload');
     expect(JSON.stringify(resources)).not.toMatch(/postiz/i);
   });
 
@@ -840,7 +854,7 @@ describe('the ChatGPT resources', () => {
     (adjustable) => {
       expect(
         service.resources(upload, backendUrl, adjustable)[
-          CHATGPT_UPLOAD_WIDGET_URI
+          CONNECTOR_UPLOAD_WIDGET_URI
         ].html
       ).toBe(
         uploadWidgetHtml(backendUrl, adjustable, {
@@ -853,10 +867,143 @@ describe('the ChatGPT resources', () => {
 
   it('keeps the name, description and meta of the upload resource it is given', () => {
     const { html, ...rest } = service.resources(upload, backendUrl, true)[
-      CHATGPT_UPLOAD_WIDGET_URI
+      CONNECTOR_UPLOAD_WIDGET_URI
     ];
     const { html: baseHtml, ...base } = upload;
 
     expect(rest).toEqual(base);
   });
+});
+
+describe('the Claude toolset', () => {
+  const claude = build({}, 'claude');
+  const chatgptBuilt = build();
+  const generateImage = 'generate_image';
+  // ChatGPT's text without generate_image, the one difference of this field.
+  const attachments =
+    "The media of the post: a media path from upload_media_from_url, list_media or get_upload_status, or { path, alt?, thumbnail?, thumbnailTimestamp? } where alt is the alt text, thumbnail is the path of an uploaded JPEG or PNG used as a video's cover, and thumbnailTimestamp is the video frame to use as the cover, in milliseconds";
+  const attachmentsOf = (tool: any) =>
+    tool.inputSchema.properties.socialPost.items.properties.postsAndComments
+      .items.properties.attachments;
+
+  it("has ChatGPT's names without generate_image, lookups included", () => {
+    expect(Object.keys(claude).sort()).toEqual(
+      Object.keys(chatgptBuilt)
+        .filter((name) => name !== generateImage)
+        .sort()
+    );
+  });
+
+  it('serves every other tool as ChatGPT does, except the attachments text of schedule_post', async () => {
+    const claudeListed = await listed(claude);
+    const chatgptListed = await listed(chatgptBuilt);
+
+    for (const tool of claudeListed) {
+      const same = JSON.parse(
+        JSON.stringify(chatgptListed.find((t) => t.name === tool.name))
+      );
+      const own = JSON.parse(JSON.stringify(tool));
+
+      if (tool.name === 'schedule_post') {
+        expect(attachmentsOf(own).description).toBe(attachments);
+        attachmentsOf(own).description = attachmentsOf(same).description;
+      }
+      expect(own).toEqual(same);
+    }
+  });
+
+  it('gives every tool a name of at most 64 characters, a title and explicit read and destructive hints', async () => {
+    for (const tool of await listed(claude)) {
+      expect(tool.name.length).toBeLessThanOrEqual(64);
+      expect(typeof tool.annotations?.title).toBe('string');
+      expect(tool.annotations?.title).not.toBe('');
+      expect(typeof tool.annotations?.readOnlyHint).toBe('boolean');
+      expect(typeof tool.annotations?.destructiveHint).toBe('boolean');
+    }
+  });
+
+  it('gives every omittedOn reason of the list a text', () => {
+    for (const row of Object.values(CONNECTOR_TOOLSET)) {
+      for (const reason of Object.values(row.omittedOn ?? {})) {
+        expect(typeof reason).toBe('string');
+        expect(reason).not.toBe('');
+      }
+    }
+  });
+
+  describe('what Claude can read', () => {
+    const sourceNames = Object.keys(source).concat(
+      Object.values(source).map((tool: any) => tool.id)
+    );
+    const banned: [string, RegExp][] = [
+      ['generate_image', /generate_image/i],
+      ['generateImageTool', /generateImageTool/i],
+      ['ChatGPT', /chatgpt/i],
+      ['Postiz', /postiz/i],
+      ['CLI', /\bCLI\b/i],
+      ['public API', /public API/i],
+      ['generate an image', /generate an image/i],
+      ['image credits', /image credits/i],
+      ['a source tool name', new RegExp(`\\b(${sourceNames.join('|')})\\b`)],
+    ];
+    const check = (where: string, text: string) => {
+      for (const [label, pattern] of banned) {
+        if (pattern.test(text)) {
+          throw new Error(`${where} has ${label}`);
+        }
+      }
+    };
+
+    it('has none of the banned wording in the listed tools', async () => {
+      check('the listed tools', JSON.stringify(await listed(claude)));
+    });
+
+    it('has none of the banned wording in the posting rules, settings and lookups of any provider', async () => {
+      for (const { identifier } of socialIntegrationList) {
+        const { output } = await claude.get_posting_rules.execute(
+          { isPremium: false, platform: identifier },
+          context()
+        );
+
+        check(
+          `the rules of ${identifier}`,
+          JSON.stringify([output.rules, output.settings, output.lookups])
+        );
+      }
+    });
+
+    it('has none of the banned wording in the upload box', () => {
+      for (const adjustable of [true, false]) {
+        check(
+          'the upload box',
+          service.resources(
+            {
+              name: 'Upload Media',
+              description: 'Upload',
+              html: '',
+              meta: {},
+            },
+            'https://api.sharek.test/api',
+            adjustable
+          )[CONNECTOR_UPLOAD_WIDGET_URI].html
+        );
+      }
+    });
+  });
+});
+
+describe('a source tool with no row in the list', () => {
+  const withNew = {
+    ...source,
+    brandNewTool: { ...source.integrationList, id: 'brandNewTool' },
+  };
+
+  it.each(['chatgpt', 'claude'] as const)(
+    'is not served on %s',
+    (connector) => {
+      expect(Object.keys(service.tools(withNew, connector))).toEqual(
+        Object.keys(service.tools(source, connector))
+      );
+    }
+  );
 });

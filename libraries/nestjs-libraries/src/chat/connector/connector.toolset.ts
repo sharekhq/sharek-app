@@ -1,8 +1,10 @@
-export const CHATGPT_SERVER_NAME = 'Sharek';
+export const CONNECTOR_SERVER_NAME = 'Sharek';
 
-export const CHATGPT_UPLOAD_WIDGET_URI = 'ui://sharek/upload';
+export const CONNECTOR_UPLOAD_WIDGET_URI = 'ui://sharek/upload';
 
-export interface ChatgptToolRow {
+export type Connector = 'chatgpt' | 'claude';
+
+export interface ConnectorToolRow {
   name: string;
   title: string;
   description: string;
@@ -14,15 +16,35 @@ export interface ChatgptToolRow {
   };
   // Field descriptions by path (`a[].b`); a field not listed keeps its own.
   input?: Record<string, string>;
+  // The connections that don't serve this tool, each with the reason.
+  omittedOn?: Partial<Record<Connector, string>>;
+  // Field descriptions by path that replace `input`'s on one connection.
+  inputOn?: Partial<Record<Connector, Record<string, string>>>;
   output?: Record<string, string>;
   meta?: Record<string, unknown>;
   // Applied to the strings of a result or an error, after the names are renamed.
   resultRewrites?: { pattern: RegExp; replacement: string }[];
 }
 
-// One row per tool the ChatGPT connection serves, keyed by the source tool's
-// name: a tool appears there only when a row names it.
-export const CHATGPT_TOOLSET: Record<string, ChatgptToolRow> = {
+// The attachments field text, given the tools that return a media path.
+const attachmentsText = (mediaPathTools: string[]) =>
+  `The media of the post: a media path from ${mediaPathTools
+    .slice(0, -1)
+    .join(', ')} or ${mediaPathTools.at(
+    -1
+  )}, or { path, alt?, thumbnail?, thumbnailTimestamp? } where alt is the alt text, thumbnail is the path of an uploaded JPEG or PNG used as a video's cover, and thumbnailTimestamp is the video frame to use as the cover, in milliseconds`;
+
+const mediaPathTools = [
+  'upload_media_from_url',
+  'generate_image',
+  'list_media',
+  'get_upload_status',
+];
+
+// One row per tool the directory connections (ChatGPT and Claude) serve,
+// keyed by the source tool's name: a tool appears there only when a row names
+// it.
+export const CONNECTOR_TOOLSET: Record<string, ConnectorToolRow> = {
   integrationList: {
     name: 'list_channels',
     title: 'List Channels',
@@ -92,11 +114,18 @@ export const CHATGPT_TOOLSET: Record<string, ChatgptToolRow> = {
       'socialPost[].postsAndComments[].content':
         'The text as HTML. Wrap each line in <p>. Allowed tags: h1, h2, h3, u, strong, li, ul, p (u and strong can\'t be combined), img (<img src="...">) only when the platform\'s rules from get_posting_rules say pictures go inside the content, and span only for a mention in the exact format a lookup tool returned',
       'socialPost[].postsAndComments[].attachments':
-        "The media of the post: a media path from upload_media_from_url, generate_image, list_media or get_upload_status, or { path, alt?, thumbnail?, thumbnailTimestamp? } where alt is the alt text, thumbnail is the path of an uploaded JPEG or PNG used as a video's cover, and thumbnailTimestamp is the video frame to use as the cover, in milliseconds",
+        attachmentsText(mediaPathTools),
       'socialPost[].settings':
         'The platform settings of this post as key and value pairs; the keys come from get_posting_rules',
       'socialPost[].settings[].value':
         'The value. Where a setting is an id, pass the id a lookup tool returned, not its display label',
+    },
+    inputOn: {
+      claude: {
+        'socialPost[].postsAndComments[].attachments': attachmentsText(
+          mediaPathTools.filter((name) => name !== 'generate_image')
+        ),
+      },
     },
   },
   postsListTool: {
@@ -160,6 +189,9 @@ export const CHATGPT_TOOLSET: Record<string, ChatgptToolRow> = {
       destructiveHint: false,
       idempotentHint: false,
       openWorldHint: true,
+    },
+    omittedOn: {
+      claude: "Claude's directory does not accept AI image generation",
     },
     input: {
       prompt: "What the image shows, in the user's words",
@@ -225,7 +257,7 @@ export const CHATGPT_TOOLSET: Record<string, ChatgptToolRow> = {
       idempotentHint: false,
       openWorldHint: false,
     },
-    meta: { ui: { resourceUri: CHATGPT_UPLOAD_WIDGET_URI } },
+    meta: { ui: { resourceUri: CONNECTOR_UPLOAD_WIDGET_URI } },
   },
   uploadWidgetStatusTool: {
     name: 'get_upload_status',

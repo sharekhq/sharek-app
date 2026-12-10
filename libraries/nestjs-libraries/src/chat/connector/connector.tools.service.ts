@@ -9,9 +9,10 @@ import { filterListedProviders } from '@gitroom/nestjs-libraries/integrations/li
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
 import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
 import {
-  CHATGPT_TOOLSET,
-  CHATGPT_UPLOAD_WIDGET_URI,
-} from '@gitroom/nestjs-libraries/chat/chatgpt/chatgpt.toolset';
+  CONNECTOR_TOOLSET,
+  Connector,
+  CONNECTOR_UPLOAD_WIDGET_URI,
+} from '@gitroom/nestjs-libraries/chat/connector/connector.toolset';
 import { uploadWidgetHtml } from '@gitroom/nestjs-libraries/chat/ui/upload.widget';
 
 // A path is keys joined by dots, `[]` after a key steps into its array's items
@@ -190,11 +191,11 @@ const lookupInputs = (lookup: OfferedLookup) => [
   ...(lookup.fields ?? []),
 ];
 
-// The tools of the ChatGPT connection: the source tools' behaviour under their
-// own names, descriptions and hints.
+// The tools of the directory connections (ChatGPT and Claude): the source
+// tools' behaviour under their own names, descriptions and hints.
 @Injectable()
-export class ChatgptToolsService {
-  private readonly _logger = new Logger(ChatgptToolsService.name);
+export class ConnectorToolsService {
+  private readonly _logger = new Logger(ConnectorToolsService.name);
 
   constructor(
     private _integrationManager: IntegrationManager,
@@ -249,38 +250,50 @@ export class ChatgptToolsService {
 
   // A tool that can't be built is logged and left out, so the rest of the
   // toolset is still served.
-  private _built(name: string, build: () => any): [string, any][] {
+  private _built(
+    name: string,
+    connector: Connector,
+    build: () => any
+  ): [string, any][] {
     try {
       return [[name, build()]];
     } catch (error) {
       this._logger.error(
-        `The ChatGPT tool ${name} is left out: ${(error as Error).message}`
+        `The connector tool ${name} is left out on ${connector}: ${
+          (error as Error).message
+        }`
       );
       return [];
     }
   }
 
-  tools(source: Record<string, any>) {
-    // Every source name, record key and id alike, to its ChatGPT name.
+  tools(source: Record<string, any>, connector: Connector) {
+    const rows = Object.entries(CONNECTOR_TOOLSET).filter(
+      ([, row]) => !row.omittedOn?.[connector]
+    );
+    // Every source name, record key and id alike, to its connector name.
     const names = Object.fromEntries(
-      Object.entries(CHATGPT_TOOLSET).flatMap(([key, row]) =>
+      rows.flatMap(([key, row]) =>
         [key, source[key]?.id].filter(Boolean).map((from) => [from, row.name])
       )
     );
     const providers = this._offeredProviders();
     const lookups = source.triggerTool ? this._offeredLookups(providers) : [];
 
-    const core = Object.entries(CHATGPT_TOOLSET)
+    const core = rows
       .filter(([key]) => source[key] && key !== 'integrationSchema')
       .flatMap(([key, row]) =>
-        this._built(row.name, () => {
+        this._built(row.name, connector, () => {
           const src = source[key];
           const rewrite = renamer(names, row.resultRewrites);
 
           return createTool({
             id: row.name,
             description: row.description,
-            inputSchema: withDescriptions(src.inputSchema, row.input),
+            inputSchema: withDescriptions(src.inputSchema, {
+              ...row.input,
+              ...row.inputOn?.[connector],
+            }),
             outputSchema: withDescriptions(src.outputSchema, row.output),
             mcp: {
               annotations: { title: row.title, ...row.annotations },
@@ -294,18 +307,23 @@ export class ChatgptToolsService {
 
     return Object.fromEntries([
       ...core,
-      ...(source.integrationSchema
-        ? this._built(CHATGPT_TOOLSET.integrationSchema.name, () =>
+      ...(source.integrationSchema &&
+      rows.some(([key]) => key === 'integrationSchema')
+        ? this._built(CONNECTOR_TOOLSET.integrationSchema.name, connector, () =>
             this._postingRulesTool(
               source.integrationSchema,
-              renamer(names, CHATGPT_TOOLSET.integrationSchema.resultRewrites),
+              renamer(
+                names,
+                CONNECTOR_TOOLSET.integrationSchema.resultRewrites
+              ),
               providers,
-              lookups
+              lookups,
+              connector
             )
           )
         : []),
       ...lookups.flatMap((lookup) =>
-        this._built(lookup.name, () =>
+        this._built(lookup.name, connector, () =>
           this._lookupTool(source.triggerTool, lookup, renamer(names))
         )
       ),
@@ -318,15 +336,17 @@ export class ChatgptToolsService {
     src: any,
     rewrite: (text: string) => string,
     providers: string[],
-    lookups: OfferedLookup[]
+    lookups: OfferedLookup[],
+    connector: Connector
   ) {
-    const row = CHATGPT_TOOLSET.integrationSchema;
+    const row = CONNECTOR_TOOLSET.integrationSchema;
 
     return createTool({
       id: row.name,
       description: row.description,
       inputSchema: withDescriptions(src.inputSchema, {
         ...row.input,
+        ...row.inputOn?.[connector],
         platform: `The platform identifier of the channel, one of ${providers.join(
           ', '
         )}`,
@@ -348,18 +368,18 @@ export class ChatgptToolsService {
     } as any);
   }
 
-  // The widgets of the ChatGPT connection: the upload widget under its own uri,
-  // calling the ChatGPT name of the ticket tool.
+  // The widgets of the directory connections: the upload widget under its own uri,
+  // calling the connector name of the ticket tool.
   resources<T extends object>(
     upload: T,
     backendUrl: string,
     adjustable: boolean
   ) {
     return {
-      [CHATGPT_UPLOAD_WIDGET_URI]: {
+      [CONNECTOR_UPLOAD_WIDGET_URI]: {
         ...upload,
         html: uploadWidgetHtml(backendUrl, adjustable, {
-          ticketTool: CHATGPT_TOOLSET.uploadWidgetTicketTool.name,
+          ticketTool: CONNECTOR_TOOLSET.uploadWidgetTicketTool.name,
           app: 'sharek-upload',
         }),
       },
@@ -422,7 +442,7 @@ export class ChatgptToolsService {
         integrationId: z
           .string()
           .describe(
-            `The channel id from ${CHATGPT_TOOLSET.integrationList.name}`
+            `The channel id from ${CONNECTOR_TOOLSET.integrationList.name}`
           ),
         ...Object.fromEntries(
           lookupInputs(lookup).map(({ key, description }) => {
@@ -457,7 +477,7 @@ export class ChatgptToolsService {
           );
           if (!channel) {
             throw new Error(
-              `Channel not found, use ${CHATGPT_TOOLSET.integrationList.name} to get a valid channel id`
+              `Channel not found, use ${CONNECTOR_TOOLSET.integrationList.name} to get a valid channel id`
             );
           }
           if (!lookup.providers.includes(channel.providerIdentifier)) {
