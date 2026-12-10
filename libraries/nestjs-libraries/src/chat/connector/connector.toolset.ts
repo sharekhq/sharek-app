@@ -1,8 +1,8 @@
-export const CHATGPT_SERVER_NAME = 'Sharek';
+export const CONNECTOR_SERVER_NAME = 'Sharek';
 
-export const CHATGPT_UPLOAD_WIDGET_URI = 'ui://sharek/upload';
+export const CONNECTOR_UPLOAD_WIDGET_URI = 'ui://sharek/upload';
 
-export interface ChatgptToolRow {
+export interface ConnectorToolRow {
   name: string;
   title: string;
   description: string;
@@ -20,9 +20,10 @@ export interface ChatgptToolRow {
   resultRewrites?: { pattern: RegExp; replacement: string }[];
 }
 
-// One row per tool the ChatGPT connection serves, keyed by the source tool's
-// name: a tool appears there only when a row names it.
-export const CHATGPT_TOOLSET: Record<string, ChatgptToolRow> = {
+// One row per tool the directory connections (ChatGPT and Claude) serve,
+// keyed by the source tool's name: a tool appears there only when a row names
+// it.
+export const CONNECTOR_TOOLSET: Record<string, ConnectorToolRow> = {
   integrationList: {
     name: 'list_channels',
     title: 'List Channels',
@@ -225,7 +226,7 @@ export const CHATGPT_TOOLSET: Record<string, ChatgptToolRow> = {
       idempotentHint: false,
       openWorldHint: false,
     },
-    meta: { ui: { resourceUri: CHATGPT_UPLOAD_WIDGET_URI } },
+    meta: { ui: { resourceUri: CONNECTOR_UPLOAD_WIDGET_URI } },
   },
   uploadWidgetStatusTool: {
     name: 'get_upload_status',

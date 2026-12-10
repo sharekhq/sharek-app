@@ -4,7 +4,7 @@ import * as path from 'path';
 /**
  * startMcp builds every connection at boot, so the wiring of the ChatGPT one
  * is pinned from the source: /mcp-oauth-chatgpt gets its own server, built
- * from ChatgptToolsService and its own widget resource map, with no agent and
+ * from ConnectorToolsService and its own widget resource map, with no agent and
  * no self-hosted relay, while the other OAuth paths keep the servers they had
  * (as at b80ec8112).
  */
@@ -39,11 +39,11 @@ describe('the ChatGPT connection wiring in start.mcp.ts', () => {
     const body = serverBody(serverName!)!;
 
     expect(body).toBeDefined();
-    expect(body).toContain('name: CHATGPT_SERVER_NAME');
-    expect(body).toMatch(/tools: \w*[cC]hatgpt\w*/);
-    expect(body).toMatch(/appResources: \w*[cC]hatgpt\w*/);
+    expect(body).toContain('name: CONNECTOR_SERVER_NAME');
+    expect(body).toMatch(/tools: connectorToolsService\.tools/);
+    expect(body).toMatch(/appResources: connectorToolsService\.resources/);
     expect(body).not.toContain('agents');
-    expect(source).toContain('ChatgptToolsService');
+    expect(source).toContain('ConnectorToolsService');
   });
 
   it('leaves the other OAuth paths as they were', () => {

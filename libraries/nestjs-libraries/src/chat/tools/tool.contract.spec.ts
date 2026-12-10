@@ -71,7 +71,7 @@ import { McpRelayService } from '@gitroom/nestjs-libraries/chat/mcp.relay.servic
 import { toolList } from '@gitroom/nestjs-libraries/chat/tools/tool.list';
 import { AgentToolInterface } from '@gitroom/nestjs-libraries/chat/agent.tool.interface';
 import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integration.manager';
-import { ChatgptToolsService } from '@gitroom/nestjs-libraries/chat/chatgpt/chatgpt.tools.service';
+import { ConnectorToolsService } from '@gitroom/nestjs-libraries/chat/connector/connector.tools.service';
 
 // Every constructor argument gets the same stub; no tool takes more than three
 // (IntegrationTriggerTool). The real VideoManager lists the video types this
@@ -251,7 +251,7 @@ describe('the self-hosted connection', () => {
   );
 });
 
-// What startMcp builds for the ChatGPT connection: ChatgptToolsService over the
+// What startMcp builds for the ChatGPT connection: ConnectorToolsService over the
 // full set, with the lookups of the providers Add Channel offers. Both lists
 // are read when the tools are built, so they are fixed here and put back.
 const chatgptEnv = {
@@ -264,7 +264,7 @@ const chatgptTools: Record<string, any> = (() => {
   );
   Object.assign(process.env, chatgptEnv);
   try {
-    return new ChatgptToolsService(new IntegrationManager(), {} as any).tools(
+    return new ConnectorToolsService(new IntegrationManager(), {} as any).tools(
       tools
     );
   } finally {

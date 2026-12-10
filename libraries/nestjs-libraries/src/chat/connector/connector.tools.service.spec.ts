@@ -47,13 +47,13 @@ import { Tool } from '@gitroom/nestjs-libraries/integrations/tool.decorator';
 import { toolList } from '@gitroom/nestjs-libraries/chat/tools/tool.list';
 import { AgentToolInterface } from '@gitroom/nestjs-libraries/chat/agent.tool.interface';
 import {
-  ChatgptToolsService,
+  ConnectorToolsService,
   withDescriptions,
-} from '@gitroom/nestjs-libraries/chat/chatgpt/chatgpt.tools.service';
+} from '@gitroom/nestjs-libraries/chat/connector/connector.tools.service';
 import {
-  CHATGPT_SERVER_NAME,
-  CHATGPT_UPLOAD_WIDGET_URI,
-} from '@gitroom/nestjs-libraries/chat/chatgpt/chatgpt.toolset';
+  CONNECTOR_SERVER_NAME,
+  CONNECTOR_UPLOAD_WIDGET_URI,
+} from '@gitroom/nestjs-libraries/chat/connector/connector.toolset';
 
 // Every constructor argument gets the same stub. The media service's upload
 // rejects, so the real uploadFromUrlTool reaches its failed-upload branch.
@@ -79,7 +79,7 @@ const source: Record<string, any> = Object.fromEntries(
 
 // The integration manager and service are used by the lookups.
 const getIntegrationById = jest.fn();
-const service = new ChatgptToolsService(manager, {
+const service = new ConnectorToolsService(manager, {
   getIntegrationById,
 } as any);
 const chatgpt: Record<string, any> = service.tools(source);
@@ -89,7 +89,7 @@ const chatgpt: Record<string, any> = service.tools(source);
 const listed = async (tools: Record<string, any>) =>
   (
     await new MCPServer({
-      name: CHATGPT_SERVER_NAME,
+      name: CONNECTOR_SERVER_NAME,
       version: '1.0.0',
       tools,
     }).getToolListInfo()
@@ -271,8 +271,10 @@ describe('the ChatGPT toolset', () => {
       (t) => t.name === 'upload_media_from_device'
     )!;
 
-    expect(CHATGPT_UPLOAD_WIDGET_URI).toBe('ui://sharek/upload');
-    expect((tool as any)._meta.ui.resourceUri).toBe(CHATGPT_UPLOAD_WIDGET_URI);
+    expect(CONNECTOR_UPLOAD_WIDGET_URI).toBe('ui://sharek/upload');
+    expect((tool as any)._meta.ui.resourceUri).toBe(
+      CONNECTOR_UPLOAD_WIDGET_URI
+    );
   });
 });
 
@@ -830,8 +832,8 @@ describe('the ChatGPT resources', () => {
   it('serves only the upload widget, under a sharek uri', () => {
     const resources = service.resources(upload, backendUrl, true);
 
-    expect(Object.keys(resources)).toEqual([CHATGPT_UPLOAD_WIDGET_URI]);
-    expect(CHATGPT_UPLOAD_WIDGET_URI).toBe('ui://sharek/upload');
+    expect(Object.keys(resources)).toEqual([CONNECTOR_UPLOAD_WIDGET_URI]);
+    expect(CONNECTOR_UPLOAD_WIDGET_URI).toBe('ui://sharek/upload');
     expect(JSON.stringify(resources)).not.toMatch(/postiz/i);
   });
 
@@ -840,7 +842,7 @@ describe('the ChatGPT resources', () => {
     (adjustable) => {
       expect(
         service.resources(upload, backendUrl, adjustable)[
-          CHATGPT_UPLOAD_WIDGET_URI
+          CONNECTOR_UPLOAD_WIDGET_URI
         ].html
       ).toBe(
         uploadWidgetHtml(backendUrl, adjustable, {
@@ -853,7 +855,7 @@ describe('the ChatGPT resources', () => {
 
   it('keeps the name, description and meta of the upload resource it is given', () => {
     const { html, ...rest } = service.resources(upload, backendUrl, true)[
-      CHATGPT_UPLOAD_WIDGET_URI
+      CONNECTOR_UPLOAD_WIDGET_URI
     ];
     const { html: baseHtml, ...base } = upload;
 

@@ -12,7 +12,7 @@ jest.mock('nostr-tools', () => ({
 import * as fs from 'fs';
 import * as path from 'path';
 import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integration.manager';
-import { CHATGPT_TOOLSET } from './chatgpt.toolset';
+import { CONNECTOR_TOOLSET } from './connector.toolset';
 
 /**
  * The ChatGPT listing (chatgpt-plugin/plugin.json) is reviewed by OpenAI: the
@@ -27,7 +27,7 @@ const plugin = JSON.parse(
 const openai = plugin.extensions['com.openai'];
 
 const chatgptToolNames = new Set([
-  ...Object.values(CHATGPT_TOOLSET).map((row) => row.name),
+  ...Object.values(CONNECTOR_TOOLSET).map((row) => row.name),
   ...Object.values(new IntegrationManager().getAllLookups())
     .flat()
     .map((lookup) => lookup.name),
