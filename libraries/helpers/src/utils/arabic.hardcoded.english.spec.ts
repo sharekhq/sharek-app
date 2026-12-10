@@ -247,6 +247,12 @@ const EXEMPT: readonly Exemption[] = [
       "Thrown, never rendered: the credits fetcher's Error becomes SWR's `error`, which the billing cycle never reads, and showConfirmedPlan's empty catch swallows it.",
   },
   {
+    file: 'components/launches/review.ask.banner.tsx',
+    text: 'noopener,noreferrer',
+    reason:
+      'The third argument of window.open is the window features string (no opener, no referrer), not text anyone reads.',
+  },
+  {
     file: 'components/billing/main.billing.component.tsx',
     text: 'Failed to load renewal date',
     reason:
