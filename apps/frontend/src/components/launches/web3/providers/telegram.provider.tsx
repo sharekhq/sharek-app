@@ -142,10 +142,10 @@ export const TelegramProvider: FC<Web3ProviderInterface> = (props) => {
                   key={m}
                   type="button"
                   className={clsx(
-                    'flex-1 cursor-pointer h-[40px] text-[14px] font-[500] border-b-[2px] transition-colors',
+                    'flex-1 cursor-pointer h-[40px] coarse:min-h-[44px] text-[14px] font-[500] border-b-[2px] transition-colors focus-visible:ring-2 focus-visible:ring-brand',
                     tab === m
-                      ? 'border-[#612BD3] text-textColor'
-                      : 'border-transparent text-textColor opacity-60 hover:opacity-100'
+                      ? 'border-brand text-ink'
+                      : 'border-transparent text-muted hover:text-ink'
                   )}
                   onClick={() => setTab(m)}
                 >
@@ -156,7 +156,7 @@ export const TelegramProvider: FC<Web3ProviderInterface> = (props) => {
               ))}
             </div>
             <div className="flex flex-col items-center gap-[10px]">
-              <div className="text-[12px] opacity-70">
+              <div className="text-[12px] text-muted">
                 {t('telegram_option_qr', 'Scan the QR code with your phone')}
               </div>
               <img
@@ -166,33 +166,34 @@ export const TelegramProvider: FC<Web3ProviderInterface> = (props) => {
               />
             </div>
             <div className="flex items-center gap-[12px] w-full text-[12px]">
-              <div className="flex-1 h-[1px] bg-textColor opacity-30" />
-              <div className="opacity-70">{t('or', 'or')}</div>
-              <div className="flex-1 h-[1px] bg-textColor opacity-30" />
+              <div className="flex-1 h-[1px] bg-line" />
+              <div className="text-muted">{t('or', 'or')}</div>
+              <div className="flex-1 h-[1px] bg-line" />
             </div>
             <div className="flex flex-col items-center gap-[10px]">
-              <div className="text-[12px] opacity-70">
+              <div className="text-[12px] text-muted">
                 {t(
                   'telegram_option_link',
                   'Open the link on a device where Telegram is installed'
                 )}
               </div>
-              <div
-                className="cursor-pointer bg-[#2EA6DD] h-[44px] px-[16px] rounded-[4px] flex justify-center items-center text-white gap-[4px]"
+              <button
+                type="button"
+                className="cursor-pointer bg-[#2EA6DD] h-[44px] coarse:min-h-[44px] px-[16px] rounded-[8px] flex justify-center items-center text-white gap-[4px] focus-visible:ring-2 focus-visible:ring-brand"
                 onClick={() => window.open(links[tab].url, '_blank')}
               >
                 <TelegramIcon />
                 <div>{t('telegram_open_in_telegram', 'Open in Telegram')}</div>
-              </div>
+              </button>
             </div>
             <div className="flex items-center gap-[12px] w-full text-[12px]">
-              <div className="flex-1 h-[1px] bg-textColor opacity-30" />
-              <div className="opacity-70">{t('or', 'or')}</div>
-              <div className="flex-1 h-[1px] bg-textColor opacity-30" />
+              <div className="flex-1 h-[1px] bg-line" />
+              <div className="text-muted">{t('or', 'or')}</div>
+              <div className="flex-1 h-[1px] bg-line" />
             </div>
             <div className="flex flex-col items-center gap-[10px]">
               <div className="text-[12px] flex items-center gap-[6px]">
-                <span className="opacity-70">
+                <span className="text-muted">
                   {tab === 'channel'
                     ? t(
                         'telegram_option_search_channel',
@@ -258,17 +259,18 @@ export const TelegramProvider: FC<Web3ProviderInterface> = (props) => {
               'w-full mt-[16px]',
               (isLoading || links?.[tab]?.url) && 'hidden'
             )}
-            onClick={loadAll}
           >
-            <div
-              className={`cursor-pointer bg-[#2EA6DD] h-[44px] rounded-[4px] flex justify-center items-center text-white gap-[4px]`}
+            <button
+              type="button"
+              className="w-full cursor-pointer bg-[#2EA6DD] h-[44px] coarse:min-h-[44px] rounded-[8px] flex justify-center items-center text-white gap-[4px] focus-visible:ring-2 focus-visible:ring-brand"
+              onClick={loadAll}
             >
               <TelegramIcon />
               <div>{t('connect_telegram', 'Connect Telegram')}</div>
-            </div>
+            </button>
           </div>
         ) : (
-          <div className="w-full text-center" onClick={copyText}>
+          <div className="w-full text-center">
             {t(
               'please_add_the_following_command_in_your_chat',
               'Please add the following command in your chat:'
@@ -283,18 +285,21 @@ export const TelegramProvider: FC<Web3ProviderInterface> = (props) => {
                   disableForm={true}
                 />
               </div>
-              <Button>{t('copy', 'Copy')}</Button>
+              <Button type="button" onClick={copyText}>
+                {t('copy', 'Copy')}
+              </Button>
             </div>
             {!!links?.[tab]?.url && (
-              <div
-                className="mt-[16px] cursor-pointer text-sm underline"
+              <button
+                type="button"
+                className="mt-[16px] cursor-pointer text-sm underline coarse:min-h-[44px] focus-visible:ring-2 focus-visible:ring-brand"
                 onClick={back}
               >
                 {t('back', 'Back')}
-              </div>
+              </button>
             )}
             {slow && (
-              <div className="mt-[16px] text-sm opacity-70">
+              <div className="mt-[16px] text-sm text-muted">
                 {t(
                   'telegram_still_waiting',
                   'Still waiting? Check that the bot is an admin of the chat where you posted the command.'

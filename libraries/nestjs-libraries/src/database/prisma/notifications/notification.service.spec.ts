@@ -91,3 +91,60 @@ describe('sendInternalEmail', () => {
     error.mockRestore();
   });
 });
+
+describe('inAppNotification', () => {
+  const makeNotifier = (flags: Record<string, boolean>) => {
+    const sendEmail = jest.fn().mockResolvedValue(undefined);
+    const notifications = {
+      createNotification: jest.fn().mockResolvedValue(undefined),
+    };
+    const organizations = {
+      getAllUsersOrgs: jest.fn().mockResolvedValue({
+        users: [{ user: { email: 'a@example.com', ...flags } }],
+      }),
+    };
+    const service = new NotificationService(
+      notifications as any,
+      { sendEmail } as any,
+      organizations as any,
+      {} as any
+    );
+    return { service, sendEmail, notifications };
+  };
+
+  it('keeps the in-app notice and sends no email when the status email is switched off', async () => {
+    const { service, sendEmail, notifications } = makeNotifier({
+      sendSuccessEmails: false,
+    });
+
+    await service.inAppNotification(
+      'org',
+      'Subject',
+      'Message',
+      true,
+      false,
+      'success'
+    );
+
+    expect(notifications.createNotification).toHaveBeenCalledWith(
+      'org',
+      'Message'
+    );
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('sends the email when the status email is switched on', async () => {
+    const { service, sendEmail } = makeNotifier({ sendSuccessEmails: true });
+
+    await service.inAppNotification(
+      'org',
+      'Subject',
+      'Message',
+      true,
+      false,
+      'success'
+    );
+
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+});

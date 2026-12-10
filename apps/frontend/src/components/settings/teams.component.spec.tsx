@@ -7,17 +7,21 @@ import { createRoot, Root } from 'react-dom/client';
 jest.mock('@gitroom/react/translation/get.transation.service.client', () => ({
   useT: () => (_key: string, fallback: string) => fallback,
 }));
+const mockToast = jest.fn();
+const mockFetch = jest.fn();
+let mockRole = 'SUPERADMIN';
+let mockConfirmed = false;
 jest.mock('@gitroom/react/toaster/toaster', () => ({
-  useToaster: () => ({ show: jest.fn() }),
+  useToaster: () => ({ show: mockToast }),
 }));
 jest.mock('@gitroom/helpers/utils/custom.fetch', () => ({
-  useFetch: () => jest.fn(),
+  useFetch: () => mockFetch,
 }));
 jest.mock('@gitroom/frontend/components/layout/new-modal', () => ({
   useModals: () => ({ openModal: jest.fn(), closeAll: jest.fn() }),
 }));
 jest.mock('@gitroom/frontend/components/layout/user.context', () => ({
-  useUser: () => ({ role: 'SUPERADMIN' }),
+  useUser: () => ({ role: mockRole }),
 }));
 jest.mock('@hookform/resolvers/class-validator', () => ({
   classValidatorResolver: () => undefined,
@@ -27,7 +31,7 @@ jest.mock(
   () => ({ AddTeamMemberDto: class {} })
 );
 jest.mock('@gitroom/react/helpers/delete.dialog', () => ({
-  deleteDialog: async () => false,
+  deleteDialog: async () => mockConfirmed,
 }));
 // A super admin sees Remove on every member below their own level.
 jest.mock('swr', () => ({
@@ -59,6 +63,13 @@ const render = async (element: ReactElement = <TeamsComponent />) => {
   });
   return host;
 };
+
+beforeEach(() => {
+  mockRole = 'SUPERADMIN';
+  mockConfirmed = false;
+  mockToast.mockReset();
+  mockFetch.mockReset();
+});
 
 afterEach(() => {
   act(() => {
@@ -158,5 +169,103 @@ describe('the teams tab in the dashboard look', () => {
     expect(classes(send)).toEqual(
       expect.arrayContaining(['h-[44px]', 'px-[20px]'])
     );
+  });
+});
+
+const roleSelects = (host: HTMLElement) =>
+  Array.from(host.querySelectorAll('select'));
+
+const pick = async (select: HTMLSelectElement, value: string) => {
+  await act(async () => {
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+};
+
+describe("changing a member's role", () => {
+  it('gives the choice to the owner only, for each member below them', async () => {
+    const owner = await render();
+    expect(roleSelects(owner)).toHaveLength(2);
+
+    for (const role of ['ADMIN', 'USER']) {
+      mockRole = role;
+      expect(roleSelects(await render())).toHaveLength(0);
+    }
+  });
+
+  it('names each choice for a screen reader', async () => {
+    for (const select of roleSelects(await render())) {
+      expect(select.getAttribute('aria-label')).toBe('Role');
+    }
+  });
+
+  it('asks first, and sends nothing when the owner says no', async () => {
+    const [select] = roleSelects(await render());
+    await pick(select, 'USER');
+
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(mockToast).not.toHaveBeenCalled();
+  });
+
+  it('says when the role changed but the email did not go', async () => {
+    mockConfirmed = true;
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ emailFailed: true }),
+    });
+    const [select] = roleSelects(await render());
+    await pick(select, 'USER');
+
+    expect(mockFetch).toHaveBeenCalledWith('/settings/team/u-2', {
+      method: 'PUT',
+      body: JSON.stringify({ role: 'USER' }),
+    });
+    expect(mockToast).toHaveBeenCalledWith(
+      'Role updated, but the notification email could not be sent',
+      'warning'
+    );
+  });
+
+  it('says plainly that it saved when the email went too', async () => {
+    mockConfirmed = true;
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({}) });
+    const [select] = roleSelects(await render());
+    await pick(select, 'USER');
+
+    expect(mockToast).toHaveBeenCalledWith('Role updated');
+  });
+
+  it('warns when the server refuses, and when it cannot be reached', async () => {
+    mockConfirmed = true;
+    mockFetch.mockResolvedValueOnce({ ok: false });
+    const [select] = roleSelects(await render());
+    await pick(select, 'USER');
+    expect(mockToast).toHaveBeenLastCalledWith(
+      'Could not update the role',
+      'warning'
+    );
+
+    mockFetch.mockRejectedValueOnce(new Error('offline'));
+    await pick(select, 'USER');
+    expect(mockToast).toHaveBeenLastCalledWith(
+      'Could not update the role',
+      'warning'
+    );
+  });
+
+  it('holds the choice still while the change is being saved', async () => {
+    mockConfirmed = true;
+    let finish: (value: unknown) => void = () => undefined;
+    mockFetch.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const host = await render();
+    const [select] = roleSelects(host);
+    await pick(select, 'USER');
+
+    expect(roleSelects(host).every((s) => s.disabled)).toBe(true);
+
+    await act(async () => {
+      finish({ ok: true, json: async () => ({}) });
+    });
+    expect(roleSelects(host).some((s) => s.disabled)).toBe(false);
   });
 });

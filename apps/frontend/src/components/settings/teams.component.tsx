@@ -3,7 +3,7 @@
 import { Button } from '@gitroom/react/form/button';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import useSWR from 'swr';
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { capitalize } from 'lodash';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
@@ -135,6 +135,7 @@ export const TeamsComponent = () => {
   const modals = useModals();
   const toast = useToaster();
   const t = useT();
+  const [changing, setChanging] = useState(false);
   const myLevel = user?.role === 'USER' ? 0 : user?.role === 'ADMIN' ? 1 : 2;
   const getLevel = useCallback(
     (role: 'USER' | 'ADMIN' | 'SUPERADMIN') =>
@@ -187,30 +188,35 @@ export const TeamsComponent = () => {
           await mutate();
           return;
         }
-        const response = await fetch(`/settings/team/${member.user.id}`, {
-          method: 'PUT',
-          body: JSON.stringify({ role }),
-        });
-        if (!response.ok) {
+        setChanging(true);
+        try {
+          const response = await fetch(`/settings/team/${member.user.id}`, {
+            method: 'PUT',
+            body: JSON.stringify({ role }),
+          });
+          if (!response.ok) {
+            toast.show(
+              t('could_not_update_role', 'Could not update the role'),
+              'warning'
+            );
+          } else if ((await response.json()).emailFailed) {
+            toast.show(
+              t(
+                'role_updated_email_failed',
+                'Role updated, but the notification email could not be sent'
+              ),
+              'warning'
+            );
+          } else {
+            toast.show(t('role_updated', 'Role updated'));
+          }
+        } catch {
           toast.show(
             t('could_not_update_role', 'Could not update the role'),
             'warning'
           );
-          await mutate();
-          return;
         }
-        const { emailFailed } = await response.json();
-        if (emailFailed) {
-          toast.show(
-            t(
-              'role_updated_email_failed',
-              'Role updated, but the notification email could not be sent'
-            ),
-            'warning'
-          );
-        } else {
-          toast.show(t('role_updated', 'Role updated'));
-        }
+        setChanging(false);
         await mutate();
       },
     [t]
@@ -265,7 +271,9 @@ export const TeamsComponent = () => {
                 {+myLevel === 2 && +getLevel(p.role) < 2 ? (
                   <Select
                     label=""
+                    aria-label={t('role', 'Role')}
                     name={`role-${p.user.id}`}
+                    disabled={changing}
                     disableForm={true}
                     hideErrors={true}
                     value={p.role}

@@ -247,6 +247,15 @@ describe('the Settings tabs', () => {
     ).toBe('false');
   });
 
+  it('shows the User role neither the Sharek API tab nor its panel', async () => {
+    mockUser = { ...admin(), role: 'USER' };
+    mockParams = new URLSearchParams('tab=api');
+    const host = await settings();
+
+    expect(labels(host)).not.toContain('Sharek API');
+    expect(host.querySelector('[data-panel="api"]')).toBeNull();
+  });
+
   it('offers Sharek API only with API access, and then Apps shows approved apps only', async () => {
     mockUser = { ...admin(), tier: { ...admin().tier, public_api: false } };
     mockParams = new URLSearchParams('tab=apps');

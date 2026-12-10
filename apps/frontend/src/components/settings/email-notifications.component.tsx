@@ -69,10 +69,19 @@ const EmailNotificationsComponent = () => {
       // Update local state immediately
       setLocalSettings(newData);
 
-      await fetch('/user/email-notifications', {
+      const response = await fetch('/user/email-notifications', {
         method: 'POST',
         body: JSON.stringify(newData),
       });
+
+      if (!response.ok) {
+        setLocalSettings(currentSettings);
+        toaster.show(
+          t('could_not_update_settings', 'Could not update the settings'),
+          'warning'
+        );
+        return;
+      }
 
       toaster.show(t('settings_updated', 'Settings updated'), 'success');
     },
@@ -187,12 +196,12 @@ const EmailNotificationsComponent = () => {
           fill={true}
         />
       </div>
-      <div className="flex items-center justify-between">
-        <div className="flex flex-col">
+      <div className="flex items-center justify-between phone:flex-col phone:items-start phone:gap-[12px]">
+        <div className="flex flex-col min-w-0">
           <div className="text-[14px]">
             {t('info_emails', 'Channel Status Emails')}
           </div>
-          <div className="text-[12px] text-customColor18">
+          <div className="text-[12px] text-muted">
             {t(
               'info_emails_description',
               'Receive email notifications when a channel needs to be reconnected or is disabled, including for each post that could not be published because of it'
