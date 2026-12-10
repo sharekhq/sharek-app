@@ -71,6 +71,15 @@ jest.mock(
     CustomVariables: () => null,
   })
 );
+// The search dialog is scenery too: what is under test is the button and what
+// it hands the window manager.
+const mockOpenModal = jest.fn();
+jest.mock('@gitroom/frontend/components/layout/new-modal', () => ({
+  useModals: () => ({ openModal: mockOpenModal }),
+}));
+jest.mock('@gitroom/frontend/components/launches/search.posts.modal', () => ({
+  SearchPostsModal: () => <div data-testid="search-dialog" />,
+}));
 jest.mock('@gitroom/react/helpers/image.with.fallback', () => ({
   __esModule: true,
   default: ({ src, fallbackSrc, alt, className }: Record<string, string>) => (
@@ -335,6 +344,7 @@ beforeEach(async () => {
   mockSetListPage.mockClear();
   mockOpenChannels.mockClear();
   mockAddProvider.mockClear();
+  mockOpenModal.mockClear();
   mockIsUsable
     .mockReset()
     .mockImplementation(
@@ -1060,5 +1070,96 @@ describe('the List view', () => {
         ])
       );
     });
+  });
+});
+
+describe('the search button', () => {
+  const searchButton = (host: HTMLElement) =>
+    buttons(host).find((b) => b.getAttribute('aria-label') === 'Search posts');
+
+  it('is a real button named Search posts, with a tooltip and an icon hidden from readers', async () => {
+    const host = await mount();
+    const button = searchButton(host)!;
+
+    expect(button.tagName).toBe('BUTTON');
+    expect(button.getAttribute('type')).toBe('button');
+    expect(button.getAttribute('data-tooltip-content')).toBe('Search posts');
+    expect(button.querySelector('svg')).not.toBeNull();
+    expect(classes(button)).toEqual(expect.arrayContaining(FOCUS_RING));
+  });
+
+  it('is named in Arabic', async () => {
+    await i18next.changeLanguage('ar');
+    const host = await mount();
+
+    expect(byLabel(host, i18next.t('search_posts'))).not.toBeNull();
+  });
+
+  it('sits before the view switch above 1025px, 42px and 44px on touch screens', async () => {
+    const host = await mount();
+    const button = searchButton(host)!;
+
+    expect(follows(button, viewButtons(host)[0])).toBe(true);
+    expect(classes(button)).toEqual(
+      expect.arrayContaining(['w-[42px]', 'h-[42px]', 'coarse:min-w-[44px]'])
+    );
+  });
+
+  it('sits between the Channels chip and Create Post on phones, 44px, and never shrinks', async () => {
+    const host = await mount();
+    const button = searchButton(host)!;
+    const create = host.querySelector('[data-testid="new-post"]')!.parentElement!;
+
+    expect(follows(chip(host)!, button)).toBe(true);
+    expect(follows(button, create)).toBe(true);
+    expect(classes(button)).toEqual(
+      expect.arrayContaining([
+        'mobile:order-2',
+        'mobile:w-[44px]',
+        'mobile:h-[44px]',
+        'shrink-0',
+      ])
+    );
+    // Create Post's box takes what is left and is never narrower than its word
+    expect(classes(create)).toEqual(
+      expect.arrayContaining(['mobile:order-2', 'mobile:flex-1'])
+    );
+    expect(classes(create)).not.toContain('mobile:min-w-0');
+  });
+
+  it('is absent without channels', async () => {
+    const host = await mount({ integrations: [] });
+
+    expect(searchButton(host)).toBeUndefined();
+  });
+
+  it('opens the dialog 680px wide, closable by Escape, the X and a click outside', async () => {
+    const host = await mount();
+    await click(searchButton(host)!);
+
+    expect(mockOpenModal).toHaveBeenCalledTimes(1);
+    expect(mockOpenModal.mock.calls[0][0]).toEqual(
+      expect.objectContaining({
+        id: 'search-posts',
+        title: 'Search posts',
+        size: 680,
+        closeOnEscape: true,
+        withCloseButton: true,
+        closeOnClickOutside: true,
+      })
+    );
+  });
+
+  it('gives the focus back to the button when the window closes', async () => {
+    const host = await mount();
+    const button = searchButton(host)!;
+    await click(button);
+    expect(document.activeElement).not.toBe(button);
+
+    await act(async () => {
+      mockOpenModal.mock.calls[0][0].onClose();
+    });
+
+    expect(document.activeElement).toBe(button);
   });
 });

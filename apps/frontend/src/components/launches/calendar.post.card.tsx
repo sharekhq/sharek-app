@@ -50,6 +50,9 @@ export const CalendarPostCard = forwardRef<
     state: State;
     isBeforeNow: boolean;
     showTime?: boolean;
+    // The post's date and time, beside its state in the strip: the search
+    // dialog's results, which sit in no day. The calendar's cards go without.
+    when?: string;
     // The card in the grid carries its actions menu; the one under the pointer
     // carries no controls, since nothing on it can be pressed mid-drag.
     actions?: ReactNode;
@@ -75,6 +78,7 @@ export const CalendarPostCard = forwardRef<
     state,
     isBeforeNow,
     showTime,
+    when,
     actions,
     onClick,
     onHold,
@@ -229,6 +233,11 @@ export const CalendarPostCard = forwardRef<
           <span className="cal-chip cal-chip-success">✓ {statusLabel}</span>
         ) : (
           <span className="cal-chip cal-chip-info">{statusLabel}</span>
+        )}
+        {when && (
+          <span className="text-muted whitespace-nowrap truncate min-w-0">
+            <bdi>{when}</bdi>
+          </span>
         )}
         {!!post.tags.length && (
           <div

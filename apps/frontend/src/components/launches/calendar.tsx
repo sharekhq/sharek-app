@@ -1289,38 +1289,28 @@ export const CalendarColumn: FC<{
     </div>
   );
 });
-export const CalendarItem: FC<{
-  date: dayjs.Dayjs;
-  isBeforeNow: boolean;
-  editPost: () => void;
+// What a post card's actions menu offers, wherever the card is drawn: the
+// calendar's cells and the search dialog's results.
+export const usePostCardActions = ({
+  post,
+  state,
+  duplicatePost,
+  copyDebugJson,
+  deletePost,
+  statistics,
+  missingRelease,
+  openPost,
+}: {
+  post: CalendarPost;
+  state: State;
   duplicatePost: () => void;
   copyDebugJson?: () => void;
   deletePost: () => void;
   statistics: () => void;
   missingRelease?: () => void;
   openPost: () => void;
-  integrations: Integrations[];
-  state: State;
-  display: 'day' | 'week' | 'month';
-  showTime?: boolean;
-  post: CalendarPost;
-}> = memo((props) => {
+}) => {
   const t = useT();
-  const {
-    editPost,
-    statistics,
-    duplicatePost,
-    copyDebugJson,
-    post,
-    date,
-    isBeforeNow,
-    state,
-    display,
-    deletePost,
-    showTime,
-    missingRelease,
-    openPost,
-  } = props;
   const { disableXAnalytics } = useVariables();
   const preview = useCallback(() => {
     window.open(`/p/` + post.id + '?share=true', '_blank');
@@ -1420,6 +1410,50 @@ export const CalendarItem: FC<{
       deletePost,
     ]
   );
+  return actions;
+};
+export const CalendarItem: FC<{
+  date: dayjs.Dayjs;
+  isBeforeNow: boolean;
+  editPost: () => void;
+  duplicatePost: () => void;
+  copyDebugJson?: () => void;
+  deletePost: () => void;
+  statistics: () => void;
+  missingRelease?: () => void;
+  openPost: () => void;
+  integrations: Integrations[];
+  state: State;
+  display: 'day' | 'week' | 'month';
+  showTime?: boolean;
+  post: CalendarPost;
+}> = memo((props) => {
+  const t = useT();
+  const {
+    editPost,
+    statistics,
+    duplicatePost,
+    copyDebugJson,
+    post,
+    date,
+    isBeforeNow,
+    state,
+    display,
+    deletePost,
+    showTime,
+    missingRelease,
+    openPost,
+  } = props;
+  const actions = usePostCardActions({
+    post,
+    state,
+    duplicatePost,
+    copyDebugJson,
+    deletePost,
+    statistics,
+    missingRelease,
+    openPost,
+  });
   // The card hands the drop its three fields and the layer everything it needs
   // to draw the card itself, since neither backend draws a usable preview on
   // its own (calendar.drag.layer.tsx).

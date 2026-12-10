@@ -264,3 +264,113 @@ describe('PostsRepository.editTag, a tag of another organization', () => {
     });
   });
 });
+
+describe('PostsRepository.searchPosts', () => {
+  // The first findMany reads the matching rows, the second the roots of the
+  // posts found.
+  const search = async (
+    rows: { group: string; integrationId: string; content: string }[],
+    query: Record<string, unknown> = { keywords: 'sale' }
+  ) => {
+    const findMany = jest
+      .fn()
+      .mockResolvedValueOnce(rows)
+      .mockImplementation(({ where }) =>
+        Promise.resolve(
+          where.OR.map((key: { group: string; integrationId: string }) => ({
+            id: `root-${key.group}`,
+            ...key,
+          }))
+        )
+      );
+    const answer = await repositoryWith({ findMany }).searchPosts(
+      'org-1',
+      query as Parameters<PostsRepository['searchPosts']>[1]
+    );
+    return { answer, findMany };
+  };
+
+  const row = (n: number, content = '<p>sale</p>') => ({
+    group: `g${n}`,
+    integrationId: 'int-1',
+    content,
+  });
+
+  it('reads the live posts of the organization on its live channels only', async () => {
+    const { findMany } = await search([row(1)]);
+
+    const where = findMany.mock.calls[0][0].where;
+    expect(where).toMatchObject({
+      organizationId: 'org-1',
+      deletedAt: null,
+      integration: { deletedAt: null, organizationId: 'org-1' },
+    });
+    expect(findMany.mock.calls[1][0].where).toMatchObject({
+      organizationId: 'org-1',
+      deletedAt: null,
+      parentPostId: null,
+    });
+  });
+
+  it('finds nothing for a word that is only in the formatting', async () => {
+    const { answer, findMany } = await search([
+      row(1, '<p class="sale">hello</p>'),
+    ]);
+
+    expect(answer.posts).toEqual([]);
+    expect(findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns a post once when its reply matches too', async () => {
+    const { answer, findMany } = await search([
+      row(1),
+      { ...row(1), content: '<p>the sale again</p>' },
+    ]);
+
+    expect(answer.posts).toHaveLength(1);
+    expect(findMany.mock.calls[1][0].where.OR).toEqual([
+      { group: 'g1', integrationId: 'int-1' },
+    ]);
+  });
+
+  it('answers 20 posts, and where the next page starts', async () => {
+    const rows = Array.from({ length: 21 }, (_, i) => row(i));
+
+    const { answer, findMany } = await search(rows, {
+      keywords: 'sale',
+      cursor: 5,
+    });
+
+    expect(findMany.mock.calls[0][0].skip).toBe(5);
+    expect(answer.posts).toHaveLength(20);
+    expect(answer.hasMore).toBe(true);
+    expect(answer.cursor).toBe(25);
+  });
+
+  it('says there is no more when the rows run out', async () => {
+    const { answer } = await search([row(1), row(2)]);
+
+    expect(answer).toMatchObject({ hasMore: false, cursor: 2 });
+  });
+
+  it('takes % and _ as typed, not as patterns', async () => {
+    const { findMany } = await search([], { keywords: '50%_off' });
+
+    expect(findMany.mock.calls[0][0].where.OR).toEqual([
+      { content: { contains: '50\\%\\_off', mode: 'insensitive' } },
+    ]);
+  });
+
+  it('finds & and < as typed, though the editor stores them as entities', async () => {
+    const { answer, findMany } = await search(
+      [row(1, '<p>a &amp; b &lt; c</p>')],
+      { keywords: 'a & b < c' }
+    );
+
+    expect(findMany.mock.calls[0][0].where.OR).toEqual([
+      { content: { contains: 'a & b < c', mode: 'insensitive' } },
+      { content: { contains: 'a &amp; b &lt; c', mode: 'insensitive' } },
+    ]);
+    expect(answer.posts).toHaveLength(1);
+  });
+});
