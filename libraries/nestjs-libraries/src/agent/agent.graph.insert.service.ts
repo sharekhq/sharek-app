@@ -10,8 +10,8 @@ import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/po
 
 const model = new ChatOpenAI({
   apiKey: process.env.OPENAI_API_KEY || 'sk-proj-',
-  model: 'gpt-4o-2024-08-06',
-  temperature: 0,
+  model: 'gpt-5.6-luna',
+  reasoning: { effort: 'none' },
 });
 
 interface WorkflowChannelsState {
