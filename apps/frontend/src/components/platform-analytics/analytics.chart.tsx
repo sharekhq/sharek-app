@@ -6,10 +6,6 @@ import clsx from 'clsx';
 import useCookie from 'react-use-cookie';
 import { resolveThemeClass } from '@gitroom/helpers/utils/resolve.theme.mode';
 import {
-  chartColorSchemes,
-  chartTooltipColors,
-} from '@gitroom/frontend/components/analytics/chart-social';
-import {
   AnalyticsMetric,
   formatMetric,
   metricLabel,
@@ -22,6 +18,20 @@ import {
   useMediaQuery,
 } from '@gitroom/react/helpers/use.media.query';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+
+// The canvas can't read a CSS variable, so the chart keeps literal copies of
+// --cat-fayrouz (colors.scss, each theme) and of the tooltip's colours
+const chartLineColors = (mode: string) => {
+  const teal = mode === 'dark' ? '0, 165, 188' : '0, 128, 167';
+  return { end: `rgba(${teal}, 0.1)`, border: `rgb(${teal})` };
+};
+
+export const chartTooltipColors = (mode: string) => ({
+  backgroundColor: mode === 'dark' ? '#1D1518' : '#F7F5F4',
+  titleColor: mode === 'dark' ? '#F7F1EF' : '#1A1413',
+  bodyColor: mode === 'dark' ? '#AEA09D' : '#6F635F',
+  borderColor: mode === 'dark' ? 'rgba(255,255,255,0.14)' : '#CFC9C6',
+});
 
 // The keys that move the readout, along the time axis, which runs left to
 // right in both languages
@@ -106,7 +116,7 @@ export const AnalyticsChart: FC<{
     if (!points.length) {
       return;
     }
-    const line = chartColorSchemes(mode).fayrouz;
+    const line = chartLineColors(mode);
     const tooltip = chartTooltipColors(mode);
     // The page's face (font-sans: IBM Plex Sans, and Plex Sans Arabic for
     // Arabic letters), which chart.js doesn't take from the canvas: it draws

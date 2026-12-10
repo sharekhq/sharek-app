@@ -2659,6 +2659,7 @@
   "analytics_highest_on": "الأعلى {{value}} في {{date}}",
   "analytics_change_more": "زيادة",
   "analytics_change_less": "انخفاض",
+  "analytics_more_numbers": "أرقام أخرى",
   "analytics_latest_posts": "أحدث منشوراتك",
   "analytics_latest_posts_hint": "حتى 10 منشورات نشرتها عبر شارك خلال هذه الفترة. اختر رقمًا للترتيب حسبه.",
   "analytics_column_post": "المنشور",

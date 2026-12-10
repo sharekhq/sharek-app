@@ -2508,6 +2508,7 @@
   "analytics_highest_on": "Highest {{value}} on {{date}}",
   "analytics_change_more": "more",
   "analytics_change_less": "less",
+  "analytics_more_numbers": "More numbers",
   "analytics_latest_posts": "Your latest posts",
   "analytics_latest_posts_hint": "Up to 10 posts published with Sharek in this period. Choose a number to sort by it.",
   "analytics_column_post": "Post",

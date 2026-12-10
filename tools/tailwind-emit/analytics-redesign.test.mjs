@@ -24,6 +24,8 @@ const FILES = [
   'analytics.chart.tsx',
   'analytics.breakdowns.tsx',
   'analytics.top.posts.tsx',
+  'render.analytics.tsx',
+  'platform.analytics.tsx',
 ].map((file) => join(ANALYTICS, file));
 
 // The class names a file writes: the words of its quoted strings that carry a

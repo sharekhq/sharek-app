@@ -62,10 +62,12 @@ jest.mock('react-use-cookie', () => {
 });
 
 import i18next from 'i18next';
-import { chartTooltipColors } from '@gitroom/frontend/components/analytics/chart-social';
 import { REDUCED_MOTION_QUERY } from '@gitroom/react/helpers/use.media.query';
 import { modeEmitter } from '@gitroom/frontend/components/layout/mode.component';
-import { AnalyticsChart } from '@gitroom/frontend/components/platform-analytics/analytics.chart';
+import {
+  AnalyticsChart,
+  chartTooltipColors,
+} from '@gitroom/frontend/components/platform-analytics/analytics.chart';
 import { AnalyticsMetric } from '@gitroom/frontend/components/platform-analytics/analytics.metric';
 
 // The device, as its reduced-motion media query reports it.

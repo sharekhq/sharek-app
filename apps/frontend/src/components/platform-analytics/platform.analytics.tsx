@@ -1,14 +1,15 @@
 'use client';
 
 import { FC, useCallback, useMemo, useState } from 'react';
+import useSWR from 'swr';
 import clsx from 'clsx';
 import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
 import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
 import { RenderAnalytics } from '@gitroom/frontend/components/platform-analytics/render.analytics';
 import { EmptyState } from '@gitroom/frontend/components/ui/empty.state';
 import { useRouter } from 'next/navigation';
+import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
 import useCookie from 'react-use-cookie';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
 import { platformLabel } from '@gitroom/frontend/components/launches/helpers/platform-label';
@@ -31,19 +32,25 @@ import {
   SWITCH_OPTION_IDLE,
   SWITCH_OPTION_ON,
 } from '@gitroom/frontend/components/ui/pick.controls';
-const allowedIntegrations = [
-  'facebook',
-  'instagram',
-  'instagram-standalone',
-  'linkedin-page',
-  'tiktok',
-  'tiktok-business',
-  'youtube',
-  'gmb',
-  'pinterest',
-  'threads',
-  'x',
-];
+// Every provider with channel analytics, for the empty state
+const useAnalyticsProviders = (enabled: boolean) => {
+  const fetch = useFetch();
+  const load = useCallback(async () => {
+    return (await (await fetch('/integrations')).json()).social.filter(
+      (provider: { analyticsDays?: number[] }) => provider.analyticsDays?.length
+    );
+  }, []);
+  return useSWR<Array<{ identifier: string }>>(
+    enabled ? 'analytics-providers' : null,
+    load,
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      revalidateIfStale: false,
+      fallbackData: [],
+    }
+  );
+};
 const AnalyticsEmptyIllustration = () => (
   <svg
     width="132"
@@ -129,26 +136,29 @@ const ChosenChannel: FC<{
 export const PlatformAnalytics = () => {
   const t = useT();
   const router = useRouter();
-  const { disableXAnalytics } = useVariables();
-
-  const supportedPlatforms = Array.from(
-    new Set(allowedIntegrations.map((p) => platformLabel(p)))
-  ).join(', ');
-
   const [chosen, setChosen] = useState<string | null>(null);
   const [key, setKey] = useState(7);
   const [collapseMenu, setCollapseMenu] = useCookie('collapseMenu', '0');
   const [channelsOpen, setChannelsOpen] = useState(false);
   const railCollapsed = collapseMenu === '1' && !channelsOpen;
   const { data, isLoading, mutate } = useIntegrationList();
-  // Whether a channel's platform has numbers: upstream's list, without X while
-  // its analytics are off (C7).
+  // The server sends the periods a platform has numbers for, none when it has
+  // none (X with its analytics off included)
   const hasStatistics = useCallback(
-    ({ identifier }: { identifier: string }) =>
-      allowedIntegrations.includes(identifier) &&
-      !(identifier === 'x' && disableXAnalytics),
-    [disableXAnalytics]
+    ({ analyticsDays }: { analyticsDays?: number[] }) =>
+      !!analyticsDays?.length,
+    []
   );
+  const { data: providers } = useAnalyticsProviders(
+    !isLoading && !data.length
+  );
+  const supportedPlatforms = Array.from(
+    new Set(
+      providers.map(({ identifier }: { identifier: string }) =>
+        platformLabel(identifier)
+      )
+    )
+  ).join(', ');
   // The chosen channel while it can be picked, otherwise the first that can in
   // the list's order, so a change in the list never moves the choice (R21,
   // C20).
@@ -162,63 +172,16 @@ export const PlatformAnalytics = () => {
   }, [data, chosen, hasStatistics]);
   // t is a dependency because the range labels are translated: a language switch
   // re-creates it, and never changes the integration this is otherwise keyed on.
-  const options = useMemo(() => {
-    if (!currentIntegration) {
-      return [];
-    }
-    const arr = [];
-    if (
-      [
-        'facebook',
-        'instagram',
-        'instagram-standalone',
-        'linkedin-page',
-        'pinterest',
-        'youtube',
-        'threads',
-        'gmb',
-        'x',
-        'tiktok',
-        'tiktok-business',
-      ].indexOf(currentIntegration.identifier) !== -1
-    ) {
-      arr.push({
-        key: 7,
-        value: t('last_7_days', 'Last 7 days'),
-      });
-    }
-    if (
-      [
-        'facebook',
-        'instagram',
-        'instagram-standalone',
-        'linkedin-page',
-        'pinterest',
-        'youtube',
-        'threads',
-        'gmb',
-        'x',
-        'tiktok',
-        'tiktok-business',
-      ].indexOf(currentIntegration.identifier) !== -1
-    ) {
-      arr.push({
-        key: 30,
-        value: t('last_30_days', 'Last 30 days'),
-      });
-    }
-    if (
-      ['facebook', 'linkedin-page', 'pinterest', 'youtube', 'x', 'gmb'].indexOf(
-        currentIntegration.identifier
-      ) !== -1
-    ) {
-      arr.push({
-        key: 90,
-        value: t('last_90_days', 'Last 90 days'),
-      });
-    }
-    return arr;
-  }, [currentIntegration, t]);
+  const options = useMemo(
+    () =>
+      (currentIntegration?.analyticsDays as number[] | undefined)?.map(
+        (days) => ({
+          key: days,
+          value: t(`last_${days}_days`, `Last ${days} days`),
+        })
+      ) ?? [],
+    [currentIntegration, t]
+  );
   const keys = useMemo(() => {
     if (!currentIntegration) {
       return 7;
@@ -227,7 +190,7 @@ export const PlatformAnalytics = () => {
       return key;
     }
     return options[0]?.key;
-  }, [key, currentIntegration]);
+  }, [key, currentIntegration, options]);
 
   if (isLoading) {
     return (
