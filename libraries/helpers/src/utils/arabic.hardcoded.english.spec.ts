@@ -289,6 +289,17 @@ const EXEMPT: readonly Exemption[] = [
       "Thrown, never rendered: the analytics fetcher's Error becomes SWR's `error`, which RenderAnalytics never reads; the body stays empty until SWR's retry brings the numbers.",
   },
   {
+    file: 'components/platform-analytics/analytics.top.posts.tsx',
+    text: 'Failed to load posts',
+    reason:
+      "Thrown, never rendered: the posts fetcher's Error becomes SWR's `error`, which TopPosts never reads; the card stays away until SWR's retry brings the posts.",
+  },
+  {
+    file: 'components/platform-analytics/analytics.top.posts.tsx',
+    text: 'noopener noreferrer',
+    reason: "A link's rel value, not text anyone reads.",
+  },
+  {
     file: 'components/brands/use.brands.tsx',
     text: 'Failed to load brands',
     reason:

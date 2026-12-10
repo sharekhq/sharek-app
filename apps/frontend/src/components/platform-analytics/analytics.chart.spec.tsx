@@ -4,12 +4,13 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { ChartConfiguration, LinearScaleOptions } from 'chart.js';
 
-// Analytics' chart of one metric over its period (spec 051, R20, FR-032 and
-// FR-052): every daily point on labelled axes with light gridlines, in the
-// colour-table entry its metric is given, with a hover tooltip and the same readout from the keyboard,
-// an empty state, and no motion under reduced motion (C26). chart.js paints on
-// a canvas the test DOM can't draw, so it's replaced by a recorder of what each
-// chart was built with and what it was then asked to do.
+// The one large chart of the Analytics page (spec 051, R20, FR-032 and FR-052,
+// spec 072 C6): every daily point on labelled axes with light gridlines, in the
+// one teal line of both themes, with its average and its highest day above it,
+// a hover tooltip and the same readout from the keyboard, an empty state, and
+// no motion under reduced motion (C26). chart.js paints on a canvas the test DOM
+// can't draw, so it's replaced by a recorder of what each chart was built with
+// and what it was then asked to do.
 interface MockChart {
   canvas: HTMLCanvasElement;
   config: ChartConfiguration<'line'>;
@@ -44,8 +45,11 @@ jest.mock('chart.js/auto', () => ({
     }
   },
 }));
+// t gives the English default with its variables in, so a text that came
+// through t() reads as it would in English and one that didn't doesn't
 jest.mock('@gitroom/react/translation/get.transation.service.client', () => ({
-  useT: () => (key: string) => key,
+  useT: () => (key: string, fallback: string, vars?: Record<string, string>) =>
+    (fallback ?? key).replace(/{{(\w+)}}/g, (_, name) => vars?.[name] ?? ''),
 }));
 // The theme, as the mode cookie holds it when a chart mounts. The hook keeps
 // its own state, as react-use-cookie does, so a set value draws again.
@@ -58,14 +62,11 @@ jest.mock('react-use-cookie', () => {
 });
 
 import i18next from 'i18next';
-import {
-  CHART_CARD_HUES,
-  chartColorSchemes,
-  chartTooltipColors,
-} from '@gitroom/frontend/components/analytics/chart-social';
+import { chartTooltipColors } from '@gitroom/frontend/components/analytics/chart-social';
 import { REDUCED_MOTION_QUERY } from '@gitroom/react/helpers/use.media.query';
 import { modeEmitter } from '@gitroom/frontend/components/layout/mode.component';
-import { MetricChart } from '@gitroom/frontend/components/platform-analytics/metric.chart';
+import { AnalyticsChart } from '@gitroom/frontend/components/platform-analytics/analytics.chart';
+import { AnalyticsMetric } from '@gitroom/frontend/components/platform-analytics/analytics.metric';
 
 // The device, as its reduced-motion media query reports it.
 const realMatchMedia = window.matchMedia;
@@ -135,19 +136,31 @@ const days = (totals: number[]) =>
 
 type Point = { total: number; date: string };
 
-type Hue = (typeof CHART_CARD_HUES)[number];
+// The colours of the line, as colors.scss writes them for each theme: the
+// canvas can't read a CSS variable, so the chart keeps its own copy
+const scss = fs.readFileSync(
+  path.join(__dirname, '../../app/colors.scss'),
+  'utf8'
+);
+// the dark block comes first in the file, the light one after it
+const [darkTeal, lightTeal] = [
+  ...scss.matchAll(/--cat-fayrouz:\s*(#\w+)/g),
+].map((found) => found[1]);
+const TEAL: Record<string, string> = { dark: darkTeal, light: lightTeal };
+const rgb = (hex: string) =>
+  `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
 const mount = async (
   data: Point[],
   label = 'Reach',
-  color: Hue = 'pomegranate'
+  extra: Partial<AnalyticsMetric> = {}
 ) => {
   const host = document.createElement('div');
   document.body.appendChild(host);
   const root = createRoot(host);
   mounted.push(root);
   await act(async () => {
-    root.render(<MetricChart label={label} data={data} color={color} />);
+    root.render(<AnalyticsChart metric={{ label, data, ...extra }} />);
   });
   return host;
 };
@@ -184,13 +197,12 @@ const at = (index: number) => ({
   tooltip: [[{ datasetIndex: 0, index }], { x: index * 10, y: 50 }],
 });
 
-describe('MetricChart', () => {
+describe('AnalyticsChart', () => {
   it('draws every daily point, with no merge to 7', async () => {
     await mount(days(REACH));
     const { config } = drawn();
 
     expect(config.type).toBe('line');
-    expect(config.data.datasets).toHaveLength(1);
     expect(config.data.datasets[0].data).toEqual(REACH);
     expect(config.data.labels).toHaveLength(30);
   });
@@ -306,80 +318,77 @@ describe('MetricChart', () => {
     expect(y.ticks.callback(500)).toBe('500');
   });
 
-  // A metric counted in whole things labels its value axis with whole numbers
-  // only, never 0.5 on a short range (FR-019). The series comes straight from
-  // each provider, so a total can arrive as a numeric string, which counts as
-  // the number it spells. The value axis as these cases read it: chart.js's
-  // own step option, and the component's formatter, which takes the tick alone.
+  // A metric counted in whole things labels its value axis with whole steps
+  // only, never 0.5 on a short range (FR-019, spec 059). The series comes
+  // straight from each provider, so a total can arrive as a numeric string,
+  // which counts as the number it spells.
   type ValueAxis = {
-    ticks: Pick<LinearScaleOptions['ticks'], 'precision'> & {
-      callback: (tick: number) => string;
-    };
+    max: number;
+    ticks: { stepSize: number; callback: (tick: number) => string };
   };
-  it.each<[string, number[]]>([
-    ['whole numbers', [0, 1, 2, 1]],
-    ['all zeros', [0, 0, 0]],
+  it.each<[string, number[], number, number]>([
+    ['one like', [0, 1, 0], 1, 1],
+    ['whole numbers', [0, 1, 2, 1], 1, 2],
+    ['a nine', [0, 9, 4], 5, 10],
+    ['all zeros', [0, 0, 0], 1, 1],
     [
       'whole numbers sent as numeric strings',
       ['12', '3', '0'] as unknown as number[],
+      5,
+      15,
     ],
   ])(
-    'labels the value axis with whole numbers only, for %s',
-    async (_, totals) => {
+    'steps the value axis in whole numbers, for %s',
+    async (_, totals, step, top) => {
       await mount(days(totals));
-      const y = drawn().config.options.scales.y as ValueAxis;
+      const y = drawn().config.options.scales.y as unknown as ValueAxis;
 
-      expect(y.ticks.precision).toBe(0);
-      // the compact formatter is the same
+      expect(y.ticks.stepSize).toBe(step);
+      expect(y.max).toBe(top);
       expect(y.ticks.callback(12400)).toBe('12.4K');
       expect(y.ticks.callback(3)).toBe('3');
     }
   );
 
-  it("leaves the value axis chart.js's own steps for a series with a fraction", async () => {
-    await mount(days([0.5, 1, 2.25]));
-    const y = drawn().config.options.scales.y as ValueAxis;
+  it('steps the value axis in 1, 2, 2.5 or 5 times a power of ten, with a fraction in the series', async () => {
+    await mount(days([0.01, 0.034, 0.02]));
+    const y = drawn().config.options.scales.y as unknown as ValueAxis;
 
-    expect(y.ticks.precision).toBeUndefined();
-    expect(y.ticks.callback(12400)).toBe('12.4K');
+    expect(y.ticks.stepSize).toBeCloseTo(0.01);
+    expect(y.max).toBeCloseTo(0.04);
+  });
+
+  it('draws a flat line at 0 for a metric whose days are all 0', async () => {
+    await mount(days([0, 0, 0, 0]));
+    const { config } = drawn();
+
+    expect(config.data.datasets[0].data).toEqual([0, 0, 0, 0]);
+    expect(config.options.scales.y.min).toBe(0);
   });
 
   it.each([
     ['dark', 'rgba(255,255,255,0.14)', '#AEA09D'],
     ['light', '#CFC9C6', '#6F635F'],
   ])(
-    'in the %s theme, draws light horizontal gridlines and one data colour, the colour-table entry it is given',
+    'in the %s theme, draws light horizontal gridlines and one teal line, the one colors.scss gives it',
     async (mode, line, muted) => {
       mockMode = mode;
-      await mount(days(REACH), 'Reach', 'saffron');
+      await mount(days(REACH));
       const { options, data } = drawn().config;
-      const hue = chartColorSchemes(mode).saffron;
 
       expect(options.scales.y.grid.color).toBe(line);
       expect(options.scales.x.grid.display).toBe(false);
       expect(options.scales.x.ticks.color).toBe(muted);
       expect(options.scales.y.ticks.color).toBe(muted);
       expect(options.plugins.legend.display).toBe(false);
-      expect(data.datasets).toHaveLength(1);
       expect(data.datasets[0]).toEqual(
         expect.objectContaining({
-          borderColor: hue.border,
-          backgroundColor: hue.end,
-          pointHoverBackgroundColor: hue.border,
+          borderColor: rgb(TEAL[mode]),
+          pointHoverBackgroundColor: rgb(TEAL[mode]),
         })
       );
     }
   );
-
-  // Each metric's colour comes from the per-card table post statistics use
-  // too, so the six supporting brand hues are all drawable (walk 4)
-  it.each(CHART_CARD_HUES)('draws in %s when given it', async (color) => {
-    await mount(days(REACH), 'Reach', color);
-    const [dataset] = drawn().config.data.datasets;
-
-    expect(dataset.borderColor).toBe(chartColorSchemes('dark')[color].border);
-    expect(dataset.backgroundColor).toBe(chartColorSchemes('dark')[color].end);
-  });
 
   // No choice saved, or one Sharek doesn't know: the page is light, so the
   // chart is too
@@ -388,35 +397,66 @@ describe('MetricChart', () => {
     ['the saved theme is unknown', 'purple'],
   ])("draws in the light theme's colours when %s", async (_case, saved) => {
     mockMode = saved;
-    await mount(days(REACH), 'Reach', 'saffron');
+    await mount(days(REACH));
     const { options, data } = drawn().config;
-    const hue = chartColorSchemes('light').saffron;
 
-    expect(data.datasets[0]).toEqual(
-      expect.objectContaining({
-        borderColor: hue.border,
-        backgroundColor: hue.end,
-      })
-    );
+    expect(data.datasets[0].borderColor).toBe(rgb(TEAL.light));
     expect(options.plugins.tooltip).toEqual(
       expect.objectContaining(chartTooltipColors('light'))
     );
   });
 
-  // the same points, so only the colour changes
-  it('draws again in a new colour when given one', async () => {
-    const data = days(REACH);
-    const host = await mount(data, 'Reach', 'saffron');
-    await act(async () => {
-      mounted[0].render(
-        <MetricChart label="Reach" data={data} color="lapis" />
-      );
+  it('draws the average as a thin muted line across the same days, apart from the data', async () => {
+    await mount(days([2, 4, 6]));
+    const [, average] = drawn().config.data.datasets;
+
+    expect(drawn().config.data.datasets).toHaveLength(2);
+    expect(average.data).toEqual([4, 4, 4]);
+    expect(average.borderWidth).toBe(1);
+    expect(average.borderColor).toBe(chartTooltipColors('dark').bodyColor);
+    expect(average.pointRadius).toBe(0);
+  });
+
+  it('writes Average and the highest day with its date above the chart, through t()', async () => {
+    const host = await mount(days(REACH));
+
+    expect(host.textContent).toContain('Reach');
+    expect(host.textContent).toContain('Average 2,324');
+    expect(host.textContent).toContain('Highest 3,410 on Oct 24');
+  });
+
+  it('writes both in Arabic with Latin digits, a percentage marked', async () => {
+    await i18next.changeLanguage('ar');
+    const host = await mount(days([0.1, 0.5, 0.3]), 'Engagement Rate', {
+      ratio: true,
     });
 
-    expect(host.querySelector('canvas')).not.toBeNull();
-    expect(drawn().config.data.datasets[0].borderColor).toBe(
-      chartColorSchemes('dark').lapis.border
-    );
+    expect(host.textContent).toContain('\u200E30.00%\u200E');
+    expect(host.textContent).toContain('\u200E50.00%\u200E');
+    expect(host.textContent).not.toMatch(/[٠-٩]/);
+  });
+
+  it('draws a duration as time on the tooltip and above the chart, never as a percentage', async () => {
+    const host = await mount(days([37, 194, 3725]), 'Average View Duration', {
+      unit: 'seconds',
+    });
+    const { options } = drawn().config;
+
+    expect(
+      options.plugins.tooltip.callbacks.label({ parsed: { y: 194 } })
+    ).toBe('3:14');
+    expect(host.textContent).toContain('Highest 1:02:05');
+    expect(host.textContent).not.toContain('%');
+  });
+
+  // a day is titled by its date, and the average's line isn't a point to read
+  it('titles the tooltip with the day, and keeps the average out of it', async () => {
+    await mount(days(REACH));
+    const { callbacks, filter } = drawn().config.options.plugins.tooltip;
+
+    expect(callbacks.title([{ dataIndex: 0 }])).toBe('Mon, Oct 12, 2026');
+    expect(filter({ datasetIndex: 0 })).toBe(true);
+    expect(filter({ datasetIndex: 1 })).toBe(false);
   });
 
   it.each([
@@ -580,18 +620,18 @@ describe('MetricChart', () => {
     expect(live(host)!.textContent).toBe('');
   });
 
-  it("with no data, shows no_data_for_period in the chart's place, and no canvas", async () => {
+  it("with no data, shows the no-data text in the chart's place, and no canvas", async () => {
     const host = await mount([]);
     const full = await mount(days(REACH));
 
-    expect(host.textContent).toBe('no_data_for_period');
+    expect(host.textContent).toBe('No data for this period');
     expect(host.querySelector('canvas')).toBeNull();
     expect(mockCharts).toHaveLength(1);
     expect(classes(host.firstElementChild)).toEqual(
-      expect.arrayContaining(['h-[340px]', 'mobile:h-[200px]'])
+      expect.arrayContaining(['h-[300px]', 'mobile:h-[200px]'])
     );
     expect(classes(canvas(full).parentElement)).toEqual(
-      expect.arrayContaining(['h-[340px]', 'mobile:h-[200px]'])
+      expect.arrayContaining(['h-[300px]', 'mobile:h-[200px]'])
     );
   });
 

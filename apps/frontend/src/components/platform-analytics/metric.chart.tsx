@@ -2,7 +2,6 @@
 
 import { FC, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import DrawChart from 'chart.js/auto';
-import i18next from 'i18next';
 import useCookie from 'react-use-cookie';
 import { resolveThemeClass } from '@gitroom/helpers/utils/resolve.theme.mode';
 import { TotalList } from '@gitroom/frontend/components/analytics/stars.and.forks.interface';
@@ -11,6 +10,7 @@ import {
   chartColorSchemes,
   chartTooltipColors,
 } from '@gitroom/frontend/components/analytics/chart-social';
+import { pageLocale } from '@gitroom/frontend/components/platform-analytics/analytics.metric';
 import { modeEmitter } from '@gitroom/frontend/components/layout/mode.component';
 import {
   REDUCED_MOTION_QUERY,
@@ -22,13 +22,7 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 // right in both languages
 const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 };
 
-// The page's language for Analytics' numbers and dates, the chart's and the
-// headlines' alike, with Latin digits in Arabic too, as formatResetDate has
-// them
-export const pageLocale = () => {
-  const language = i18next.resolvedLanguage || 'en';
-  return language === 'ar' ? 'ar-u-nu-latn' : language;
-};
+export { pageLocale };
 
 // One metric over its period on Analytics (spec 051, R20): every daily point,
 // on axes labelled with short dates and numbers in thousands in the page's

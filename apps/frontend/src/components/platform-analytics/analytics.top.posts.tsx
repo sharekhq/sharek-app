@@ -1,11 +1,15 @@
 import { FC, useCallback, useMemo, useState } from 'react';
 import useSWR from 'swr';
 import clsx from 'clsx';
-import dayjs from 'dayjs';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
-import { formatMetric } from '@gitroom/frontend/components/platform-analytics/analytics.metric';
+import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
+import {
+  MetricValue,
+  metricLabel,
+  pageLocale,
+} from '@gitroom/frontend/components/platform-analytics/analytics.metric';
 
 interface ChannelPost {
   id: string;
@@ -18,13 +22,21 @@ interface ChannelPost {
     total: string;
     average?: boolean;
     ratio?: boolean;
+    unit?: 'seconds';
   }>;
 }
 
 const useChannelPosts = (integrationId: string, date: number) => {
   const fetch = useFetch();
+  // a failed answer is an error SWR asks again for, never posts to draw
   const load = useCallback(async () => {
-    return (await fetch(`/analytics/${integrationId}/posts?date=${date}`)).json();
+    const response = await fetch(
+      `/analytics/${integrationId}/posts?date=${date}`
+    );
+    if (!response.ok) {
+      throw new Error('Failed to load posts');
+    }
+    return response.json();
   }, [integrationId, date]);
 
   return useSWR<ChannelPost[]>(
@@ -42,8 +54,11 @@ const useChannelPosts = (integrationId: string, date: number) => {
 
 const isVideo = (path: string) => /\.(mp4|mov|webm)(\?|$)/i.test(path);
 
-// The channel's posts of the period with their metrics, sortable by any of
-// them. Hidden when the channel has no post metrics.
+const CARD =
+  'flex flex-col gap-[4px] p-[20px] mobile:p-[16px] bg-surface border border-line rounded-[12px] min-w-0';
+
+// The channel's latest posts of the period with their metrics, sortable by
+// any of them. Hidden when the channel has no post metrics.
 export const TopPosts: FC<{ integrationId: string; date: number }> = ({
   integrationId,
   date,
@@ -76,18 +91,17 @@ export const TopPosts: FC<{ integrationId: string; date: number }> = ({
     return [...posts].sort((a, b) => value(b) - value(a));
   }, [posts, sortColumn]);
 
+  const title = (
+    <h2 className="text-[15px] font-[600]">
+      {t('analytics_latest_posts', 'Your latest posts')}
+    </h2>
+  );
+
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-[12px] p-[16px] bg-newTableHeader border border-newTableBorder rounded-[12px]">
-        <div className="text-[15px] font-[600]">
-          {t('analytics_top_posts', 'Top posts')}
-        </div>
-        {[0, 1, 2].map((row) => (
-          <div
-            key={row}
-            className="h-[48px] rounded-[8px] bg-newBgLineColor animate-pulse"
-          />
-        ))}
+      <div className={CARD}>
+        {title}
+        <LoadingComponent width={40} height={40} />
       </div>
     );
   }
@@ -96,88 +110,151 @@ export const TopPosts: FC<{ integrationId: string; date: number }> = ({
     return null;
   }
 
+  const day = new Intl.DateTimeFormat(pageLocale(), {
+    month: 'short',
+    day: 'numeric',
+  });
+
   return (
-    <div className="flex flex-col gap-[8px] p-[16px] bg-newTableHeader border border-newTableBorder rounded-[12px] min-w-0">
-      <div className="text-[15px] font-[600] pb-[4px]">
-        {t('analytics_top_posts', 'Top posts')}
-      </div>
-      <div className="flex items-center gap-[12px] px-[8px] text-[12px] font-[500] uppercase tracking-[0.04em] text-textItemBlur mobile:hidden">
-        <div className="flex-1">{t('post', 'Post')}</div>
-        <div className="w-[80px]">{t('published', 'Published')}</div>
+    <div className={CARD}>
+      {title}
+      <p className="text-[13px] text-muted mb-[8px]">
+        {t(
+          'analytics_latest_posts_hint',
+          'Up to 10 posts published with Sharek in this period. Choose a number to sort by it.'
+        )}
+      </p>
+      <div className="flex items-center gap-[12px] px-[8px] text-[13px] text-muted mobile:px-0 mobile:pb-[6px] mobile:overflow-x-auto">
+        <span className="flex-1 mobile:hidden">
+          {t('analytics_column_post', 'Post')}
+        </span>
+        <span className="w-[76px] mobile:hidden">
+          {t('analytics_column_published', 'Published')}
+        </span>
         {columns.map((column) => (
           <button
             type="button"
             key={column}
+            data-sort={column}
+            aria-pressed={column === sortColumn}
             onClick={() => setSortBy(column)}
             className={clsx(
-              'w-[110px] text-end uppercase truncate',
-              column === sortColumn && 'text-newTextColor'
+              'w-[92px] mobile:w-auto mobile:px-[10px] mobile:rounded-full mobile:border mobile:border-line mobile:whitespace-nowrap flex items-center justify-end text-end leading-[1.25] gap-[4px] min-h-[32px] coarse:min-h-[44px] rounded-[6px] focus-visible:ring-2 focus-visible:ring-brand',
+              column === sortColumn
+                ? 'text-ink font-[600] mobile:bg-brandSoft mobile:text-brandText'
+                : 'hover:text-ink font-[500]'
             )}
           >
-            {column}
-            {column === sortColumn ? ' ↓' : ''}
+            {metricLabel(t, column)}
+            {column === sortColumn && (
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.6"
+                aria-hidden="true"
+              >
+                <path d="M12 5v14M6 13l6 6 6-6" />
+              </svg>
+            )}
           </button>
         ))}
       </div>
-      {sorted.map((post) => (
-        <a
-          key={post.id}
-          href={post.releaseURL || undefined}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-[12px] p-[8px] min-w-0 rounded-[8px] hover:bg-boxHover mobile:flex-col mobile:items-stretch"
-        >
-          <div className="flex flex-1 items-center gap-[12px] min-w-0">
-            <div className="w-[40px] h-[40px] shrink-0 rounded-[6px] overflow-hidden bg-newBgLineColor flex items-center justify-center">
-              {post.image && !isVideo(post.image) ? (
-                <img
-                  src={mediaDirectory.set(post.image)}
-                  alt=""
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  className="text-textItemBlur"
-                >
-                  {post.image ? (
-                    <path d="M8 5v14l11-7z" />
-                  ) : (
-                    <path d="M4 6h16M4 12h16M4 18h10" />
-                  )}
-                </svg>
-              )}
-            </div>
-            <div className="flex-1 min-w-0 text-[14px] truncate">
-              {post.content || '-'}
-            </div>
-            <div className="w-[80px] shrink-0 text-[13px] text-textItemBlur mobile:w-auto">
-              {dayjs(post.publishDate).format('MMM D')}
-            </div>
-          </div>
-          <div className="flex items-center gap-[12px] mobile:flex-wrap mobile:gap-x-[16px] mobile:ps-[52px]">
-            {columns.map((column) => {
-              const metric = post.analytics.find((p) => p.label === column);
-              return (
-                <div
-                  key={column}
-                  className="w-[110px] text-end text-[14px] tabular-nums mobile:w-auto mobile:text-start"
-                >
-                  <span className="hidden mobile:inline text-textItemBlur">
-                    {column}{' '}
-                  </span>
-                  {metric ? formatMetric(Number(metric.total) || 0, metric) : '-'}
-                </div>
-              );
+      {sorted.map((post) => {
+        const Row = post.releaseURL ? 'a' : 'div';
+        return (
+          <Row
+            key={post.id}
+            data-testid="post-row"
+            {...(post.releaseURL && {
+              href: post.releaseURL,
+              target: '_blank',
+              rel: 'noopener noreferrer',
             })}
-          </div>
-        </a>
-      ))}
+            className={clsx(
+              'flex items-center gap-[12px] p-[8px] mobile:px-0 border-t border-line min-w-0 mobile:flex-col mobile:items-stretch mobile:gap-[8px] mobile:py-[12px]',
+              post.releaseURL &&
+                'hover:bg-panel focus-visible:ring-2 focus-visible:ring-brand'
+            )}
+          >
+            <span className="flex flex-1 items-center gap-[12px] min-w-0">
+              <span className="w-[44px] h-[44px] shrink-0 rounded-[8px] overflow-hidden bg-surface2 flex items-center justify-center">
+                {post.image && !isVideo(post.image) ? (
+                  <img
+                    src={mediaDirectory.set(post.image)}
+                    alt=""
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    className="text-muted"
+                    aria-hidden="true"
+                  >
+                    {post.image ? (
+                      <path d="M8 5v14l11-7z" />
+                    ) : (
+                      <path d="M4 6h16M4 12h16M4 18h10" />
+                    )}
+                  </svg>
+                )}
+              </span>
+              <span className="flex-1 min-w-0 flex flex-col">
+                <bdi className="text-[14px] text-ink truncate text-start">
+                  {post.content || '-'}
+                </bdi>
+                <span
+                  data-testid="post-date"
+                  className="hidden mobile:block text-[12px] text-muted"
+                >
+                  {day.format(new Date(post.publishDate))}
+                </span>
+              </span>
+              <span
+                data-testid="post-date"
+                className="w-[76px] text-[13px] text-muted mobile:hidden"
+              >
+                {day.format(new Date(post.publishDate))}
+              </span>
+            </span>
+            <span className="flex items-center gap-[12px] mobile:justify-between mobile:ps-[56px]">
+              {columns.map((column) => {
+                const metric = post.analytics.find((p) => p.label === column);
+                return (
+                  <span
+                    key={column}
+                    className={clsx(
+                      'w-[92px] mobile:w-auto text-end mobile:text-start text-[14px] tabular-nums',
+                      column === sortColumn
+                        ? 'font-[600] text-ink'
+                        : 'text-inkSoft'
+                    )}
+                  >
+                    {metric ? (
+                      <MetricValue
+                        value={Number(metric.total) || 0}
+                        metric={metric}
+                      />
+                    ) : (
+                      '-'
+                    )}
+                    <span className="hidden mobile:block text-[11px] font-[400] text-muted">
+                      {metricLabel(t, column)}
+                    </span>
+                  </span>
+                );
+              })}
+            </span>
+          </Row>
+        );
+      })}
     </div>
   );
 };

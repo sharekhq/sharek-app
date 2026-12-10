@@ -1,5 +1,6 @@
-import { FC } from 'react';
+import { FC, ReactNode } from 'react';
 import clsx from 'clsx';
+import i18next from 'i18next';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 
 export interface AnalyticsBreakdownItem {
@@ -16,10 +17,23 @@ export interface AnalyticsMetric {
   ratio?: boolean;
   notDaily?: boolean;
   aggregation?: 'sum' | 'average' | 'latest';
+  // 'seconds': the value is a duration, shown as a time
+  unit?: 'seconds';
+  // a rise is bad news, the change's colours swap
+  lowerIsBetter?: boolean;
   breakdowns?: AnalyticsBreakdownItem[];
   total?: string;
   previous?: { total: string; from: string; to: string };
 }
+
+// The page's language for Analytics' numbers and dates, with Latin digits in
+// Arabic too, as formatResetDate has them
+export const pageLocale = () => {
+  const language = i18next.resolvedLanguage || 'en';
+  return language === 'ar' ? 'ar-u-nu-latn' : language;
+};
+
+const isArabic = () => pageLocale().startsWith('ar');
 
 // A metric with a point per day can drive the chart, a period total can't
 export const isSeries = (metric: AnalyticsMetric) =>
@@ -49,84 +63,210 @@ export const metricTotal = (metric: AnalyticsMetric): number => {
     : sum;
 };
 
-// 284K in tiles and lists, the exact value in titles and tooltips
-export const formatMetric = (
-  value: number,
-  metric: Pick<AnalyticsMetric, 'average' | 'ratio'>,
-  compact = true
-) => {
-  // a 0-1 ratio is shown as a percentage
-  if (metric.ratio) {
-    return `${(Number(value || 0) * 100).toFixed(2)}%`;
-  }
-  if (metric.average) {
-    return `${Number(value || 0).toFixed(2)}%`;
-  }
+type ValueKind = Pick<AnalyticsMetric, 'average' | 'ratio' | 'unit'>;
 
-  return new Intl.NumberFormat(
-    undefined,
-    compact
-      ? { notation: 'compact', maximumFractionDigits: 1 }
-      : { maximumFractionDigits: 2 }
-  ).format(value || 0);
+// A percentage or a duration reads wrongly inside Arabic text unless it keeps
+// its own direction
+const isIsolated = (metric: ValueKind) =>
+  Boolean(metric.unit || metric.ratio || metric.average);
+
+const clock = (seconds: number) => {
+  const total = Math.max(0, Math.round(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = String(total % 60).padStart(2, '0');
+  return hours
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}`
+    : `${minutes}:${rest}`;
 };
 
-// The line under a tile's value: the change against the previous period
-// when the platform gave one, otherwise what the value means
-const TileContext: FC<{ metric: AnalyticsMetric; value: number }> = ({
-  metric,
-  value,
-}) => {
-  const t = useT();
-  const previous = metric.previous ? Number(metric.previous.total) : 0;
+const percent = (value: number) =>
+  `${new Intl.NumberFormat(pageLocale(), {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value)}%`;
 
-  if (metric.previous && previous) {
-    const change = ((value - previous) / previous) * 100;
-    return (
-      <>
-        <span
-          className={clsx(
-            'inline-flex items-center gap-[2px] px-[6px] rounded-[6px] font-[600] whitespace-nowrap shrink-0',
-            change >= 0
-              ? 'text-[#32d583] bg-[#32d583]/10'
-              : 'text-[#f97066] bg-[#f97066]/10'
-          )}
+// 284K in tiles and lists, the exact value in titles and tooltips. `marked`
+// is for a string that goes where no element can isolate it (a title, the
+// canvas, a translated sentence): in Arabic a percentage or a duration then
+// carries U+200E. In JSX use MetricValue.
+export const formatMetric = (
+  value: number,
+  metric: ValueKind,
+  compact = true,
+  marked = false
+) => {
+  // the unit comes first, then a 0-1 ratio, then an average
+  let text: string;
+  if (metric.unit === 'seconds') {
+    text = clock(value);
+  } else if (metric.ratio) {
+    text = percent(Number(value || 0) * 100);
+  } else if (metric.average) {
+    text = percent(Number(value || 0));
+  } else {
+    return new Intl.NumberFormat(
+      pageLocale(),
+      compact
+        ? { notation: 'compact', maximumFractionDigits: 1 }
+        : { maximumFractionDigits: 2 }
+    ).format(value || 0);
+  }
+
+  return marked && isArabic() ? `\u200E${text}\u200E` : text;
+};
+
+// formatMetric for JSX: a percentage or a duration is isolated in its own <bdi>
+export const MetricValue: FC<{
+  value: number;
+  metric: ValueKind;
+  compact?: boolean;
+}> = ({ value, metric, compact }) =>
+  isIsolated(metric) ? (
+    <bdi dir="ltr">{formatMetric(value, metric, compact)}</bdi>
+  ) : (
+    <>{formatMetric(value, metric, compact)}</>
+  );
+
+// The name of a metric, a split or a part of one in the page's language. A key
+// nobody has translated gives back the English name.
+export type MetricFamily = 'metric' | 'split' | 'part';
+export const metricLabel = (
+  t: (key: string, fallback: string) => string,
+  label: string,
+  family: MetricFamily = 'metric'
+): string => {
+  const slug = label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_|_$/g, '');
+  return t(`analytics_${family}_${slug}`, label);
+};
+
+// The distance between the chart's gridlines: 1, 2, 2.5 or 5 times a power of
+// ten, about four of them. Whole values never get a step under 1 (half a like
+// is nothing), and a fraction only when the raw step is under 1.
+export const niceStep = (max: number, whole = Number.isInteger(max)) => {
+  if (!(max > 0)) {
+    return 1;
+  }
+
+  const raw = max / 4;
+  if (whole && raw <= 1) {
+    return 1;
+  }
+
+  const power = 10 ** Math.floor(Math.log10(raw));
+  return [1, 2, 2.5, 5, 10]
+    .map((multiple) => multiple * power)
+    .find(
+      (step) => step >= raw && (Number.isInteger(step) || (!whole && raw < 1))
+    ) as number;
+};
+
+// The headline tiles: a metric with no point isn't shown (a 0 would be
+// invented), the ones with days come first, the rest of them go to the list
+// below
+export const pickTiles = (metrics: AnalyticsMetric[], mobile = false) => {
+  const shown = metrics.filter((metric) => metric.data?.length);
+  const ordered = [
+    ...shown.filter(isSeries),
+    ...shown.filter((metric) => !isSeries(metric)),
+  ];
+  const count = mobile ? 4 : 5;
+  return { tiles: ordered.slice(0, count), rest: ordered.slice(count) };
+};
+
+// The change against the previous period, from `previous` alone. None when
+// there is none, when it was 0 or when this period has no point.
+export const changeAgainstPrevious = (metric: AnalyticsMetric) => {
+  const before = Number(metric.previous?.total);
+  if (!metric.data?.length || !before) {
+    return null;
+  }
+
+  const change = ((metricTotal(metric) - before) / before) * 100;
+  return {
+    percent: change,
+    good: metric.lowerIsBetter ? change <= 0 : change >= 0,
+  };
+};
+
+const Change: FC<{ metric: AnalyticsMetric }> = ({ metric }) => {
+  const t = useT();
+  const change = changeAgainstPrevious(metric);
+  if (!change || !metric.previous) {
+    return null;
+  }
+
+  const size = Math.abs(change.percent);
+  return (
+    <>
+      <span
+        className={clsx(
+          'inline-flex items-center gap-[2px] font-[600] whitespace-nowrap shrink-0',
+          change.good ? 'text-success' : 'text-error'
+        )}
+      >
+        <svg
+          width="10"
+          height="10"
+          viewBox="0 0 12 12"
+          fill="currentColor"
+          aria-hidden="true"
+          className={change.percent < 0 ? 'rotate-180' : ''}
         >
-          {change >= 0 ? '▲' : '▼'}{' '}
-          {Math.abs(change) >= 1000 ? '>999' : Math.abs(change).toFixed(1)}%
+          <path d="M6 2.5L10 7.5H2L6 2.5Z" />
+        </svg>
+        <span className="sr-only">
+          {change.percent < 0
+            ? t('analytics_change_less', 'less')
+            : t('analytics_change_more', 'more')}
         </span>
-        <span
-          className="truncate"
-          title={`${metric.previous.from} - ${metric.previous.to}`}
-        >
-          {t('analytics_vs_previous', 'vs. {{value}}', {
-            value: formatMetric(previous, metric),
-          })}
-        </span>
-      </>
-    );
+        <bdi dir="ltr">{size >= 1000 ? '>999' : size.toFixed(1)}%</bdi>
+      </span>
+      <span
+        className="truncate"
+        title={`${metric.previous.from} - ${metric.previous.to}`}
+      >
+        {t('analytics_vs_previous', 'vs. {{value}}', {
+          value: formatMetric(
+            Number(metric.previous.total),
+            metric,
+            true,
+            true
+          ),
+        })}
+      </span>
+    </>
+  );
+};
+
+// The line under a tile's value, the first of these that applies: the change,
+// what a metric with days gives per day, "As of today" for a level, the largest
+// part of the first split. A total's one point is the whole period, so it is
+// never "per day".
+const tileLine = (
+  metric: AnalyticsMetric,
+  value: number,
+  t: ReturnType<typeof useT>
+): ReactNode => {
+  if (changeAgainstPrevious(metric)) {
+    return <Change metric={metric} />;
+  }
+
+  if (metric.aggregation === 'latest') {
+    return t('analytics_as_of_today', 'As of today');
   }
 
   if (isSeries(metric)) {
-    if (metric.aggregation === 'latest') {
-      return <>{t('analytics_latest', 'Latest value')}</>;
-    }
-    if (metric.average) {
-      return <>{t('analytics_average', 'Average')}</>;
-    }
-    if (metric.aggregation === 'average') {
-      return <>{t('analytics_average_per_day', 'Average per day')}</>;
-    }
-    return (
-      <>
-        {t('analytics_per_day', '{{value}} per day', {
-          value: formatMetric(value / metric.data.length, metric),
-        })}
-      </>
-    );
+    return metric.average || metric.aggregation === 'average'
+      ? t('analytics_average_per_day', 'Average per day')
+      : t('analytics_per_day', '{{value}} per day', {
+          value: formatMetric(value / metric.data.length, metric, true, true),
+        });
   }
 
-  // the biggest part of the first split, when the metric has one
   const parts = metric.breakdowns?.[0]?.values || [];
   const sum = parts.reduce((all, part) => all + (Number(part.total) || 0), 0);
   const biggest = [...parts].sort(
@@ -134,7 +274,11 @@ const TileContext: FC<{ metric: AnalyticsMetric; value: number }> = ({
   )[0];
   if (biggest && sum) {
     const share = Math.round(((Number(biggest.total) || 0) / sum) * 100);
-    return <>{`${biggest.label} ${share}%`}</>;
+    return (
+      <>
+        {metricLabel(t, biggest.label, 'part')} <bdi dir="ltr">{share}%</bdi>
+      </>
+    );
   }
 
   return null;
@@ -148,36 +292,69 @@ export const MetricTile: FC<{
   onClick?: () => void;
   className?: string;
 }> = ({ metric, selected, onClick, className: extraClassName }) => {
+  const t = useT();
   const value = metricTotal(metric);
+  const line = tileLine(metric, value, t);
+  const pressable = Boolean(onClick) && isSeries(metric);
   const className = clsx(
     extraClassName,
-    'relative flex flex-col gap-[6px] p-[16px] min-w-0 text-start bg-newTableHeader',
-    onClick && 'cursor-pointer transition-colors hover:bg-boxHover',
-    selected && 'bg-boxHover'
+    'relative flex flex-col gap-[2px] px-[16px] py-[14px] mobile:px-[12px] mobile:py-[12px] min-w-0 text-start bg-surface',
+    pressable &&
+      'cursor-pointer hover:bg-panel focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand',
+    selected && 'bg-panel'
   );
 
   const content = (
     <>
-      <div className="text-[12px] font-[500] uppercase tracking-[0.04em] text-textItemBlur truncate">
-        {metric.label}
+      <div className="flex items-center gap-[6px] min-w-0 text-[13px] font-[500] text-muted">
+        <span className="truncate">{metricLabel(t, metric.label)}</span>
+        {pressable && (
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            className={clsx(
+              'shrink-0',
+              selected ? 'text-catFayrouz' : 'opacity-60'
+            )}
+          >
+            <path d="M1.5 12L6 7.5l3 3 5.5-6" />
+          </svg>
+        )}
       </div>
       <div
-        className="text-[26px] leading-[32px] font-[600] tabular-nums"
-        title={formatMetric(value, metric, false)}
+        className="text-[26px] mobile:text-[22px] leading-[1.25] font-[600] text-ink whitespace-nowrap tabular-nums"
+        title={formatMetric(value, metric, false, true)}
       >
-        {formatMetric(value, metric)}
+        <MetricValue value={value} metric={metric} />
       </div>
-      <div className="flex items-center gap-[6px] min-h-[18px] text-[12px] text-textItemBlur min-w-0">
-        <TileContext metric={metric} value={value} />
-      </div>
+      {line && (
+        <div
+          data-testid="metric-line"
+          className="flex items-center gap-[6px] min-h-[18px] text-[12px] text-muted min-w-0"
+        >
+          {line}
+        </div>
+      )}
       {selected && (
-        <div className="absolute start-0 end-0 bottom-0 h-[2px] bg-btnPrimary" />
+        <div className="absolute inset-x-0 bottom-0 h-[3px] bg-catFayrouz" />
       )}
     </>
   );
 
-  return onClick ? (
-    <button type="button" onClick={onClick} className={className}>
+  return pressable ? (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={Boolean(selected)}
+      className={className}
+    >
       {content}
     </button>
   ) : (
