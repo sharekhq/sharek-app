@@ -250,12 +250,18 @@ export class ConnectorToolsService {
 
   // A tool that can't be built is logged and left out, so the rest of the
   // toolset is still served.
-  private _built(name: string, build: () => any): [string, any][] {
+  private _built(
+    name: string,
+    connector: Connector,
+    build: () => any
+  ): [string, any][] {
     try {
       return [[name, build()]];
     } catch (error) {
       this._logger.error(
-        `The connector tool ${name} is left out: ${(error as Error).message}`
+        `The connector tool ${name} is left out on ${connector}: ${
+          (error as Error).message
+        }`
       );
       return [];
     }
@@ -277,7 +283,7 @@ export class ConnectorToolsService {
     const core = rows
       .filter(([key]) => source[key] && key !== 'integrationSchema')
       .flatMap(([key, row]) =>
-        this._built(row.name, () => {
+        this._built(row.name, connector, () => {
           const src = source[key];
           const rewrite = renamer(names, row.resultRewrites);
 
@@ -303,7 +309,7 @@ export class ConnectorToolsService {
       ...core,
       ...(source.integrationSchema &&
       rows.some(([key]) => key === 'integrationSchema')
-        ? this._built(CONNECTOR_TOOLSET.integrationSchema.name, () =>
+        ? this._built(CONNECTOR_TOOLSET.integrationSchema.name, connector, () =>
             this._postingRulesTool(
               source.integrationSchema,
               renamer(
@@ -317,7 +323,7 @@ export class ConnectorToolsService {
           )
         : []),
       ...lookups.flatMap((lookup) =>
-        this._built(lookup.name, () =>
+        this._built(lookup.name, connector, () =>
           this._lookupTool(source.triggerTool, lookup, renamer(names))
         )
       ),
