@@ -16,6 +16,19 @@ jest.mock('posthog-node', () => ({
 import { TrackService } from './track.service';
 import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
 
+import { FacebookPixelProvider } from '@gitroom/nestjs-libraries/track/providers/facebook.pixel.provider';
+import { PixelProviderAbstract } from '@gitroom/nestjs-libraries/track/pixel.provider.interface';
+
+// The manager answers with the providers configured on the instance, as the
+// real one does; the capture cases never reach it.
+const makeService = (providers: PixelProviderAbstract[] = []) =>
+  new TrackService({
+    getProviders: () =>
+      providers
+        .filter((provider) => provider.isEnabled())
+        .map((provider) => ({ name: 'facebook', provider })),
+  } as unknown as ConstructorParameters<typeof TrackService>[0]);
+
 const KEY = 'phc_test';
 const HOST = 'https://eu.i.posthog.com';
 
@@ -37,7 +50,7 @@ describe('TrackService.capture', () => {
       delete process.env[name];
 
       expect(
-        new TrackService().capture('user-1', 'signed_up')
+        makeService().capture('user-1', 'signed_up')
       ).toBeUndefined();
       expect(mockPostHogConstructor).not.toHaveBeenCalled();
       expect(mockCapture).not.toHaveBeenCalled();
@@ -47,7 +60,7 @@ describe('TrackService.capture', () => {
   // Lifecycle events come a few times a day, so each one is sent as it
   // arrives rather than batched until a restart can lose it.
   it('builds one client from the two variables and sends each event at once', () => {
-    const track = new TrackService();
+    const track = makeService();
 
     track.capture('user-1', 'signed_up');
     track.capture('user-1', 'activated');
@@ -61,13 +74,13 @@ describe('TrackService.capture', () => {
   });
 
   it('listens for transport errors on the client', () => {
-    new TrackService().capture('user-1', 'signed_up');
+    makeService().capture('user-1', 'signed_up');
 
     expect(mockOn).toHaveBeenCalledWith('error', expect.any(Function));
   });
 
   it('sends the distinct id, the event and its properties, $set_once included', () => {
-    new TrackService().capture('user-1', 'signed_up', {
+    makeService().capture('user-1', 'signed_up', {
       provider: 'LOCAL',
       $set_once: { $initial_ref: 'home-hero' },
     });
@@ -83,7 +96,7 @@ describe('TrackService.capture', () => {
   });
 
   it('sends empty properties when the event has none', () => {
-    new TrackService().capture('user-1', 'activated');
+    makeService().capture('user-1', 'activated');
 
     expect(mockCapture).toHaveBeenCalledWith({
       distinctId: 'user-1',
@@ -98,7 +111,7 @@ describe('TrackService.capture', () => {
     });
 
     expect(
-      new TrackService().capture('user-1', 'signed_up')
+      makeService().capture('user-1', 'signed_up')
     ).toBeUndefined();
   });
 
@@ -108,12 +121,12 @@ describe('TrackService.capture', () => {
     });
 
     expect(
-      new TrackService().capture('user-1', 'signed_up')
+      makeService().capture('user-1', 'signed_up')
     ).toBeUndefined();
   });
 
   it('keeps a transport error inside the client', () => {
-    new TrackService().capture('user-1', 'signed_up');
+    makeService().capture('user-1', 'signed_up');
     const [, listener] = mockOn.mock.calls[0];
 
     expect(() => listener(new Error('ECONNREFUSED'))).not.toThrow();
@@ -121,7 +134,7 @@ describe('TrackService.capture', () => {
 
   // Callers put the capture on the request path and never await it.
   it('returns nothing to await', () => {
-    const result: unknown = new TrackService().capture('user-1', 'signed_up');
+    const result: unknown = makeService().capture('user-1', 'signed_up');
 
     expect(result).toBeUndefined();
   });
@@ -136,13 +149,15 @@ describe('TrackService.track (the Conversions API)', () => {
   let error: jest.SpyInstance;
 
   const send = () =>
-    new TrackService().track(
-      'evt-1',
-      '203.0.113.7',
-      'Mozilla/5.0',
-      TrackEnum.Purchase,
-      { value: 25, currency: 'usd' }
-    );
+    makeService([new FacebookPixelProvider()]).track({
+      eventId: 'evt-1',
+      event: TrackEnum.Purchase,
+      ip: '203.0.113.7',
+      userAgent: 'Mozilla/5.0',
+      value: 25,
+      currency: 'usd',
+      identifiers: {},
+    });
 
   beforeEach(() => {
     fetchMock.mockReset();

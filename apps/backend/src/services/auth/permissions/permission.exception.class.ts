@@ -13,6 +13,7 @@ export enum Sections {
   IMPORT_FROM_CHANNELS = 'import_from_channels',
   ADMIN = 'admin',
   WEBHOOKS = 'webhooks',
+  AUTOMATIONS = 'automations',
 }
 
 export enum AuthorizationActions {

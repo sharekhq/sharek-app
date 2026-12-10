@@ -10,10 +10,12 @@ const config: Config = {
   testEnvironment: 'node',
   testMatch: ['**/*.spec.ts'],
   // Jest does not read tsconfig `paths`, so a helper that imports a shared constant
-  // through its alias resolves at build time and not under test. Only `@gitroom/react`
-  // is mapped, and only the shared i18n config is imported through it today.
+  // through its alias resolves at build time and not under test. Only
+  // `@gitroom/react` (the shared i18n config) and `@gitroom/helpers` (a helper
+  // importing a sibling helper, such as strip.links) are mapped.
   moduleNameMapper: {
     '^@gitroom/react/(.*)$': '<rootDir>/../../react-shared-libraries/src/$1',
+    '^@gitroom/helpers/(.*)$': '<rootDir>/$1',
   },
   transform: {
     '^.+\\.ts$': [

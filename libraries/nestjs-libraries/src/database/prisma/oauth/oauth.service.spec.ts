@@ -8,6 +8,13 @@ jest.mock(
   () => ({ OAuthRepository: class {} })
 );
 
+// OAuthService now holds MediaService, whose imports reach every social
+// provider; the HubSpot paths never call it.
+jest.mock(
+  '@gitroom/nestjs-libraries/database/prisma/media/media.service',
+  () => ({ MediaService: class {} })
+);
+
 import { HttpException } from '@nestjs/common';
 import {
   OAuthService,
@@ -21,9 +28,12 @@ const SETTINGS = [
 ] as const;
 
 const makeService = (getAppByClientId: jest.Mock = jest.fn()) =>
-  new OAuthService({ getAppByClientId } as unknown as ConstructorParameters<
-    typeof OAuthService
-  >[0]);
+  new OAuthService(
+    { getAppByClientId } as unknown as ConstructorParameters<
+      typeof OAuthService
+    >[0],
+    {} as ConstructorParameters<typeof OAuthService>[1]
+  );
 
 afterEach(() => {
   for (const name of SETTINGS) delete process.env[name];
@@ -60,20 +70,23 @@ describe.each([
     fetchSpy.mockRestore();
   });
 
-  // Every client keeps the answer it had before HubSpot: no refresh grant.
-  it.each(['a-registered-client', ''])(
+  // Only a static app refreshes now, whatever the HubSpot settings: a dynamic
+  // app keeps the refusal it always had, and a client nobody registered is
+  // unknown.
+  it.each([
+    ['a-registered-client', { dynamic: true }, 'unsupported_grant_type'],
+    ['', null, 'invalid_client'],
+  ])(
     'refuses the refresh_token grant for client %p',
-    async (clientId) => {
-      const getAppByClientId = jest.fn();
+    async (clientId, app, error) => {
+      const getAppByClientId = jest.fn().mockResolvedValue(app);
 
       const failure = await makeService(getAppByClientId)
-        .refreshAccessToken(clientId, 'pos_token')
+        .refreshAccessToken(clientId, undefined, 'pos_token')
         .catch((err: unknown) => err);
 
-      expect((failure as HttpException).getResponse()).toEqual({
-        error: 'unsupported_grant_type',
-      });
-      expect(getAppByClientId).not.toHaveBeenCalled();
+      expect((failure as HttpException).getResponse()).toEqual({ error });
+      expect(getAppByClientId).toHaveBeenCalledWith(clientId);
     }
   );
 });

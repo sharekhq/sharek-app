@@ -61,7 +61,9 @@ const org = { id: 'org-1', subscription: { subscriptionTier: 'PRO' } };
 
 const makeService = (over: { media?: any; organizations?: any } = {}) => {
   const media = over.media ?? {
-    generateImage: jest.fn().mockResolvedValue('B64DATA'),
+    generateImage: jest
+      .fn()
+      .mockResolvedValue({ output: 'B64DATA', creditId: 'credit-1' }),
     saveFile: jest.fn().mockResolvedValue(mediaRow),
   };
   const organizations = over.organizations ?? {

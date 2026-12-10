@@ -1,4 +1,5 @@
 import { Input } from '@gitroom/react/form/input';
+import clsx from 'clsx';
 import { ChangeEventHandler, FC, useCallback, useMemo, useState } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
@@ -854,6 +855,204 @@ const useGrantedCredits = () => {
   );
 };
 
+interface CreditUsage {
+  id: string;
+  type: 'ai_images' | 'ai_videos' | 'clipping_minutes';
+  credits: number;
+  createdAt: string;
+  source: string | null;
+  path: string | null;
+  clips: { id: string; title: string; path: string }[] | null;
+}
+
+const useCreditsUsage = (page: number) => {
+  const fetch = useFetch();
+  return useSWR<{
+    from: string;
+    to: string | null;
+    hasMore: boolean;
+    rows: CreditUsage[];
+  }>(
+    `/billing/credits-usage?page=${page}`,
+    async () => {
+      return (await fetch(`/billing/credits-usage?page=${page}`)).json();
+    },
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+    }
+  );
+};
+
+const CreditUsageMedia: FC<{ row: CreditUsage }> = ({ row }) => {
+  const t = useT();
+
+  if (row.credits < 0) {
+    return <>-</>;
+  }
+
+  if (row.clips) {
+    if (!row.clips.length) {
+      return <>{t('no_clips_rendered', 'No clips rendered')}</>;
+    }
+
+    if (row.clips.length === 1) {
+      return (
+        <a
+          href={row.clips[0].path}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline"
+        >
+          {row.clips[0].title}
+        </a>
+      );
+    }
+
+    return (
+      <select
+        className="h-[32px] max-w-[220px] bg-surface2 px-[8px] outline-none border-line border rounded-[8px] text-[14px]"
+        value=""
+        onChange={(e) => {
+          if (e.target.value) {
+            window.open(e.target.value, '_blank', 'noopener,noreferrer');
+          }
+        }}
+      >
+        <option value="">
+          {t('clips_count', '{{count}} clips', { count: row.clips.length })}
+        </option>
+        {row.clips.map((clip) => (
+          <option key={clip.id} value={clip.path}>
+            {clip.title}
+          </option>
+        ))}
+      </select>
+    );
+  }
+
+  if (row.path) {
+    return (
+      <a
+        href={row.path}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="underline"
+      >
+        {t('open_media', 'Open media')}
+      </a>
+    );
+  }
+
+  if (row.source === 'design_editor') {
+    return (
+      <>
+        {t(
+          'design_editor_image_not_saved',
+          'Generated in the design editor, not saved'
+        )}
+      </>
+    );
+  }
+
+  return <>-</>;
+};
+
+const CreditsUsage: FC<{ page: number; setPage: (page: number) => void }> = ({
+  page,
+  setPage,
+}) => {
+  const t = useT();
+  const { data } = useCreditsUsage(page);
+
+  const typeLabel = (type: CreditUsage['type']) =>
+    type === 'ai_images'
+      ? t('billing_ai_images', 'AI images')
+      : type === 'ai_videos'
+      ? t('billing_ai_videos', 'AI videos')
+      : t('billing_clipping_minutes', 'Clipping minutes');
+
+  return (
+    <div className="flex flex-col gap-[8px]">
+      <div className="flex items-center justify-between">
+        <div className="text-[14px] font-[600]">
+          {t('credits_usage', 'Usage')}
+          {data?.from && (
+            <span className="font-[400] text-muted">
+              {' '}
+              ({fromUtc(data.from).format('D MMM, YYYY')} -{' '}
+              {data.to
+                ? fromUtc(data.to).format('D MMM, YYYY')
+                : t('now', 'now')}
+              )
+            </span>
+          )}
+        </div>
+        <div className="flex gap-[8px]">
+          <Button
+            onClick={() => setPage(page + 1)}
+            disabled={!data?.hasMore}
+            className="!h-[32px]"
+          >
+            {t('previous_period', 'Previous period')}
+          </Button>
+          <Button
+            onClick={() => setPage(page - 1)}
+            disabled={!page}
+            className="!h-[32px]"
+          >
+            {t('next_period', 'Next period')}
+          </Button>
+        </div>
+      </div>
+      <div className="max-h-[300px] overflow-y-auto">
+        {!data?.rows?.length ? (
+          <div className="text-center py-[20px] text-muted">
+            {t('no_credits_usage', 'No usage in this period')}
+          </div>
+        ) : (
+          <table className="w-full text-[14px]">
+            <thead>
+              <tr className="text-start border-b border-line">
+                <th className="p-[8px]">{t('date', 'Date')}</th>
+                <th className="p-[8px]">{t('type', 'Type')}</th>
+                <th className="p-[8px]">{t('amount', 'Amount')}</th>
+                <th className="p-[8px]">{t('media', 'Media')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((row) => (
+                <tr key={row.id} className="border-b border-line">
+                  <td className="p-[8px] whitespace-nowrap">
+                    {fromUtc(row.createdAt).format('D MMM, YYYY HH:mm')}
+                  </td>
+                  <td className="p-[8px]">
+                    {row.credits < 0
+                      ? t('granted_type', 'Granted {{type}}', {
+                          type: typeLabel(row.type),
+                        })
+                      : typeLabel(row.type)}
+                  </td>
+                  <td
+                    className={`p-[8px] ${
+                      row.credits < 0 ? 'text-success' : ''
+                    }`}
+                  >
+                    {row.credits < 0 ? `+${-row.credits}` : row.credits}
+                  </td>
+                  <td className="p-[8px]">
+                    <CreditUsageMedia row={row} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+};
+
 const GrantCreditsModal: FC = () => {
   const fetch = useFetch();
   const toast = useToaster();
@@ -870,6 +1069,9 @@ const GrantCreditsModal: FC = () => {
   const [addVideos, setAddVideos] = useState('0');
   const [addClipping, setAddClipping] = useState('0');
   const [saving, setSaving] = useState(false);
+  const [page, setPage] = useState(0);
+  const [tab, setTab] = useState<'usage' | 'grant'>('usage');
+  const { mutate: mutateUsage } = useCreditsUsage(page);
 
   const tier = pricing[user?.tier?.current || 'FREE'];
   const toCount = (value: string) => Math.max(parseInt(value, 10) || 0, 0);
@@ -902,11 +1104,12 @@ const GrantCreditsModal: FC = () => {
         mutateVideos(),
         mutateClipping(),
         mutateGranted(),
+        mutateUsage(),
       ]);
     } finally {
       setSaving(false);
     }
-  }, [addImages, addVideos, addClipping]);
+  }, [addImages, addVideos, addClipping, mutateUsage]);
 
   const columns = [
     {
@@ -939,7 +1142,7 @@ const GrantCreditsModal: FC = () => {
   ];
 
   return (
-    <div className="flex flex-col gap-[16px] min-w-[560px] phone:min-w-0">
+    <div className="flex flex-col gap-[16px] w-[720px] max-w-full phone:min-w-0">
       <div className="flex gap-[8px] phone:flex-col">
         {columns.map((p) => (
           <div
@@ -959,55 +1162,80 @@ const GrantCreditsModal: FC = () => {
           </div>
         ))}
       </div>
-      <div className="flex flex-col gap-[4px] text-[14px]">
-        <div>
-          {t('current_period_started_on', 'Current period started on:')}{' '}
-          <span className="font-[600]">
-            {granted?.periodStart
-              ? fromUtc(granted.periodStart).format('D MMM, YYYY')
-              : '-'}
-          </span>
-        </div>
-        <div>
-          {t('granted_image_credits', 'Image credits granted this period:')}{' '}
-          <span className="font-[600]">{granted?.ai_images ?? '-'}</span>
-        </div>
-        <div>
-          {t('granted_video_credits', 'Video credits granted this period:')}{' '}
-          <span className="font-[600]">{granted?.ai_videos ?? '-'}</span>
-        </div>
-        <div>
-          {t(
-            'granted_clipping_minutes',
-            'Clipping minutes granted this period:'
-          )}{' '}
-          <span className="font-[600]">
-            {granted?.clipping_minutes ?? '-'}
-          </span>
-        </div>
-      </div>
-      <div className="flex gap-[8px] phone:flex-col">
-        {columns.map((p) => (
-          <div key={p.name} className="flex-1">
-            <Input
-              label={p.inputLabel}
-              name={p.name}
-              type="number"
-              min={0}
-              disableForm={true}
-              value={p.value}
-              onChange={(e) => p.setValue(e.target.value)}
-            />
-          </div>
+      <div className="flex gap-[6px]">
+        {(['usage', 'grant'] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            className={clsx(
+              'cursor-pointer px-[14px] h-[36px] text-[13px] font-[500] rounded-[8px] transition-colors',
+              tab === m
+                ? 'bg-brand text-white'
+                : 'bg-surface2 text-muted hover:text-ink'
+            )}
+            onClick={() => setTab(m)}
+          >
+            {m === 'usage'
+              ? t('credits_usage_tab', 'Usage')
+              : t('grant_credits_tab', 'Grant credits')}
+          </button>
         ))}
       </div>
-      <Button
-        onClick={submit}
-        loading={saving}
-        disabled={columns.every((p) => !toCount(p.value))}
-      >
-        {t('add_credits', 'Add Credits')}
-      </Button>
+      {tab === 'usage' ? (
+        <CreditsUsage page={page} setPage={setPage} />
+      ) : (
+        <div className="flex flex-col gap-[16px]">
+          <div className="flex flex-col gap-[4px] text-[14px]">
+            <div>
+              {t('current_period_started_on', 'Current period started on:')}{' '}
+              <span className="font-[600]">
+                {granted?.periodStart
+                  ? fromUtc(granted.periodStart).format('D MMM, YYYY')
+                  : '-'}
+              </span>
+            </div>
+            <div>
+              {t('granted_image_credits', 'Image credits granted this period:')}{' '}
+              <span className="font-[600]">{granted?.ai_images ?? '-'}</span>
+            </div>
+            <div>
+              {t('granted_video_credits', 'Video credits granted this period:')}{' '}
+              <span className="font-[600]">{granted?.ai_videos ?? '-'}</span>
+            </div>
+            <div>
+              {t(
+                'granted_clipping_minutes',
+                'Clipping minutes granted this period:'
+              )}{' '}
+              <span className="font-[600]">
+                {granted?.clipping_minutes ?? '-'}
+              </span>
+            </div>
+          </div>
+          <div className="flex gap-[8px] phone:flex-col">
+            {columns.map((p) => (
+              <div key={p.name} className="flex-1">
+                <Input
+                  label={p.inputLabel}
+                  name={p.name}
+                  type="number"
+                  min={0}
+                  disableForm={true}
+                  value={p.value}
+                  onChange={(e) => p.setValue(e.target.value)}
+                />
+              </div>
+            ))}
+          </div>
+          <Button
+            onClick={submit}
+            loading={saving}
+            disabled={columns.every((p) => !toCount(p.value))}
+          >
+            {t('add_credits', 'Add Credits')}
+          </Button>
+        </div>
+      )}
     </div>
   );
 };

@@ -18,6 +18,14 @@ jest.mock(
   '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service',
   () => ({ SubscriptionService: class {} })
 );
+jest.mock(
+  '@gitroom/nestjs-libraries/database/prisma/automations/automation.service',
+  () => ({ AutomationService: class {} })
+);
+// Only a file of this server's storage streams; the remote below is one.
+jest.mock('@gitroom/nestjs-libraries/upload/upload.factory', () => ({
+  UploadFactory: { createStorage: () => ({ isStoredUrl: () => true }) },
+}));
 // The stream re-checks every hop, which needs DNS; the remote is a double here.
 jest.mock(
   '@gitroom/nestjs-libraries/dtos/webhooks/webhook.url.validator',
@@ -44,7 +52,9 @@ const makeController = () => {
       {} as any,
       {} as any,
       {} as any,
-      { modifySubscriptionByOrg } as any
+      { modifySubscriptionByOrg } as any,
+      {} as any,
+      {} as any
     ),
     modifySubscriptionByOrg,
   };

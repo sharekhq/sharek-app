@@ -106,7 +106,12 @@ export const SettingsPopup: FC<{
     if (user?.tier.current !== 'FREE') {
       arr.push({ tab: 'signatures', label: t('signatures', 'Signatures') });
     }
-    if (user?.tier?.public_api && isGeneral && showLogout) {
+    if (
+      user?.tier?.public_api &&
+      isGeneral &&
+      showLogout &&
+      user?.role !== 'USER'
+    ) {
       arr.push({ tab: 'api', label: t('sharek_api', 'Sharek API') });
     }
     if (showThirdParty) {
@@ -229,7 +234,8 @@ export const SettingsPopup: FC<{
               {tab === 'api' &&
                 !!user?.tier?.public_api &&
                 isGeneral &&
-                showLogout && (
+                showLogout &&
+                user?.role !== 'USER' && (
                   <div>
                     <PublicComponent />
                   </div>

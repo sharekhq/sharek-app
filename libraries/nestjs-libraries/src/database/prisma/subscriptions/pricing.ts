@@ -13,6 +13,7 @@ export interface PricingInnerInterface {
   image_generation_count: number;
   generate_videos: number;
   clipping_minutes: number;
+  automation_runs: number; // comment automation runs a month, one run is one person answered on one post
   public_api: boolean;
   webhooks: number;
   autoPost: boolean;
@@ -39,6 +40,7 @@ export const pricing: PricingInterface = {
     autoPost: false,
     generate_videos: 0,
     clipping_minutes: 0,
+    automation_runs: 0,
   },
   STANDARD: {
     current: 'STANDARD',
@@ -58,6 +60,7 @@ export const pricing: PricingInterface = {
     autoPost: false,
     generate_videos: 5,
     clipping_minutes: 0,
+    automation_runs: 0,
   },
   TEAM: {
     current: 'TEAM',
@@ -77,6 +80,7 @@ export const pricing: PricingInterface = {
     autoPost: true,
     generate_videos: 15,
     clipping_minutes: 0,
+    automation_runs: 0,
   },
   PRO: {
     current: 'PRO',
@@ -96,6 +100,7 @@ export const pricing: PricingInterface = {
     autoPost: true,
     generate_videos: 25,
     clipping_minutes: 0,
+    automation_runs: 0,
   },
   ULTIMATE: {
     current: 'ULTIMATE',
@@ -115,5 +120,6 @@ export const pricing: PricingInterface = {
     autoPost: true,
     generate_videos: 100,
     clipping_minutes: 0,
+    automation_runs: 0,
   },
 };

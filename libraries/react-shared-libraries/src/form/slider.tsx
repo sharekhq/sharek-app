@@ -5,9 +5,11 @@ import clsx from 'clsx';
 export const Slider: FC<{
   value: 'on' | 'off';
   fill?: boolean;
+  // what is turned on and off, for screen readers
+  label?: string;
   onChange: (value: 'on' | 'off') => void;
 }> = (props) => {
-  const { value, onChange } = props;
+  const { value, onChange, label } = props;
   const change = useCallback(() => {
     onChange(value === 'on' ? 'off' : 'on');
   }, [value]);
@@ -17,7 +19,17 @@ export const Slider: FC<{
     // and the knob inside it was never the target — it only carried the
     // pointer cursor, which is what made it read as one.
     <div
-      className="inline-flex items-center cursor-pointer coarse:min-h-[44px]"
+      role="switch"
+      aria-checked={value === 'on'}
+      aria-label={label}
+      tabIndex={0}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          change();
+        }
+      }}
+      className="inline-flex items-center cursor-pointer coarse:min-h-[44px] rounded-[100px] outline-none focus-visible:ring-2 focus-visible:ring-brand"
       onClick={change}
     >
       <div

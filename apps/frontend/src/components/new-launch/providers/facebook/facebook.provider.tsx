@@ -81,17 +81,15 @@ export const FacebookSettings = () => {
             label={t('label_video_title', 'Video Title (only for video posts)')}
             {...register('title')}
           />
-          <div className="mb-[18px]">
-            <Checkbox
-              label={t(
-                'facebook_made_with_ai',
-                'Made with AI (only for text and photo posts)'
-              )}
-              {...register('made_with_ai')}
-            />
-          </div>
         </>
       )}
+
+      <div className="mb-[18px]">
+        <Checkbox
+          label={t('label_made_with_ai', 'Made with AI')}
+          {...register('made_with_ai')}
+        />
+      </div>
 
       {presetAvailable && (
         <>

@@ -55,6 +55,8 @@ const makeController = () => {
       manager,
       integrations as any,
       {} as any,
+      {} as any,
+      {} as any,
       {} as any
     ),
     provider: manager.getSocialIntegration('lemmy') as any,

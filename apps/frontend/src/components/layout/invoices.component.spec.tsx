@@ -18,10 +18,12 @@ const mockOpenModal = jest.fn();
 jest.mock('@gitroom/frontend/components/layout/new-modal', () => ({
   useModals: () => ({ openModal: mockOpenModal }),
 }));
+let mockInvoices: Array<{ amount: number }> | undefined = [{ amount: 10 }];
 jest.mock(
   '@gitroom/frontend/components/billing/billing.history.component',
   () => ({
     BillingHistory: () => null,
+    useInvoices: () => ({ data: mockInvoices }),
   })
 );
 
@@ -42,6 +44,7 @@ const render = async () => {
 
 beforeEach(() => {
   mockRole = 'ADMIN';
+  mockInvoices = [{ amount: 10 }];
   Object.assign(mockVariables, { billingEnabled: true, isGeneral: true });
 });
 
@@ -85,6 +88,17 @@ describe('the invoice history icon on the paywall', () => {
     expect(opened.size).toBe('1000px');
     expect(opened.children.type).toBe(BillingHistory);
     expect(opened.children.props.modal).toBe(true);
+  });
+
+  it.each([
+    ['no invoice at all', () => (mockInvoices = [])],
+    ['only invoices of $0', () => (mockInvoices = [{ amount: 0 }])],
+    ['invoices still loading', () => (mockInvoices = undefined)],
+  ])('is absent with %s', async (_what, arrange) => {
+    arrange();
+    const host = await render();
+
+    expect(host.querySelector('button')).toBeNull();
   });
 
   it.each([

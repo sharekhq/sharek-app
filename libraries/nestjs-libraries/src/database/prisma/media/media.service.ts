@@ -296,6 +296,23 @@ export class MediaService {
     return this._subscriptionService.checkCredits(org, 'ai_images');
   }
 
+  // Linking is for the usage table only: a failure must not hide a finished
+  // picture or video the credit already paid for
+  private async linkCredit(orgId: string, creditId: string, mediaId: string) {
+    try {
+      await this._subscriptionService.linkCreditsToMedia(
+        orgId,
+        [creditId],
+        mediaId
+      );
+    } catch (err) {
+      console.error(
+        `Could not link credit ${creditId} to media ${mediaId}:`,
+        err
+      );
+    }
+  }
+
   async generateImage(prompt: string, org: Organization) {
     // Outside the try below: a refusal is not a generation failure, and it must
     // reach the caller as the 402 it is rather than as a normalised render
@@ -306,7 +323,10 @@ export class MediaService {
       const generating = await this._subscriptionService.useCredit(
         org,
         'ai_images',
-        async () => this._openAi.generateImage(prompt)
+        async (creditId) => ({
+          output: await this._openAi.generateImage(prompt),
+          creditId,
+        })
       );
 
       return generating;
@@ -829,42 +849,52 @@ export class MediaService {
    * generation that only succeeded on the second attempt still costs exactly
    * one credit, and a spent credit always leaves an image in Media.
    */
-  private renderImage(
+  private async renderImage(
     org: Organization,
     prepared: Awaited<ReturnType<MediaService['resolveImageWithPrompt']>>,
     // The improved prompt, and the images the render receives
     improve: () => Promise<{ prompt: string; inputs: ImageInput[] }>
   ) {
-    return this._subscriptionService.useCredit(org, 'ai_images', async () => {
-      const { prompt, inputs } = await improve();
-      // Images (references, or the image being edited) go through the edit
-      // call; without them the render is the plain call it has always been.
-      const render = (text: string) =>
-        inputs.length
-          ? this._openAi.editImageAtSize(text, prepared.size, inputs)
-          : this._openAi.generateImageAtSize(text, prepared.size);
+    const { media, creditId } = await this._subscriptionService.useCredit(
+      org,
+      'ai_images',
+      async (creditId) => {
+        const { prompt, inputs } = await improve();
+        // Images (references, or the image being edited) go through the edit
+        // call; without them the render is the plain call it has always been.
+        const render = (text: string) =>
+          inputs.length
+            ? this._openAi.editImageAtSize(text, prepared.size, inputs)
+            : this._openAi.generateImageAtSize(text, prepared.size);
 
-      let image: Buffer;
-      try {
-        image = await render(prompt);
-      } catch (err) {
-        // Same recovery the slides renderer uses: a content flag is worth one
-        // sanitized retry, an ordinary failure is not. A second flag falls
-        // through to generationError's 422 with its categories.
-        if (!isSafetyRejection(err)) {
-          throw err;
+        let image: Buffer;
+        try {
+          image = await render(prompt);
+        } catch (err) {
+          // Same recovery the slides renderer uses: a content flag is worth one
+          // sanitized retry, an ordinary failure is not. A second flag falls
+          // through to generationError's 422 with its categories.
+          if (!isSafetyRejection(err)) {
+            throw err;
+          }
+
+          const rewritten = await this._openAi.rewriteFlaggedPrompt(prompt);
+          if (!rewritten) {
+            throw err;
+          }
+
+          image = await render(rewritten);
         }
 
-        const rewritten = await this._openAi.rewriteFlaggedPrompt(prompt);
-        if (!rewritten) {
-          throw err;
-        }
-
-        image = await render(rewritten);
+        return {
+          media: await this.saveImage(org.id, image, 'image/jpeg'),
+          creditId,
+        };
       }
+    );
 
-      return this.saveImage(org.id, image, 'image/jpeg');
-    });
+    await this.linkCredit(org.id, creditId, media.id);
+    return media;
   }
 
   // An image made on the server (a render, a brand's SVG logo drawn as a PNG)
@@ -1406,18 +1436,24 @@ export class MediaService {
   ) {
     let saved: any;
     try {
-      saved = await this._subscriptionService.useCredit(
+      const { media, creditId } = await this._subscriptionService.useCredit(
         org,
         'ai_videos',
-        async () => {
+        async (creditId) => {
           const url = await video.instance.process(
             body.output,
             body.customParams
           );
           const file = await this.storage.uploadSimple(url);
-          return this.saveFile(org.id, file.split('/').pop(), file);
+          return {
+            media: await this.saveFile(org.id, file.split('/').pop(), file),
+            creditId,
+          };
         }
       );
+
+      saved = media;
+      await this.linkCredit(org.id, creditId, media.id);
     } catch (err) {
       throw generationError(err);
     }
@@ -1585,7 +1621,7 @@ export class MediaService {
     let render: AsyncGenerator<any> | undefined;
 
     const work = this._subscriptionService
-      .useCredit(org, 'ai_videos', async () => {
+      .useCredit(org, 'ai_videos', async (creditId) => {
         render = video.instance.create!(
           body.output,
           body.storyboard,
@@ -1607,10 +1643,14 @@ export class MediaService {
         }
 
         const file = await this.storage.uploadSimple(url);
-        return this.saveFile(org.id, file.split('/').pop(), file);
+        return {
+          media: await this.saveFile(org.id, file.split('/').pop(), file),
+          creditId,
+        };
       })
-      .then((result) => {
-        saved = result;
+      .then(async ({ media, creditId }) => {
+        saved = media;
+        await this.linkCredit(org.id, creditId, media.id);
       })
       .catch((err) => {
         failure = err;

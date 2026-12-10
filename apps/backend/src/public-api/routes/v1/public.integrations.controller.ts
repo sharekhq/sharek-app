@@ -156,9 +156,10 @@ export class PublicIntegrationsController {
       {
         ...rawBody,
         // a date per channel is a dashboard feature, the public API keeps one
-        // date for the whole request
+        // date for the whole request. Automations are not part of the public
+        // API yet.
         posts: Array.isArray(rawBody?.posts)
-          ? rawBody.posts.map((post: any) => omit(post, 'date'))
+          ? rawBody.posts.map((post: any) => omit(post, 'date', 'automationId'))
           : rawBody?.posts,
       },
       org.id,
@@ -400,6 +401,12 @@ export class PublicIntegrationsController {
 
       await ioRedis.set(`organization:${state}`, org.id, 'EX', 3600);
       await ioRedis.set(`login:${state}`, codeVerifier, 'EX', 3600);
+      await ioRedis.set(
+        `provider:${state}`,
+        integrationProvider.identifier,
+        'EX',
+        3600
+      );
 
       return { url };
     } catch (err) {
@@ -421,7 +428,8 @@ export class PublicIntegrationsController {
       return await this._integrationService.createConnectLink(
         org.id,
         body.integration,
-        body.redirectUrl
+        body.redirectUrl,
+        body.allowMultiple
       );
     } catch (err) {
       // Refused integrations keep this route's { msg } error shape

@@ -3,6 +3,7 @@ import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { Injectable } from '@nestjs/common';
 import { MediaService } from '@gitroom/nestjs-libraries/database/prisma/media/media.service';
+import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
 import { SubscriptionException } from '@gitroom/backend/services/auth/permissions/permission.exception.class';
@@ -19,7 +20,10 @@ export const imageCreditRefusal = (resetsAt?: string) =>
 export class GenerateImageTool implements AgentToolInterface {
   private storage = UploadFactory.createStorage();
 
-  constructor(private _mediaService: MediaService) {}
+  constructor(
+    private _mediaService: MediaService,
+    private _subscriptionService: SubscriptionService
+  ) {}
   name = 'generateImageTool';
 
   run() {
@@ -61,14 +65,21 @@ export class GenerateImageTool implements AgentToolInterface {
           );
 
           const file = await this.storage.uploadSimple(
-            'data:image/png;base64,' + image
+            'data:image/png;base64,' + image.output
           );
 
-          return this._mediaService.saveFile(
+          const media = await this._mediaService.saveFile(
             org.id,
             file.split('/').pop(),
             file
           );
+          await this._subscriptionService.linkCreditsToMedia(
+            org.id,
+            [image.creditId],
+            media.id
+          );
+
+          return media;
         } catch (err) {
           // Handed back as data rather than thrown: a throw reaches the user as
           // raw error text, and a turn that ends without content poisons the

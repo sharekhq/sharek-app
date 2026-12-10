@@ -28,7 +28,7 @@ interface Invoice {
 
 const PAGE_SIZE = 10;
 
-const useInvoices = () => {
+export const useInvoices = () => {
   const fetch = useFetch();
   return useSWR<Invoice[]>(
     '/billing/invoices',

@@ -121,6 +121,7 @@ describe('BillingController, who may call each route', () => {
     'POST /sync',
     'GET /charges',
     'GET /granted-credits',
+    'GET /credits-usage',
     'POST /grant-credits',
     'POST /refund-charges',
     'POST /cancel-subscription',

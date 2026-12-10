@@ -22,6 +22,11 @@ jest.mock(
   '@gitroom/nestjs-libraries/database/prisma/media/media.service',
   () => ({ MediaService: class {} })
 );
+// The credit link only runs when a tool does.
+jest.mock(
+  '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service',
+  () => ({ SubscriptionService: class {} })
+);
 // The brand repository opens a database client at import.
 jest.mock(
   '@gitroom/nestjs-libraries/database/prisma/brands/brand.service',

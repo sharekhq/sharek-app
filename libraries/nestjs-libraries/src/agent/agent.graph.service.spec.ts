@@ -80,8 +80,8 @@ describe('AgentGraphService.generatePictures', () => {
 
   it('stores a gpt-image data URL for every content item', async () => {
     media.generateImage
-      .mockResolvedValueOnce('FIRSTB64')
-      .mockResolvedValueOnce('SECONDB64');
+      .mockResolvedValueOnce({ output: 'FIRSTB64' })
+      .mockResolvedValueOnce({ output: 'SECONDB64' });
 
     const result: any = await service.generatePictures(
       {
@@ -112,7 +112,7 @@ describe('AgentGraphService.generatePictures', () => {
   // state would hand any member running the wizard the apiKey, the paymentId
   // and the subscription row.
   it('keeps the organization out of the state it returns', async () => {
-    media.generateImage.mockResolvedValue('B64');
+    media.generateImage.mockResolvedValue({ output: 'B64' });
 
     const result = await service.generatePictures(
       {
@@ -127,7 +127,7 @@ describe('AgentGraphService.generatePictures', () => {
   });
 
   it('does not flag a run where nothing was skipped', async () => {
-    media.generateImage.mockResolvedValue('B64');
+    media.generateImage.mockResolvedValue({ output: 'B64' });
 
     const result: any = await service.generatePictures(
       {
@@ -172,7 +172,7 @@ describe('AgentGraphService.generatePictures', () => {
     // customer already paid for.
     it('keeps the images it did cover', async () => {
       media.generateImage
-        .mockResolvedValueOnce('FIRSTB64')
+        .mockResolvedValueOnce({ output: 'FIRSTB64' })
         .mockRejectedValueOnce(refusal());
 
       const result: any = await service.generatePictures(

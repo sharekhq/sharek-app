@@ -36,7 +36,7 @@ export class SubscriptionExceptionFilter implements ExceptionFilter {
   }
 }
 
-const getErrorMessage = (error: {
+export const getErrorMessage = (error: {
   section: Sections;
   action: AuthorizationActions;
 }) => {
@@ -75,6 +75,11 @@ const getErrorMessage = (error: {
       switch (error.action) {
         default:
           return 'You have used all the clipping minutes of your subscription for this month. Please upgrade your subscription to clip more videos.';
+      }
+    case Sections.AUTOMATIONS:
+      switch (error.action) {
+        default:
+          return 'Automations are not included in your subscription. Please upgrade your subscription to use automations.';
       }
   }
 };

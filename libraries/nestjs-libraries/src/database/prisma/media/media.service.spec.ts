@@ -106,14 +106,18 @@ const makeService = (
     checkCredits: jest
       .fn()
       .mockResolvedValue({ credits: over.credits ?? 1, resetsAt: RESETS_AT }),
-    useCredit: jest.fn((_org: any, _type: any, func: () => any) =>
+    // The callback is given the id of the credit it spends, and the real
+    // useCredit answers with whatever the callback answers, so a credit that
+    // is never committed still answers in that shape without running it.
+    useCredit: jest.fn((_org: any, _type: any, func: (id: string) => any) =>
       over.spendCredit === false
-        ? undefined
-        : Promise.resolve(func()).then((result) => {
+        ? Promise.resolve({ media: { id: 'media-1' }, creditId: 'credit-1' })
+        : Promise.resolve(func('credit-1')).then((result) => {
             charged.value = true;
             return result;
           })
     ),
+    linkCreditsToMedia: jest.fn().mockResolvedValue(undefined),
   };
   const manager = { getVideoByName: jest.fn().mockReturnValue(over.video) };
   const repository = {
@@ -3370,9 +3374,9 @@ describe('image credit enforcement', () => {
       const ai = openAi();
       const { service, subscription, charged } = makeService({ openAi: ai });
 
-      await expect(service.generateImage('a pomegranate', org)).resolves.toBe(
-        'LEGACYB64'
-      );
+      await expect(
+        service.generateImage('a pomegranate', org)
+      ).resolves.toEqual({ output: 'LEGACYB64', creditId: 'credit-1' });
 
       expect(ai.generateImage).toHaveBeenCalledWith('a pomegranate');
       expect(subscription.useCredit).toHaveBeenCalledWith(
@@ -3412,9 +3416,9 @@ describe('image credit enforcement', () => {
         openAi: openAi(),
       });
 
-      await expect(service.generateImage('a pomegranate', org)).resolves.toBe(
-        'LEGACYB64'
-      );
+      await expect(
+        service.generateImage('a pomegranate', org)
+      ).resolves.toEqual({ output: 'LEGACYB64', creditId: 'credit-1' });
 
       expect(subscription.checkCredits).not.toHaveBeenCalled();
       expect(charged.value).toBe(true);

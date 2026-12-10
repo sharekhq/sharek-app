@@ -24,6 +24,8 @@ export interface IUploadProvider {
   // file itself. Only tiles use it: previews, posts and publishing always use
   // the stored path.
   tileImage(path: string, kind: 'image' | 'video'): string;
+  // Whether a public URL points at a file of this storage
+  isStoredUrl(url: string): boolean;
   // Presigned URLs handed to the media processor, which has no storage
   // credentials; only cloud storage can mint them
   signDownloadUrl?(fileName: string): Promise<string>;

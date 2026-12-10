@@ -8,6 +8,11 @@ jest.mock(
   '@gitroom/nestjs-libraries/database/prisma/media/media.service',
   () => ({ MediaService: class {} })
 );
+// The credit link only runs when a tool does.
+jest.mock(
+  '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service',
+  () => ({ SubscriptionService: class {} })
+);
 
 import {
   GenerateImageTool,
@@ -26,10 +31,16 @@ const savedMedia = { id: 'media-1', path: 'https://media/abc.png' };
 const makeTool = (over: { generateImage?: any } = {}) => {
   const media = {
     generateImage:
-      over.generateImage ?? jest.fn().mockResolvedValue('IMAGEB64'),
+      over.generateImage ??
+      jest
+        .fn()
+        .mockResolvedValue({ output: 'IMAGEB64', creditId: 'credit-1' }),
     saveFile: jest.fn().mockResolvedValue(savedMedia),
   };
-  const service = new GenerateImageTool(media as any);
+  const subscription = {
+    linkCreditsToMedia: jest.fn().mockResolvedValue(undefined),
+  };
+  const service = new GenerateImageTool(media as any, subscription as any);
   const storage = {
     uploadSimple: jest.fn().mockResolvedValue('https://media/abc.png'),
   };

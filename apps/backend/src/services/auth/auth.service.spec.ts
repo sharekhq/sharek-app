@@ -28,6 +28,11 @@ jest.mock('@gitroom/nestjs-libraries/services/email.service', () => ({
 jest.mock('@gitroom/backend/services/auth/providers/providers.manager', () => ({
   AuthProviderManager: class {},
 }));
+// A provider sign-up names its token by a handle kept in Redis; the handle
+// this file posts is the one stored.
+jest.mock('@gitroom/nestjs-libraries/redis/redis.service', () => ({
+  ioRedis: { get: jest.fn().mockResolvedValue('google-token') },
+}));
 jest.mock('@gitroom/nestjs-libraries/newsletter/newsletter.service', () => ({
   NewsletterService: { register: mockNewsletterRegister },
 }));
@@ -63,6 +68,7 @@ const makeService = () => {
       await Promise.resolve();
       order.push('db');
     }),
+    getUserById: jest.fn().mockResolvedValue({ id: 'user-1' }),
     updatePassword: jest.fn().mockResolvedValue(undefined),
   };
   const organizations = {
@@ -85,7 +91,7 @@ const makeService = () => {
     organizations as unknown as OrganizationService,
     email as unknown as EmailService,
     providers as unknown as AuthProviderManager,
-    new TrackService(),
+    new TrackService({} as ConstructorParameters<typeof TrackService>[0]),
     attribution as unknown as AttributionService
   );
 
@@ -697,7 +703,11 @@ describe('AuthService.forgotReturn', () => {
     const { service, users } = makeService();
 
     await service.forgotReturn(
-      reset({ id: 'user-1', expires: '2026-09-25 09:00:00' })
+      reset({
+        id: 'user-1',
+        type: 'forgot',
+        expires: '2026-09-25 09:00:00',
+      })
     );
 
     expect(users.updatePassword).toHaveBeenCalledWith('user-1', PASSWORD);
@@ -708,7 +718,11 @@ describe('AuthService.forgotReturn', () => {
 
     expect(
       await service.forgotReturn(
-        reset({ id: { not: '' }, expires: '2026-09-25 09:00:00' })
+        reset({
+          id: { not: '' },
+          type: 'forgot',
+          expires: '2026-09-25 09:00:00',
+        })
       )
     ).toBe(false);
     expect(users.updatePassword).not.toHaveBeenCalled();

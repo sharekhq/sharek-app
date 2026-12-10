@@ -36,12 +36,18 @@ import {
   VideoDto,
 } from '@gitroom/nestjs-libraries/dtos/videos/video.dto';
 import { VideoFunctionDto } from '@gitroom/nestjs-libraries/dtos/videos/video.function.dto';
+import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
+import { SubscriptionException } from '@gitroom/backend/services/auth/permissions/permission.exception.class';
+import { getErrorMessage } from '@gitroom/backend/services/auth/permissions/subscription.exception';
 import { withHeartbeat } from '@gitroom/nestjs-libraries/agent/heartbeat';
 
 @ApiTags('Media')
 @Controller('/media')
 export class MediaController {
-  constructor(private _mediaService: MediaService) {}
+  constructor(
+    private _mediaService: MediaService,
+    private _subscriptionService: SubscriptionService
+  ) {}
 
   @Delete('/:id')
   deleteMedia(@GetOrgFromRequest() org: Organization, @Param('id') id: string) {
@@ -102,10 +108,10 @@ export class MediaController {
       // possible. Emit a final error event instead; processVideo normalises
       // everything through generationError, so an HttpException here carries
       // a message written for the user.
-      const message =
-        err instanceof HttpException
-          ? err.message
-          : 'Something went wrong while creating your video, please try again.';
+      const message = this.streamErrorMessage(
+        err,
+        'Something went wrong while creating your video, please try again.'
+      );
       write({ name: 'error', error: true, message });
     }
 
@@ -165,10 +171,10 @@ export class MediaController {
       // possible. Emit a final error event instead. createVideo normalises
       // everything through generationError, so an HttpException here carries a
       // message written for the user.
-      const message =
-        err instanceof HttpException
-          ? err.message
-          : 'Something went wrong while creating your video, please try again.';
+      const message = this.streamErrorMessage(
+        err,
+        'Something went wrong while creating your video, please try again.'
+      );
       write({ name: 'error', error: true, message });
     }
 
@@ -181,10 +187,19 @@ export class MediaController {
     @Req() req: Request,
     @Body('prompt') prompt: string
   ) {
+    const image = await this._mediaService.generateImage(prompt, org);
+
+    // only the design editor calls this route directly, and it keeps the
+    // image on its canvas until the design is saved
+    await this._subscriptionService.setCreditSource(
+      org.id,
+      image.creditId,
+      'design_editor'
+    );
+
     return {
-      output:
-        'data:image/png;base64,' +
-        (await this._mediaService.generateImage(prompt, org)),
+      output: 'data:image/png;base64,' + image.output,
+      creditId: image.creditId,
     };
   }
 
@@ -281,7 +296,8 @@ export class MediaController {
   async uploadSimple(
     @GetOrgFromRequest() org: Organization,
     @UploadedFile('file') file: Express.Multer.File,
-    @Body('preventSave') preventSave: string = 'false'
+    @Body('preventSave') preventSave: string = 'false',
+    @Body('creditIds') creditIds?: string
   ) {
     if (!file) {
       throw new BadRequestException('No file provided');
@@ -291,12 +307,23 @@ export class MediaController {
       return { path: file.path };
     }
 
-    return this._mediaService.saveFile(
+    const media = await this._mediaService.saveFile(
       org.id,
       file.filename,
       file.path,
       file.originalname
     );
+
+    // the AI images the design editor generated and kept in this design
+    if (creditIds) {
+      await this._subscriptionService.linkCreditsToMedia(
+        org.id,
+        creditIds.split(','),
+        media.id
+      );
+    }
+
+    return media;
   }
 
   @Post('/:endpoint')
@@ -397,6 +424,16 @@ export class MediaController {
     return this._mediaService.generateImageAllowed(org);
   }
 
+  // A refusal can meet a stream that has opened when two requests race for the
+  // last credit: it says what the limit says, not the name of its class.
+  private streamErrorMessage(err: unknown, fallback: string) {
+    if (err instanceof SubscriptionException) {
+      return getErrorMessage(err.getResponse() as any);
+    }
+
+    return err instanceof HttpException ? err.message : fallback;
+  }
+
   /**
    * The stream section of the video routes, for an image render that has
    * already been resolved: from here on a failure can only travel as the last
@@ -436,10 +473,10 @@ export class MediaController {
       // possible. Emit a final error event instead. The render normalises
       // everything through generationError, so an HttpException here carries a
       // message written for the user.
-      const message =
-        err instanceof HttpException
-          ? err.message
-          : 'Something went wrong while creating your image, please try again.';
+      const message = this.streamErrorMessage(
+        err,
+        'Something went wrong while creating your image, please try again.'
+      );
       write({ name: 'error', error: true, message });
     }
 
