@@ -27,7 +27,9 @@ const plugin = JSON.parse(
 const openai = plugin.extensions['com.openai'];
 
 const chatgptToolNames = new Set([
-  ...Object.values(CONNECTOR_TOOLSET).map((row) => row.name),
+  ...Object.values(CONNECTOR_TOOLSET)
+    .filter((row) => !row.omittedOn?.chatgpt)
+    .map((row) => row.name),
   ...Object.values(new IntegrationManager().getAllLookups())
     .flat()
     .map((lookup) => lookup.name),

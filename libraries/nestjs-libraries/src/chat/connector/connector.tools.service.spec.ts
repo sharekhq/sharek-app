@@ -580,7 +580,7 @@ describe('the lookup tools', () => {
       expect(names).not.toContain('list_channels');
       expect(names).toContain('list_posts');
       expect(logged).toHaveBeenCalledWith(
-        expect.stringMatching(/list_channels/)
+        expect.stringMatching(/list_channels is left out on chatgpt/)
       );
     } finally {
       logged.mockRestore();
