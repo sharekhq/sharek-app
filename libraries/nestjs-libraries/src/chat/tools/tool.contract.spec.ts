@@ -265,7 +265,8 @@ const chatgptTools: Record<string, any> = (() => {
   Object.assign(process.env, chatgptEnv);
   try {
     return new ConnectorToolsService(new IntegrationManager(), {} as any).tools(
-      tools
+      tools,
+      'chatgpt'
     );
   } finally {
     Object.entries(before).forEach(([key, value]) =>

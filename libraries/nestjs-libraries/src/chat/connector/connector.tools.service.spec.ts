@@ -82,7 +82,7 @@ const getIntegrationById = jest.fn();
 const service = new ConnectorToolsService(manager, {
   getIntegrationById,
 } as any);
-const chatgpt: Record<string, any> = service.tools(source);
+const chatgpt: Record<string, any> = service.tools(source, 'chatgpt');
 
 // getToolListInfo leaves the annotations out; the tools/list handler adds
 // them from the tool's own `mcp`, so they are read from there.
@@ -199,7 +199,7 @@ describe('the ChatGPT toolset', () => {
   it('leaves get_media_status out when the source has no media status tool', () => {
     const { mediaStatusTool, ...without } = source;
 
-    expect(Object.keys(service.tools(without))).not.toContain(
+    expect(Object.keys(service.tools(without, 'chatgpt'))).not.toContain(
       'get_media_status'
     );
   });
@@ -308,7 +308,8 @@ describe('the ChatGPT names in returned text', () => {
           errors:
             'try integrationSchedulePostTool, schedulePostTool or uploadFromUrlTool, then integrationList; xintegrationListx stays',
         },
-      }))
+      })),
+      'chatgpt'
     ).schedule_post;
 
     const result = await run.execute({ socialPost: [] }, context());
@@ -337,7 +338,8 @@ describe('the ChatGPT names in returned text', () => {
             count: 3,
           },
         })
-      )
+      ),
+      'chatgpt'
     ).list_posts;
 
     const result = (
@@ -360,7 +362,8 @@ describe('the ChatGPT names in returned text', () => {
     const run = service.tools(
       sourceRunning('postsListTool', async () =>
         posts({ content: 'about groupList today' })
-      )
+      ),
+      'chatgpt'
     ).list_posts;
 
     const result = await run.execute({ startDate: '', endDate: '' }, context());
@@ -374,7 +377,8 @@ describe('the ChatGPT names in returned text', () => {
         output: [
           { id: '1', picture: '', platform: 'x', name: 'integrationList' },
         ],
-      }))
+      })),
+      'chatgpt'
     ).list_channels;
 
     expect((await run.execute({}, context())).output[0].name).toBe(
@@ -387,7 +391,8 @@ describe('the ChatGPT names in returned text', () => {
     const run = service.tools(
       sourceRunning('integrationList', async () => {
         throw error;
-      })
+      }),
+      'chatgpt'
     ).list_channels;
 
     await expect(run.execute({}, context())).rejects.toBe(error);
@@ -460,7 +465,7 @@ const build = (env: Record<string, string | undefined> = {}) => {
     );
   apply(values);
   try {
-    return service.tools(sourceWithTrigger);
+    return service.tools(sourceWithTrigger, 'chatgpt');
   } finally {
     apply(before);
   }
@@ -556,13 +561,16 @@ describe('the lookup tools', () => {
       .mockImplementation(() => undefined);
     try {
       const names = Object.keys(
-        service.tools({
-          ...sourceWithTrigger,
-          integrationList: {
-            ...source.integrationList,
-            inputSchema: z.object({}),
+        service.tools(
+          {
+            ...sourceWithTrigger,
+            integrationList: {
+              ...source.integrationList,
+              inputSchema: z.object({}),
+            },
           },
-        })
+          'chatgpt'
+        )
       );
 
       expect(names).not.toContain('list_channels');
