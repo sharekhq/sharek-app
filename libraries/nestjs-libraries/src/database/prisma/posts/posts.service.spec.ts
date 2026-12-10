@@ -851,3 +851,47 @@ describe('PostsService.changeDate', () => {
     expect(start).not.toHaveBeenCalled();
   });
 });
+
+describe('PostsService.getChannelPostsAnalytics, the posts list', () => {
+  it('carries the unit of a metric, and leaves it out of one that has none', async () => {
+    const repository = {
+      getPublishedPostsByIntegration: jest
+        .fn()
+        .mockResolvedValue([
+          {
+            id: 'post-1',
+            content: 'Hello',
+            image: '[]',
+            publishDate: new Date(),
+          },
+        ]),
+    };
+    const { service } = makeService({
+      repository,
+      integrationService: {
+        getIntegrationById: jest
+          .fn()
+          .mockResolvedValue({ providerIdentifier: 'p' }),
+      },
+      integrationManager: {
+        getSocialIntegration: () => ({ postAnalytics: jest.fn() }),
+      },
+    });
+    jest.spyOn(service, 'checkPostAnalytics').mockResolvedValue([
+      {
+        label: 'Average Seconds Watched',
+        total: '12',
+        unit: 'seconds',
+        data: [],
+      },
+      { label: 'Views', total: '40', data: [] },
+    ] as any);
+
+    const [post] = await service.getChannelPostsAnalytics('org', 'ch-1', 7);
+
+    expect(post.analytics).toEqual([
+      { label: 'Average Seconds Watched', total: '12', unit: 'seconds' },
+      { label: 'Views', total: '40' },
+    ]);
+  });
+});

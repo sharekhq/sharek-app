@@ -60,3 +60,48 @@ describe('InstagramProvider, a Trial Reel over the account limit', () => {
     }
   );
 });
+
+describe('InstagramProvider.postAnalytics, a Reel', () => {
+  const metricsOf = async () => {
+    const answer = (url: string) => {
+      if (url.includes('fields=media_product_type')) {
+        return { media_product_type: 'REELS' };
+      }
+      return {
+        data: [
+          { name: 'ig_reels_avg_watch_time', values: [{ value: 12000 }] },
+          {
+            name: 'ig_reels_video_view_total_time',
+            values: [{ value: 120000 }],
+          },
+        ],
+      };
+    };
+    global.fetch = jest.fn(async (url: string) => ({
+      json: async () => answer(url),
+    })) as unknown as typeof fetch;
+    return new InstagramProvider().postAnalytics(
+      '1',
+      'token___user',
+      'post-1',
+      7
+    );
+  };
+
+  it('marks the average seconds watched as seconds', async () => {
+    const metric = (await metricsOf()).find(
+      (m) => m.label === 'Average Seconds Watched'
+    );
+
+    expect(metric?.unit).toBe('seconds');
+  });
+
+  it('leaves the minutes watched a count', async () => {
+    const metric = (await metricsOf()).find(
+      (m) => m.label === 'Minutes Watched'
+    );
+
+    expect(metric).toBeDefined();
+    expect(metric?.unit).toBeUndefined();
+  });
+});

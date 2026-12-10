@@ -84,6 +84,8 @@ export interface AnalyticsData {
   ratio?: boolean; // The values are 0-1 ratios, shown as percentages
   notDaily?: boolean; // The points are not one per day (e.g. a start and an end value): the period total is shown, never charted
   aggregation?: 'sum' | 'average' | 'latest'; // How the daily points make the period value: sum (default), average (daily unique counts like reach) or latest (levels like total followers)
+  unit?: 'seconds'; // The value is a duration in seconds, shown as a time
+  lowerIsBetter?: boolean; // A rise is bad news (e.g. subscribers lost): the change's colours swap
   breakdowns?: AnalyticsBreakdown[]; // The metric split by a dimension (content type, reaction...), shown inside its card
   total?: string; // The period value, set by the analytics service from data and aggregation
   previous?: { total: string; from: string; to: string }; // The same metric over the previous period of the same length, when the provider loads it

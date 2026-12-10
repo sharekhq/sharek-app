@@ -6,7 +6,10 @@ import * as ts from 'typescript';
  * Upstream's Facebook, Instagram, LinkedIn Page, Threads and X analytics hand
  * back `percentageChange: 5` whatever the data says, so the page showed
  * "▲ 5.0%" on cards nobody measured a change for. Sharek returns `0` there, the
- * value every other provider already returns, and a `0` shows no change figure.
+ * value every other provider already returns. The page never reads it: the
+ * change it shows comes from `previous`, which the analytics service works out
+ * from the channel's own data. `percentageChange` stays for the frozen AI tools
+ * and the public API.
  *
  * A failure here means a provider is returning a made-up change again — most
  * likely a weekly merge that brought one of upstream's 5s back. Set it to 0.

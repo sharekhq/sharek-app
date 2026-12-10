@@ -1715,6 +1715,7 @@ export class InstagramProvider
         let label = '';
         let total = value;
         let average = false;
+        let unit: AnalyticsData['unit'];
 
         switch (metric.name) {
           case 'views':
@@ -1760,6 +1761,7 @@ export class InstagramProvider
           case 'ig_reels_avg_watch_time':
             label = 'Average Seconds Watched';
             total = Math.round(Number(value) / 1000);
+            unit = 'seconds';
             break;
           case 'ig_reels_video_view_total_time':
             label = 'Minutes Watched';
@@ -1776,6 +1778,7 @@ export class InstagramProvider
             label,
             percentageChange: 0,
             ...(average ? { average } : {}),
+            ...(unit ? { unit } : {}),
             data: [{ total: String(total), date: today }],
           });
         }

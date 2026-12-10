@@ -4,6 +4,7 @@ import { join } from 'path';
 import { YoutubeProvider } from './youtube.provider';
 import { BadBody } from '@gitroom/nestjs-libraries/integrations/social.abstract';
 import { Integration } from '@prisma/client';
+import { google } from 'googleapis';
 import { PostDetails } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
 
 describe('YoutubeProvider, a Google Workspace session policy refusal', () => {
@@ -155,5 +156,39 @@ describe('YoutubeProvider, a video stored on disk', () => {
 
     await expect(provider.youtubeMediaSize(video)).resolves.toBe(5);
     expect(Buffer.concat(read).toString()).toBe('vid');
+  });
+});
+
+describe('YoutubeProvider.analytics, how the values are read', () => {
+  const metricsOf = async () => {
+    jest.spyOn(google, 'youtubeAnalytics').mockReturnValue({
+      reports: {
+        query: jest.fn().mockResolvedValue({
+          data: {
+            columnHeaders: [{ name: 'day' }],
+            rows: [['2026-12-01']],
+          },
+        }),
+      },
+    } as any);
+    return new YoutubeProvider().analytics('channel-1', 'access-token', 7);
+  };
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('marks the average view duration as seconds', async () => {
+    const metric = (await metricsOf()).find(
+      (m) => m.label === 'Average View Duration'
+    );
+
+    expect(metric?.unit).toBe('seconds');
+  });
+
+  it('marks a rise in subscribers lost as bad news, and no other metric', async () => {
+    const metrics = await metricsOf();
+
+    expect(metrics.filter((m) => m.lowerIsBetter).map((m) => m.label)).toEqual([
+      'Subscribers Lost',
+    ]);
   });
 });

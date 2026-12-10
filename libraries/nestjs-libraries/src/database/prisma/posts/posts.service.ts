@@ -480,6 +480,7 @@ export class PostsService {
               total: metric.total ?? String(metric.data?.[0]?.total ?? ''),
               ...(metric.average ? { average: true } : {}),
               ...(metric.ratio ? { ratio: true } : {}),
+              ...(metric.unit ? { unit: metric.unit } : {}),
             }))
           : [],
       });
