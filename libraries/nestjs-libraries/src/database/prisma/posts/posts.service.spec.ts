@@ -511,6 +511,35 @@ describe('PostsService.createPost, a post id of another organization', () => {
   });
 });
 
+describe('PostsService, a post for a removed channel', () => {
+  const removed = { id: 'int-1', deletedAt: new Date('2026-11-01') };
+
+  const withRemovedChannel = () => {
+    const getIntegrationById = jest.fn().mockResolvedValue(removed);
+    const { service } = makeService({
+      integrationService: { getIntegrationById },
+    });
+    return service;
+  };
+
+  it('is refused when the post is mapped, as if the channel did not exist', async () => {
+    await expect(
+      withRemovedChannel().mapTypeToPost(
+        { type: 'schedule', posts: [{ integration: { id: 'int-1' } }] } as any,
+        'org-1'
+      )
+    ).rejects.toThrow('Integration with id int-1 not found');
+  });
+
+  it('is refused when it is validated, as if the channel did not exist', async () => {
+    await expect(
+      withRemovedChannel().validatePosts('org-1', [
+        { integration: { id: 'int-1' }, value: [] },
+      ])
+    ).rejects.toThrow('Integration with id int-1 not found');
+  });
+});
+
 describe('PostsService.updateReleaseId', () => {
   // A TikTok inbox draft, published by the user in the TikTok app and now
   // connected by hand from the calendar.

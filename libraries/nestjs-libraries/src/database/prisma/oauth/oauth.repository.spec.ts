@@ -28,3 +28,34 @@ describe('OAuthRepository.findByAccessToken', () => {
     ).toEqual(expect.objectContaining({ createdAt: true }));
   });
 });
+
+// The approved apps list shows a name, a description and a picture: the
+// authorization rows hold the access token, and the app its client secret.
+describe('OAuthRepository.getApprovedApps', () => {
+  it('selects only what the list shows, never a token or a secret', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const repository = new OAuthRepository(
+      {} as unknown as ConstructorParameters<typeof OAuthRepository>[0],
+      {
+        model: { oAuthAuthorization: { findMany } },
+      } as unknown as ConstructorParameters<typeof OAuthRepository>[1],
+      {} as unknown as ConstructorParameters<typeof OAuthRepository>[2]
+    );
+
+    await repository.getApprovedApps('user-1');
+
+    const query = findMany.mock.calls[0][0];
+    expect(query.include).toBeUndefined();
+    expect(query.select).toEqual({
+      id: true,
+      createdAt: true,
+      oauthApp: {
+        select: {
+          name: true,
+          description: true,
+          picture: { select: { path: true } },
+        },
+      },
+    });
+  });
+});

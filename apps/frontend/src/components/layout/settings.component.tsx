@@ -132,8 +132,9 @@ export const SettingsPopup: FC<{
 
   // The open tab goes into the address, so a refresh reopens it: replaced, as
   // Media's filters are, never pushed, so Back leaves Settings. Every other
-  // parameter stays, loggedAuth among them, which customFetch reads from the
-  // address on each request; Global settings, the default, is left out.
+  // parameter stays as it was (customFetch reads loggedAuth only under
+  // /provider/, so on this page it signs nobody in); Global settings, the
+  // default, is left out.
   const changeTab = useCallback((key: string) => {
     setTab(key);
     const params = new URLSearchParams(window.location.search);

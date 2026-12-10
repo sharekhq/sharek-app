@@ -33,13 +33,16 @@ const loginToken = {
   createdAt: new Date('2026-10-01T09:00:00.000Z'),
 };
 
-const run = async (token: string) => {
+const run = async (
+  token: string,
+  { cookies = {}, user = {} }: { cookies?: object; user?: object } = {}
+) => {
   // getUserById is a findFirst, so it answers whichever user the where clause
   // matches first.
   const users = {
     getUserById: jest
       .fn()
-      .mockResolvedValue({ ...loginToken, password: 'hash' }),
+      .mockResolvedValue({ ...loginToken, ...user, password: 'hash' }),
   };
   const organizations = {
     getOrgsByUserId: jest
@@ -48,7 +51,7 @@ const run = async (token: string) => {
         { id: 'org-1', apiKey: 'key-1', users: [{ disabled: false }] },
       ]),
   };
-  const req: any = { headers: { auth: token }, cookies: {} };
+  const req: any = { headers: { auth: token }, cookies };
   const next = jest.fn();
 
   const outcome = await new AuthMiddleware(organizations as any, users as any)
@@ -79,6 +82,61 @@ describe('AuthMiddleware', () => {
     expect(outcome).toBeInstanceOf(HttpForbiddenException);
     expect(users.getUserById).not.toHaveBeenCalled();
     expect(next).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthMiddleware, whose session it is', () => {
+  it('reads the cookie before the header, which a page can set', async () => {
+    const { outcome, users } = await run(
+      AuthService.signJWT({ ...loginToken, id: 'user-header' }),
+      { cookies: { auth: AuthService.signJWT(loginToken) } }
+    );
+
+    expect(outcome).toBeUndefined();
+    expect(users.getUserById).toHaveBeenCalledWith('user-1');
+  });
+
+  it.each([
+    ['a reset link', { ...loginToken, type: 'forgot' }],
+    ['an activation link', { ...loginToken, activated: false }],
+  ])('answers 403 to %s used as a session', async (_name, token) => {
+    const { outcome, next, users } = await run(AuthService.signJWT(token));
+
+    expect(outcome).toBeInstanceOf(HttpForbiddenException);
+    expect(users.getUserById).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('answers 403 to a session signed before the password was reset', async () => {
+    const { outcome, next } = await run(AuthService.signJWT(loginToken), {
+      user: { sessionsValidAfter: new Date(Date.now() + 60_000) },
+    });
+
+    expect(outcome).toBeInstanceOf(HttpForbiddenException);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('accepts a sign-in made in the same second as the reset', async () => {
+    const reset = new Date('2026-09-24T09:00:00.900Z');
+    const { outcome, next } = await run(
+      AuthService.signJWT({
+        ...loginToken,
+        iat: Math.floor(reset.getTime() / 1000),
+      }),
+      { user: { sessionsValidAfter: reset } }
+    );
+
+    expect(outcome).toBeUndefined();
+    expect(next).toHaveBeenCalled();
+  });
+
+  it('accepts a session from before the deploy, when the user has no date yet', async () => {
+    const { outcome, next } = await run(AuthService.signJWT(loginToken), {
+      user: { sessionsValidAfter: null },
+    });
+
+    expect(outcome).toBeUndefined();
+    expect(next).toHaveBeenCalled();
   });
 });
 

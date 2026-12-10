@@ -237,3 +237,30 @@ describe('PostsRepository, a post of another organization', () => {
     });
   });
 });
+
+describe('PostsRepository.editTag, a tag of another organization', () => {
+  // A tag id alone names any organization's tag, so the update has to carry
+  // the caller's organization or it renames somebody else's.
+  it('updates only a tag of the caller organization', async () => {
+    const update = jest.fn().mockResolvedValue({ id: 'tag-1' });
+    const repository = new PostsRepository(
+      {} as Deps[0],
+      {} as Deps[1],
+      {} as Deps[2],
+      { model: { tags: { update } } } as unknown as Deps[3],
+      {} as Deps[4],
+      {} as Deps[5],
+      {} as Deps[6]
+    );
+
+    await repository.editTag('tag-1', 'org-1', {
+      name: 'Sale',
+      color: '#123456',
+    });
+
+    expect(update).toHaveBeenCalledWith({
+      where: { id: 'tag-1', orgId: 'org-1' },
+      data: { name: 'Sale', color: '#123456' },
+    });
+  });
+});

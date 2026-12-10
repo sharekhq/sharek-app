@@ -23,8 +23,8 @@ export const MediaLayoutComponent = () => {
   });
   // Each change replaces the address, as the calendar does, never pushes it,
   // so Back leaves the page; the defaults are left out. Only the page's three
-  // parameters change: every other one stays as it was, loggedAuth among
-  // them, which customFetch reads from the address on each request.
+  // parameters change: every other one stays as it was (customFetch reads
+  // loggedAuth only under /provider/, so on this page it signs nobody in).
   const changeQuery = useCallback((query: MediaLibraryQuery) => {
     const params = new URLSearchParams(window.location.search);
     if (query.type) {

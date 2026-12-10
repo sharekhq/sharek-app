@@ -17,6 +17,7 @@ jest.mock(
 import dayjs from 'dayjs';
 import { SubscriptionService } from './subscription.service';
 import { pricing } from './pricing';
+import { Sections } from '@gitroom/backend/services/auth/permissions/permission.exception.class';
 
 const makeService = (
   over: { totalUse?: number; subscription?: unknown; deleted?: number } = {}
@@ -379,5 +380,117 @@ describe('comping a plan', () => {
       { id: 'org-1' }
     );
     expect(repository.updateCustomerId).not.toHaveBeenCalled();
+  });
+});
+
+// The check and the charge are one step (reserveCredit, see
+// subscription.repository.spec.ts), so work that has no credit left never starts.
+// The race of two requests at the same moment is not proven here or there: it
+// needs a database, and these cases use a double.
+describe('useCredit', () => {
+  const makeCredits = (reserved: { id: string } | null = { id: 'credit-1' }) => {
+    const made = makeService();
+    Object.assign(made.repository, {
+      reserveCredit: jest.fn().mockResolvedValue(reserved),
+      refundCredits: jest.fn().mockResolvedValue({ count: 1 }),
+    });
+    return made as typeof made & {
+      repository: typeof made.repository & {
+        reserveCredit: jest.Mock;
+        refundCredits: jest.Mock;
+      };
+    };
+  };
+
+  it('reserves one credit against the plan limit and the window start, then runs the work with its id', async () => {
+    const { service, repository } = makeCredits();
+    const work = jest.fn().mockResolvedValue('done');
+
+    const result = await service.useCredit(org(), 'ai_images', work, true);
+
+    expect(result).toBe('done');
+    expect(repository.reserveCredit).toHaveBeenCalledWith('org-1', 'ai_images', {
+      from: service.currentPeriodStart(createdAt),
+      max: pricing.STANDARD.image_generation_count,
+    });
+    expect(work).toHaveBeenCalledWith('credit-1');
+  });
+
+  it.each([
+    ['ai_images', Sections.IMAGES_PER_MONTH],
+    ['ai_videos', Sections.VIDEOS_PER_MONTH],
+  ])(
+    'refuses %s with the reset date when no credit is left, and the work never starts',
+    async (type, section) => {
+      const { service } = makeCredits(null);
+      const work = jest.fn();
+
+      const error = await service
+        .useCredit(org(), type, work, true)
+        .catch((e) => e);
+
+      expect(error.getStatus()).toBe(402);
+      expect(error.getResponse()).toEqual({
+        action: 'create',
+        section,
+        resetsAt: service
+          .currentPeriodStart(createdAt)
+          .add(1, 'month')
+          .toISOString(),
+      });
+      expect(work).not.toHaveBeenCalled();
+    }
+  );
+
+  it('refuses the free plan without a date, and reserves nothing', async () => {
+    const { service, repository } = makeCredits();
+    const work = jest.fn();
+
+    const error = await service
+      .useCredit(org({ tier: 'FREE' }), 'ai_images', work, true)
+      .catch((e) => e);
+
+    expect(error.getResponse()).toEqual({
+      action: 'create',
+      section: Sections.IMAGES_PER_MONTH,
+      resetsAt: undefined,
+    });
+    expect(repository.reserveCredit).not.toHaveBeenCalled();
+    expect(work).not.toHaveBeenCalled();
+  });
+
+  it('gives the credit back when the work fails, and passes the failure on', async () => {
+    const { service, repository } = makeCredits();
+    const failure = new Error('the model is down');
+
+    await expect(
+      service.useCredit(org(), 'ai_images', async () => {
+        throw failure;
+      }, true)
+    ).rejects.toBe(failure);
+
+    expect(repository.refundCredits).toHaveBeenCalledWith('org-1', 'credit-1');
+  });
+
+  it('keeps the credit when the work succeeds', async () => {
+    const { service, repository } = makeCredits();
+
+    await service.useCredit(org(), 'ai_images', async () => 'ok', true);
+
+    expect(repository.refundCredits).not.toHaveBeenCalled();
+  });
+
+  it('records the use without any limit while Stripe is not set up', async () => {
+    const { service, repository } = makeCredits();
+    const work = jest.fn().mockResolvedValue('done');
+
+    await service.useCredit(org({ tier: 'FREE' }), 'ai_images', work, false);
+
+    expect(repository.reserveCredit).toHaveBeenCalledWith(
+      'org-1',
+      'ai_images',
+      undefined
+    );
+    expect(work).toHaveBeenCalledWith('credit-1');
   });
 });

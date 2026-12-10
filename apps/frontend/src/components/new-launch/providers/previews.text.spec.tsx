@@ -1,3 +1,5 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { act, FC, ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -154,6 +156,23 @@ describe('Instagram', () => {
 
     expect(host.querySelector('span[dir="auto"]')?.textContent).toBe(
       'صباح الخير'
+    );
+  });
+});
+
+// Reddit's own preview is in its file but nothing shows it, so it can't be
+// rendered here: its source says that the post is cleaned first.
+describe('Reddit', () => {
+  it('cleans the post before its preview renders it as HTML', () => {
+    const source = readFileSync(
+      join(__dirname, 'reddit/reddit.provider.tsx'),
+      'utf8'
+    );
+    const rendered = source.match(/__html: .*/g);
+
+    expect(rendered).toHaveLength(2);
+    rendered?.forEach((html) =>
+      expect(html).toContain('__html: sanitizePostContent(')
     );
   });
 });

@@ -29,9 +29,10 @@ export type AttributionSet = Partial<Record<AttributionKey, string>>;
 export const ATTRIBUTION_MAX_LENGTH = 256;
 
 // Activation and password-reset links carry a JWT in the path, and
-// ?loggedAuth= carries a session JWT. The API accepts any of them as a login,
-// with no expiry, so none may reach PostHog: the browser masks them in every
-// event, and the arrival set drops a value that carries one.
+// ?loggedAuth= carries a session JWT (it signs in only under /provider/, but
+// any page's address can hold one). Whoever reads one can act on the account,
+// so none may reach PostHog: the browser masks them in every event, and the
+// arrival set drops a value that carries one.
 export const AUTH_TOKEN_IN_URL =
   /(\/auth\/(?:activate|forgot)\/|[?&]loggedAuth=)[\w.-]+/g;
 

@@ -16,6 +16,7 @@ jest.mock(
 );
 
 import { HttpException } from '@nestjs/common';
+import { AuthService } from '@gitroom/helpers/auth/auth.service';
 import {
   OAuthService,
   hubspotInstallUrl,
@@ -134,5 +135,118 @@ describe('the HubSpot install errors', () => {
       'Could not finish installing Sharek in HubSpot: code expired'
     );
     expect(failure.message).not.toMatch(/postiz/i);
+  });
+});
+
+// A static app (Settings > Developers) redirects to the address stored on it,
+// and only it refreshes; a dynamic client has neither field in its answers.
+describe('static and dynamic apps', () => {
+  const secret = 'pcs_secret';
+  const staticApp = {
+    id: 'app-1',
+    clientId: 'static-client',
+    clientSecret: AuthService.fixedEncryption(secret),
+    dynamic: false,
+    tokenEndpointAuthMethod: 'client_secret_post',
+    redirectUrl: 'https://app.example/callback',
+  };
+  const dynamicApp = {
+    ...staticApp,
+    id: 'app-2',
+    clientId: 'dynamic-client',
+    dynamic: true,
+  };
+  const authorization = (app: { id: string }) => ({
+    id: 'auth-1',
+    oauthAppId: app.id,
+    codeExpiresAt: new Date(Date.now() + 60_000),
+    codeChallenge: null,
+    redirectUri: null,
+  });
+
+  const makeRepositoryService = (app: { id: string }) =>
+    new OAuthService(
+      {
+        getAppByClientId: jest.fn().mockResolvedValue(app),
+        findByCode: jest.fn().mockResolvedValue(authorization(app)),
+        findByAccessToken: jest.fn().mockResolvedValue(authorization(app)),
+        exchangeCodeForToken: jest.fn().mockResolvedValue({
+          organizationId: 'org-1',
+          organization: { paymentId: null },
+        }),
+      } as unknown as ConstructorParameters<typeof OAuthService>[0],
+      {} as ConstructorParameters<typeof OAuthService>[1]
+    );
+
+  it.each(['javascript:alert(1)', 'data:text/html,x', 'not a url'])(
+    'refuses to authorize a static app whose redirect address is %p',
+    async (redirectUrl) => {
+      const failure = await makeRepositoryService({
+        ...staticApp,
+        redirectUrl,
+      })
+        .validateAuthorizationRequest(staticApp.clientId)
+        .catch((err: unknown) => err);
+
+      expect(failure).toBeInstanceOf(HttpException);
+      expect((failure as HttpException).getStatus()).toBe(400);
+      expect((failure as HttpException).message).toBe('Invalid redirect_uri');
+    }
+  );
+
+  it('authorizes a static app whose redirect address is a web address', async () => {
+    await expect(
+      makeRepositoryService(staticApp).validateAuthorizationRequest(
+        staticApp.clientId
+      )
+    ).resolves.toEqual(staticApp);
+  });
+
+  it('gives a static app a refresh token and an expiry with its code exchange', async () => {
+    const answer = await makeRepositoryService(staticApp).exchangeCodeForToken(
+      'code-1',
+      staticApp.clientId,
+      secret
+    );
+
+    expect(answer.access_token).toMatch(/^pos_/);
+    expect(answer).toMatchObject({
+      refresh_token: answer.access_token,
+      expires_in: expect.any(Number),
+    });
+  });
+
+  it('gives a dynamic client neither a refresh token nor an expiry', async () => {
+    const answer = await makeRepositoryService({
+      ...dynamicApp,
+      tokenEndpointAuthMethod: 'none',
+    }).exchangeCodeForToken('code-1', dynamicApp.clientId);
+
+    expect(answer).not.toHaveProperty('refresh_token');
+    expect(answer).not.toHaveProperty('expires_in');
+  });
+
+  it('refreshes a static app with its secret, handing back the same token', async () => {
+    await expect(
+      makeRepositoryService(staticApp).refreshAccessToken(
+        staticApp.clientId,
+        secret,
+        'pos_token'
+      )
+    ).resolves.toMatchObject({
+      access_token: 'pos_token',
+      refresh_token: 'pos_token',
+      expires_in: expect.any(Number),
+    });
+  });
+
+  it('refuses a static app refresh with the wrong secret', async () => {
+    const failure = await makeRepositoryService(staticApp)
+      .refreshAccessToken(staticApp.clientId, 'wrong', 'pos_token')
+      .catch((err: unknown) => err);
+
+    expect((failure as HttpException).getResponse()).toEqual({
+      error: 'invalid_client',
+    });
   });
 });

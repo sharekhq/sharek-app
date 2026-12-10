@@ -35,3 +35,25 @@ describe('proxy and the consent screen', () => {
     expect(response.headers.get('location')).toBeNull();
   });
 });
+
+// The mobile app's ?loggedAuth= signs in its /provider/ pages only: on any
+// other page a link could make the visitor act as another account.
+describe('proxy and ?loggedAuth=', () => {
+  it('does not let a link sign in a private page', async () => {
+    const response = await proxy(
+      new NextRequest('https://dash.sharek.app/launches?loggedAuth=jwt')
+    );
+
+    expect(response.headers.get('location')).toContain(
+      'https://dash.sharek.app/auth'
+    );
+  });
+
+  it('lets a /provider/ page through', async () => {
+    const response = await proxy(
+      new NextRequest('https://dash.sharek.app/provider/x?loggedAuth=jwt')
+    );
+
+    expect(response.headers.get('location')).toBeNull();
+  });
+});
