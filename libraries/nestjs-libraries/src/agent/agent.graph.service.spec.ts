@@ -107,6 +107,27 @@ describe('AgentGraphService.generatePictures', () => {
     expect(result.content[1].image).toBe('https://cdn.test/ECONDB64.png');
   });
 
+  // generateImage answers { output, creditId }, not the base64 itself: a data
+  // URL built from the answer's object would store `[object Object]`.
+  it('stores the answer\'s base64, never the answer itself', async () => {
+    media.generateImage.mockResolvedValue({
+      output: 'B64',
+      creditId: 'credit-1',
+    });
+
+    await service.generatePictures(
+      {
+        isPicture: true,
+        content: [{ content: 'post 1', prompt: 'a red pomegranate' }],
+      } as any,
+      org
+    );
+
+    const stored = storage.uploadSimple.mock.calls[0][0];
+    expect(stored.startsWith('data:image/png;base64,')).toBe(true);
+    expect(stored).not.toContain('[object');
+  });
+
   // `streamMode: 'values'` emits the full state after every node and
   // posts.controller writes those frames to the client verbatim, so an org in
   // state would hand any member running the wizard the apiKey, the paymentId

@@ -38,7 +38,7 @@ jest.mock('isomorphic-dompurify', () => ({
   default: { sanitize: jest.fn(), addHook: jest.fn() },
 }));
 
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { createServer, Server } from 'http';
 import { AddressInfo } from 'net';
 import { PostsService } from './posts.service';
@@ -771,5 +771,83 @@ describe('PostsService.updateTags', () => {
     expect(JSON.parse(updated.settings as string)).toEqual({
       title: `Part 2, after ${link}`,
     });
+  });
+});
+
+describe('PostsService.changeDate', () => {
+  const FUTURE = '2999-01-01T10:00:00.000Z';
+  const PAST = '2000-01-01T10:00:00.000Z';
+
+  // Workflows are the job that publishes the post: what the date change
+  // restarts is seen as a workflow being started.
+  const setup = (state: string) => {
+    const start = jest.fn().mockResolvedValue(undefined);
+    const temporal = {
+      client: {
+        getRawClient: () => ({
+          workflow: { list: async function* () {}, start },
+        }),
+      },
+    };
+    const repository = {
+      getPostById: jest.fn().mockResolvedValue({
+        id: 'post-1',
+        state,
+        integration: { providerIdentifier: 'x' },
+      }),
+      changeDate: jest.fn().mockResolvedValue({ id: 'post-1' }),
+    };
+    return { ...makeService({ repository, temporal }), start };
+  };
+
+  it('restarts the job of a queued post whose date is updated', async () => {
+    const { service, repository, start } = setup('QUEUE');
+
+    await service.changeDate('org-1', 'post-1', FUTURE, 'update');
+
+    expect(repository.changeDate).toHaveBeenCalledWith(
+      'org-1',
+      'post-1',
+      FUTURE,
+      false,
+      'update'
+    );
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a past date for a queued post, with a 400 and nothing written', async () => {
+    const { service, repository, start } = setup('QUEUE');
+
+    const err = await service
+      .changeDate('org-1', 'post-1', PAST, 'update')
+      .catch((e) => e);
+
+    expect(err).toBeInstanceOf(BadRequestException);
+    expect(repository.changeDate).not.toHaveBeenCalled();
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it('never starts a job for a draft, rescheduled or updated', async () => {
+    const { service, start } = setup('DRAFT');
+
+    await service.changeDate('org-1', 'post-1', FUTURE, 'schedule');
+    await service.changeDate('org-1', 'post-1', FUTURE, 'update');
+
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it('does not publish a published post again when its date is updated', async () => {
+    const { service, repository, start } = setup('PUBLISHED');
+
+    await service.changeDate('org-1', 'post-1', FUTURE, 'update');
+
+    expect(repository.changeDate).toHaveBeenCalledWith(
+      'org-1',
+      'post-1',
+      FUTURE,
+      false,
+      'update'
+    );
+    expect(start).not.toHaveBeenCalled();
   });
 });

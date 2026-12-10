@@ -114,6 +114,18 @@ describe('AutopostService.generatePicture', () => {
     expect(state.image).toBe(mediaRow);
   });
 
+  // generateImage answers { output, creditId }: the stored picture is built
+  // from the base64 alone, never from the answer's object.
+  it('stores the answer\'s base64 as a PNG data URL, never the answer itself', async () => {
+    const { service, storage } = makeService();
+
+    await service.generatePicture(pictureState());
+
+    const stored = storage.uploadSimple.mock.calls[0][0];
+    expect(stored.startsWith('data:image/png;base64,')).toBe(true);
+    expect(stored).not.toContain('[object');
+  });
+
   // Autopost is unattended: a customer's publishing pipeline must not stop
   // because an image could not be paid for. The article is the point; the
   // picture is the extra, and schedulePost already drafts without one.

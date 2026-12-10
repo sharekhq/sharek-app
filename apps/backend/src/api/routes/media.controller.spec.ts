@@ -276,6 +276,28 @@ describe.each([
     expect(res.ended).toBe(true);
   });
 
+  // The status line is a 200 by then, so the limit's own sentence is what the
+  // window shows.
+  it('ends with the limit\'s sentence when a refusal comes after the stream opened', async () => {
+    const res = fakeResponse();
+
+    await handle(
+      {
+        [preflight]: jest.fn().mockResolvedValue(prepared),
+        [generator]: render([], refusal()),
+      },
+      res
+    );
+
+    expect(res.frames[res.frames.length - 1]).toEqual({
+      name: 'error',
+      error: true,
+      message:
+        'You have reached the maximum number of generated images for your subscription. Please upgrade your subscription to generate more images.',
+    });
+    expect(res.ended).toBe(true);
+  });
+
   // The render cannot be cancelled once it is running; it finishes and saves
   // on its credit, but nothing is written to a client that has left.
   it('stops writing once the client has gone', async () => {

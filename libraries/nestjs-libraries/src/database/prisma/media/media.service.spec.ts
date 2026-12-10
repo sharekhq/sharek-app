@@ -3690,3 +3690,99 @@ describe('deleteManyMedia, as the Media library deletes a selection', () => {
     expect(removeFile).not.toHaveBeenCalled();
   });
 });
+
+// A credit is linked to the media it paid for, for the usage table only: a
+// failure to link is logged and hides nothing of what the credit already paid.
+describe('the credit linked to the media it paid for', () => {
+  const twoPhaseVideo = () => ({
+    trial: true,
+    instance: {
+      create: jest.fn(async function* () {
+        yield { name: 'progress', percent: 50 };
+        yield { name: 'done', url: 'https://provider/raw.mp4' };
+      }),
+    },
+  });
+
+  const logged = () =>
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  const cases = [
+    [
+      'an image render',
+      (service: MediaService) => generateWithPrompt(service),
+      () => ({ openAi: openAi() }),
+    ],
+    [
+      'a one-shot video',
+      (service: MediaService, video: any) =>
+        drain(service.processVideo(org, body(), video)),
+      () => ({ video: oneShotVideo() }),
+    ],
+    [
+      'a two-phase video',
+      (service: MediaService, video: any) =>
+        drain(service.createVideo(org, body(), video)),
+      () => ({ video: twoPhaseVideo() }),
+    ],
+  ] as const;
+
+  describe.each(cases)('%s', (_name, run, setup) => {
+    it('links the credit it spent to the saved media', async () => {
+      const over = setup() as any;
+      const { service, subscription } = makeService(over);
+
+      await run(service, over.video);
+
+      expect(subscription.linkCreditsToMedia).toHaveBeenCalledTimes(1);
+      expect(subscription.linkCreditsToMedia).toHaveBeenCalledWith(
+        'org-1',
+        ['credit-1'],
+        'media-1'
+      );
+    });
+
+    it('logs a link that fails and still answers the saved media', async () => {
+      const over = setup() as any;
+      const { service, subscription } = makeService(over);
+      subscription.linkCreditsToMedia.mockRejectedValue(new Error('db down'));
+      const log = logged();
+
+      const frames = await run(service, over.video);
+
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(frames[frames.length - 1]).toEqual({
+        name: 'done',
+        media: expect.objectContaining({ id: 'media-1' }),
+      });
+    });
+  });
+
+  it('yields the one-shot video\'s done frame only after the work, on one credit', async () => {
+    const video = oneShotVideo();
+    const { service, subscription, saveFile } = makeService({ video });
+    const order: string[] = [];
+    video.instance.process.mockImplementation(async () => {
+      order.push('render');
+      return 'https://provider/raw.mp4';
+    });
+    saveFile.mockImplementation(async () => {
+      order.push('save');
+      return { id: 'media-1' } as any;
+    });
+    subscription.linkCreditsToMedia.mockImplementation(async () => {
+      order.push('link');
+    });
+
+    for await (const frame of service.processVideo(org, body(), video as any)) {
+      order.push(frame.name);
+    }
+
+    expect(order).toEqual(['render', 'save', 'link', 'done']);
+    expect(subscription.useCredit).toHaveBeenCalledTimes(1);
+  });
+});
