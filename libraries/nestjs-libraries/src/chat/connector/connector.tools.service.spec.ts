@@ -991,3 +991,19 @@ describe('the Claude toolset', () => {
     });
   });
 });
+
+describe('a source tool with no row in the list', () => {
+  const withNew = {
+    ...source,
+    brandNewTool: { ...source.integrationList, id: 'brandNewTool' },
+  };
+
+  it.each(['chatgpt', 'claude'] as const)(
+    'is not served on %s',
+    (connector) => {
+      expect(Object.keys(service.tools(withNew, connector))).toEqual(
+        Object.keys(service.tools(source, connector))
+      );
+    }
+  );
+});
