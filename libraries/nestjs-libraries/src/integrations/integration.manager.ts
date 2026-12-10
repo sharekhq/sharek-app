@@ -259,7 +259,7 @@ export class IntegrationManager {
     identifier: string;
     actions: (AutomationActionParams & { methodName: string })[];
   }[] {
-    return socialIntegrationList
+    return filterListedProviders(socialIntegrationList)
       .filter(
         (p) => !!p.automationEvents && !this.isHiddenProvider(p.identifier)
       )

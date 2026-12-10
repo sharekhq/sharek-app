@@ -10,6 +10,7 @@ const variables = {
   showUpstreamExtras: false,
   showThirdParty: false,
   supportEnabled: false,
+  automations: false,
 };
 const user = { orgId: 'org-1', tier: 'STANDARD', role: 'ADMIN' };
 // A key with no translation here reads as its English default.
@@ -62,6 +63,7 @@ beforeEach(() => {
   variables.showUpstreamExtras = false;
   variables.showThirdParty = false;
   variables.supportEnabled = false;
+  variables.automations = false;
   user.tier = 'STANDARD';
   user.role = 'ADMIN';
   Object.keys(translations).forEach((key) => delete translations[key]);
@@ -166,6 +168,15 @@ describe('the side menu', () => {
     expect(items).not.toContain('Make UGC');
     // The menu did render: an unrelated empty rail would otherwise pass.
     expect(items).toContain('Settings');
+  });
+
+  // Automations are off for the whole instance until its token is set: the
+  // page's switch is false, so the rail has no entry for it.
+  it('has no Automations entry unless the automations switch is on', async () => {
+    expect(await menu()).not.toContain('Automations');
+
+    variables.automations = true;
+    expect(await menu()).toContain('Automations');
   });
 
   // What showUpstreamExtras still hides on the rail.

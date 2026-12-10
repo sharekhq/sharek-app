@@ -129,6 +129,24 @@ interface Exemption {
 // that — the Latin lockup owns it, the nav logo does not.
 const EXEMPT: readonly Exemption[] = [
   {
+    file: 'components/automations/automation.modal.tsx',
+    text: '{{name}}On',
+    reason:
+      'The name of a form field (`${name}On`, e.g. replyOn) read back by useWatch and register. It is never shown to a reader.',
+  },
+  {
+    file: 'components/layout/x.pixel.component.tsx',
+    text: 'Lax',
+    reason:
+      'The SameSite value of the _twclid cookie. A cookie attribute the browser parses, not screen text.',
+  },
+  {
+    file: 'components/layout/linkedin.pixel.component.tsx',
+    text: 'Lax',
+    reason:
+      'The SameSite value of the cookie the LinkedIn pixel component writes. A cookie attribute the browser parses, not screen text.',
+  },
+  {
     file: 'components/new-launch/providers/gmb/gmb.provider.tsx',
     text: 'SAVE20',
     reason:
@@ -229,6 +247,12 @@ const EXEMPT: readonly Exemption[] = [
       "The second argument of window.open is the window NAME — the handle a later open() reuses to target the same popup — not text anyone reads. The audit filed it as screen text; it is not one, and translating it would make the name change with the language. Every other window.open in this app passes '_blank' there.",
   },
   {
+    file: 'components/launches/review.ask.banner.tsx',
+    text: 'noopener,noreferrer',
+    reason:
+      'The third argument of window.open is the window features string (no opener, no referrer), not text anyone reads.',
+  },
+  {
     file: 'components/onboarding/onboarding.modal.tsx',
     text: 'Other agents',
     reason:
@@ -245,12 +269,6 @@ const EXEMPT: readonly Exemption[] = [
     text: 'Failed to load credits',
     reason:
       "Thrown, never rendered: the credits fetcher's Error becomes SWR's `error`, which the billing cycle never reads, and showConfirmedPlan's empty catch swallows it.",
-  },
-  {
-    file: 'components/launches/review.ask.banner.tsx',
-    text: 'noopener,noreferrer',
-    reason:
-      'The third argument of window.open is the window features string (no opener, no referrer), not text anyone reads.',
   },
   {
     file: 'components/billing/main.billing.component.tsx',
