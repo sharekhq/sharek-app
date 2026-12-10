@@ -157,7 +157,6 @@ export class BillingController {
   }
 
   @Post('/sync')
-  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
   async sync(
     @GetOrgFromRequest() org: Organization,
     @GetUserFromRequest() user: User,
