@@ -79,32 +79,6 @@ export const startMcp = async (app: INestApplication) => {
     ...(await loadToolsService.loadTools(true)),
   };
 
-  // The Claude connector directory does not accept AI media generation tools,
-  // so the directory-facing endpoint hides them. Direct connections
-  // (/mcp, /mcp/:id, /sse/:id) and the ChatGPT app keep the full toolset.
-  const claudeHiddenTools = [
-    'generateImageTool',
-    'generateVideoTool',
-    'videoStatusTool',
-    'generateVideoOptions',
-    'videoFunctionTool',
-    // clipping renders new videos (AI picked cuts, burned-in captions)
-    'clippingTool',
-    'clippingStatusTool',
-    'clippingWidgetTicketTool',
-    // new since the Claude directory review was submitted: they stay off the
-    // reviewed endpoint until that review ends, then leave this list
-    'integrationConnectTool',
-    'integrationAnalyticsTool',
-    'postAnalyticsTool',
-    'postAttachmentsTool',
-  ];
-  const withoutClaudeHidden = <T extends Record<string, unknown>>(source: T) =>
-    Object.fromEntries(
-      Object.entries(source).filter(([name]) => !claudeHiddenTools.includes(name))
-    ) as T;
-  const claudeTools = withoutClaudeHidden(tools);
-
   const backendUrl = process.env.NEXT_PUBLIC_OVERRIDE_BACKEND_URL || process.env.NEXT_PUBLIC_BACKEND_URL;
   // this runs before the backend listens: a bucket url that doesn't parse only
   // costs the widget its thumbnails, never the boot
@@ -169,34 +143,31 @@ export const startMcp = async (app: INestApplication) => {
     appResources,
   });
 
-  // The ChatGPT connection: its own tool names, descriptions and widget, no agent
+  // The ChatGPT and Claude connections: their own tool names, descriptions
+  // and widget, no agent, both from the one shared list
+  const connectorResources = connectorToolsService.resources(
+    appResources[UPLOAD_WIDGET_URI],
+    backendUrl!,
+    UploadFactory.processorEnabled()
+  );
   const chatgptServer = new MCPServer({
     name: CONNECTOR_SERVER_NAME,
     version: '1.0.0',
     protocolVersion: '2026-07-28',
-    tools: connectorToolsService.tools(tools),
-    appResources: connectorToolsService.resources(
-      appResources[UPLOAD_WIDGET_URI],
-      backendUrl!,
-      UploadFactory.processorEnabled()
-    ),
+    tools: connectorToolsService.tools(tools, 'chatgpt'),
+    appResources: connectorResources,
   });
-
-  // a widget of a hidden tool is hidden with it
-  const { [CLIPPING_WIDGET_URI]: hiddenWidget, ...claudeAppResources } = appResources as Record<string, (typeof appResources)[typeof UPLOAD_WIDGET_URI]>;
-
-  const claudeOauthServer = new MCPServer({
-    name: 'Sharek MCP',
+  const claudeServer = new MCPServer({
+    name: CONNECTOR_SERVER_NAME,
     version: '1.0.0',
     protocolVersion: '2026-07-28',
-    tools: claudeTools,
-    appResources: claudeAppResources,
+    tools: connectorToolsService.tools(tools, 'claude'),
+    appResources: connectorResources,
   });
 
   // Self-hosted connections, built from the agent tools so the ui:// widgets
   // (which upload to this server) are left out
   let selfHostedServer: MCPServer | undefined;
-  let claudeSelfHostedServer: MCPServer | undefined;
   if (selfHostedRelayEnabled()) {
     const selfHostedTools = mcpRelayService.tools(agentTools);
     selfHostedServer = new MCPServer({
@@ -204,12 +175,6 @@ export const startMcp = async (app: INestApplication) => {
       version: '1.0.0',
       protocolVersion: '2026-07-28',
       tools: selfHostedTools,
-    });
-    claudeSelfHostedServer = new MCPServer({
-      name: 'Sharek MCP',
-      version: '1.0.0',
-      protocolVersion: '2026-07-28',
-      tools: withoutClaudeHidden(selfHostedTools),
     });
   }
 
@@ -302,8 +267,8 @@ export const startMcp = async (app: INestApplication) => {
     '/mcp-oauth-chatgpt': { middleware: createResourceMiddleware('/mcp-oauth-chatgpt', '/mcp-oauth-chatgpt'), mcpServer: chatgptServer },
     // Former ChatGPT path, kept for connectors that were created against it
     '/mcp-oauth': { middleware: createResourceMiddleware('/mcp-oauth', '/mcp-oauth-dynamic'), mcpServer: oauthServer, selfHostedServer },
-    // Claude connector directory submission
-    '/mcp-oauth-claude': { middleware: createResourceMiddleware('/mcp-oauth-claude', '/mcp-oauth-dynamic'), mcpServer: claudeOauthServer, selfHostedServer: claudeSelfHostedServer },
+    // Claude connector directory submission. No selfHostedServer, like ChatGPT's
+    '/mcp-oauth-claude': { middleware: createResourceMiddleware('/mcp-oauth-claude', '/mcp-oauth-dynamic'), mcpServer: claudeServer },
     // Clients that register themselves through DCR (/oauth/register) - not
     // directory-reviewed, so they get the full toolset (media generation included)
     '/mcp-oauth-dynamic': { middleware: createResourceMiddleware('/mcp-oauth-dynamic', '/mcp-oauth-dynamic'), mcpServer: oauthServer, selfHostedServer },

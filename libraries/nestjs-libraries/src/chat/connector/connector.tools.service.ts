@@ -10,6 +10,7 @@ import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
 import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
 import {
   CONNECTOR_TOOLSET,
+  Connector,
   CONNECTOR_UPLOAD_WIDGET_URI,
 } from '@gitroom/nestjs-libraries/chat/connector/connector.toolset';
 import { uploadWidgetHtml } from '@gitroom/nestjs-libraries/chat/ui/upload.widget';
@@ -260,17 +261,20 @@ export class ConnectorToolsService {
     }
   }
 
-  tools(source: Record<string, any>) {
+  tools(source: Record<string, any>, connector: Connector) {
+    const rows = Object.entries(CONNECTOR_TOOLSET).filter(
+      ([, row]) => !row.omittedOn?.[connector]
+    );
     // Every source name, record key and id alike, to its connector name.
     const names = Object.fromEntries(
-      Object.entries(CONNECTOR_TOOLSET).flatMap(([key, row]) =>
+      rows.flatMap(([key, row]) =>
         [key, source[key]?.id].filter(Boolean).map((from) => [from, row.name])
       )
     );
     const providers = this._offeredProviders();
     const lookups = source.triggerTool ? this._offeredLookups(providers) : [];
 
-    const core = Object.entries(CONNECTOR_TOOLSET)
+    const core = rows
       .filter(([key]) => source[key] && key !== 'integrationSchema')
       .flatMap(([key, row]) =>
         this._built(row.name, () => {
@@ -280,7 +284,10 @@ export class ConnectorToolsService {
           return createTool({
             id: row.name,
             description: row.description,
-            inputSchema: withDescriptions(src.inputSchema, row.input),
+            inputSchema: withDescriptions(src.inputSchema, {
+              ...row.input,
+              ...row.inputOn?.[connector],
+            }),
             outputSchema: withDescriptions(src.outputSchema, row.output),
             mcp: {
               annotations: { title: row.title, ...row.annotations },
@@ -294,7 +301,8 @@ export class ConnectorToolsService {
 
     return Object.fromEntries([
       ...core,
-      ...(source.integrationSchema
+      ...(source.integrationSchema &&
+      rows.some(([key]) => key === 'integrationSchema')
         ? this._built(CONNECTOR_TOOLSET.integrationSchema.name, () =>
             this._postingRulesTool(
               source.integrationSchema,
@@ -303,7 +311,8 @@ export class ConnectorToolsService {
                 CONNECTOR_TOOLSET.integrationSchema.resultRewrites
               ),
               providers,
-              lookups
+              lookups,
+              connector
             )
           )
         : []),
@@ -321,7 +330,8 @@ export class ConnectorToolsService {
     src: any,
     rewrite: (text: string) => string,
     providers: string[],
-    lookups: OfferedLookup[]
+    lookups: OfferedLookup[],
+    connector: Connector
   ) {
     const row = CONNECTOR_TOOLSET.integrationSchema;
 
@@ -330,6 +340,7 @@ export class ConnectorToolsService {
       description: row.description,
       inputSchema: withDescriptions(src.inputSchema, {
         ...row.input,
+        ...row.inputOn?.[connector],
         platform: `The platform identifier of the channel, one of ${providers.join(
           ', '
         )}`,
