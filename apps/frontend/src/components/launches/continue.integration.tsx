@@ -8,6 +8,10 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import i18next from 'i18next';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { continueProviderList } from '@gitroom/frontend/components/new-launch/providers/continue-provider/list';
+import {
+  failedPagesMessage,
+  saveRefusalText,
+} from '@gitroom/frontend/components/new-launch/providers/continue-provider/with-continue-provider';
 import { IntegrationContext } from '@gitroom/frontend/components/launches/helpers/use.integration';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
@@ -249,7 +253,7 @@ export const ContinueIntegration: FC<{
   }, []);
 
   const onSave = useCallback(
-    async (data: any) => {
+    async (data: any, pageNames: string[] = []) => {
       if (!twoStepState) return;
 
       setIsSaving(true);
@@ -293,13 +297,7 @@ export const ContinueIntegration: FC<{
           response.status !== HttpStatusCode.Created
         ) {
           const errorData = await response.json().catch(() => ({}));
-          setErrorMessage(
-            errorData.message ||
-              t(
-                'failed_to_save_channel_configuration',
-                'Failed to save channel configuration'
-              )
-          );
+          setErrorMessage(saveRefusalText(t, errorData.message));
           setError(true);
           return;
         }
@@ -307,25 +305,23 @@ export const ContinueIntegration: FC<{
         const { failed } = data?.pages
           ? await response.json().catch(() => ({}))
           : { failed: [] };
+        const added = t('channel_added', 'Channel added');
+        const failedMessage = failed?.length
+          ? failedPagesMessage(t, pageNames, failed, data.pages.length)
+          : '';
         if (failed?.length && failed.length >= data.pages.length) {
-          setErrorMessage(failed[0].error);
+          setErrorMessage(failedMessage);
           setError(true);
           return;
         }
         navigateOrShow(
-          `/launches?added=${provider}&msg=${
-            failed?.length
-              ? encodeURIComponent(
-                  `${data.pages.length - failed.length} of ${
-                    data.pages.length
-                  } channels added, ${failed[0].error}`
-                )
-              : 'Channel Added'
-          }${
+          `/launches?added=${provider}&msg=${encodeURIComponent(
+            failedMessage || added
+          )}${failedMessage ? '&msgType=warning' : ''}${
             twoStepState.onboarding ? '&onboarding=true' : ''
           }`,
           twoStepState.returnURL,
-          t('channel_added', 'Channel Added')
+          failedMessage || added
         );
       } finally {
         setIsSaving(false);

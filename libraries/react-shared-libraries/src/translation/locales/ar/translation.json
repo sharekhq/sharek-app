@@ -2758,5 +2758,18 @@
   "review_ask_link_invalid": "هذا الرابط غير صالح.",
   "tiktok_music_library_only": "لا يمكن إرفاق سوى المقاطع الموسيقية الرائجة من مكتبة الموسيقى التجارية على تيك توك هنا. الأصوات الأخرى على تيك توك غير متاحة.",
   "tiktok_music_preview_unavailable": "المعاينة غير متاحة",
-  "instagram_audio_preview_unavailable": "المعاينة غير متاحة"
+  "instagram_audio_preview_unavailable": "المعاينة غير متاحة",
+  "validation_could_not_add_page": "تعذرت إضافة الصفحة",
+  "validation_the_channel_limit_of_your_plan_was_reached": "بلغت الحد الأقصى لعدد القنوات في خطتك",
+  "validation_integration_not_found": "لم يتم العثور على القناة",
+  "validation_invalid_request": "طلب غير صالح",
+  "validation_provider_does_not_support_page_selection": "هذه المنصة لا تدعم اختيار الصفحات",
+  "validation_this_page_could_not_be_loaded_please_try_again": "تعذر تحميل هذه الصفحة، حاول مرة أخرى",
+  "validation_this_account_is_already_connected_as_another_channel_please_delete_one_of_them_first": "هذا الحساب متصل بالفعل كقناة أخرى، احذف إحدى القناتين أولًا",
+  "validation_too_many_pages_selected": "عدد الصفحات المحددة كبير جدًا",
+  "failed_page_unknown_reason": "لم تقبل المنصة هذه الصفحة",
+  "failed_page_item": "{{name}}: {{reason}}",
+  "failed_pages_separator": "؛ ",
+  "pages_added_partial": "تمت إضافة {{added}} من أصل {{total}}. تعذرت إضافة: {{pages}}",
+  "no_pages_added": "لم تتم إضافة أي صفحة: {{pages}}"
 }

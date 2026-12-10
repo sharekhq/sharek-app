@@ -48,6 +48,8 @@ let mockFilters: {
   channelsOpen?: boolean;
   update?: unknown;
 };
+// The address's query, as the connect page leaves it.
+let mockSearch = new URLSearchParams();
 const mockMenus = new Map<string, ComponentProps<typeof Menu>>();
 
 jest.mock('@gitroom/react/helpers/variable.context', () => ({
@@ -173,7 +175,7 @@ jest.mock(
 // on.
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: () => undefined, replace: () => undefined }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => mockSearch,
 }));
 jest.mock('@gitroom/helpers/utils/use.fire.events', () => ({
   useFireEvents: () => () => undefined,
@@ -291,6 +293,7 @@ beforeEach(() => {
   mockPanel = undefined;
   mockFilters = {};
   mockMenus.clear();
+  mockSearch = new URLSearchParams();
 });
 
 afterEach(() => {
@@ -662,5 +665,29 @@ describe('a channel disabled while hidden (C19)', () => {
     await render();
 
     expect(mockCalendar.selectedChannels).toBeNull();
+  });
+});
+
+// The connect page hands the calendar its message in the address. A page that
+// could not be added is a warning, not the green "added" toast (spec 072, C8a).
+describe('the message the connect page leaves (C8a)', () => {
+  it('shows a message as a success when nothing marks it', async () => {
+    mockSearch = new URLSearchParams({ msg: 'Channel added' });
+    await mount();
+
+    expect(mockToast).toHaveBeenCalledWith('Channel added', 'success');
+  });
+
+  it('shows it as a warning when the connect page marks it so', async () => {
+    mockSearch = new URLSearchParams({
+      msg: 'Added 1 of 2. Could not add: Touriesta: Could not add page',
+      msgType: 'warning',
+    });
+    await mount();
+
+    expect(mockToast).toHaveBeenCalledWith(
+      'Added 1 of 2. Could not add: Touriesta: Could not add page',
+      'warning'
+    );
   });
 });

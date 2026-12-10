@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { act, ComponentProps } from 'react';
 import { createRoot } from 'react-dom/client';
 
 // One factory renders the page/account picker for six providers
@@ -18,7 +18,11 @@ jest.mock(
   () => ({ useCustomProviderFunction: () => ({ get: async () => [] }) })
 );
 jest.mock('@gitroom/react/form/button', () => ({
-  Button: ({ children }: any) => <button type="button">{children}</button>,
+  Button: ({ children, onClick, disabled }: any) => (
+    <button type="button" onClick={onClick} disabled={disabled}>
+      {children}
+    </button>
+  ),
 }));
 
 import { withContinueProvider } from '@gitroom/frontend/components/new-launch/providers/continue-provider/with-continue-provider';
@@ -117,5 +121,139 @@ describe('the page picker', () => {
     const host = await render();
 
     expect(cards(host)[1].className).toContain('border-line');
+  });
+});
+
+// Several pages of one login (spec 072, C8a). The picker hands the host the
+// pages and, beside them, the name of each as the customer saw it on the card:
+// the server answers a failed page by its place in the list it was sent, so
+// the host needs a name for that place.
+const Several = withContinueProvider<Item, { id: string }>({
+  endpoint: 'pages',
+  swrKey: 'test-several',
+  titleKey: 'select_page',
+  titleDefault: 'Select Page:',
+  titleMultiple: { key: 'select_pages', text: 'Select Page(s):' },
+  emptyStateMessages: [{ key: 'none', text: 'Nothing here.' }],
+  getItemId: (item) => item.id,
+  getItemName: (item) => item.name,
+  getSelectionValue: (item) => ({ id: item.id }),
+  transformSaveData: (selection) => ({ page: selection.id }),
+  isSelected: (item, selection) => selection?.id === item.id,
+  renderItem: (item) => <div>{item.name}</div>,
+  multiple: true,
+});
+
+const renderSeveral = async (
+  props: Partial<ComponentProps<typeof Several>> = {},
+  Component: typeof Several = Several
+) => {
+  const onSave = jest.fn(async () => undefined);
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  await act(async () => {
+    createRoot(host).render(
+      <Component
+        onSave={onSave}
+        existingId={[]}
+        allowMultiple={true}
+        initialData={[
+          { id: 'a', name: 'Sharek' },
+          { id: 'b', name: 'Touriesta' },
+          { id: 'c', name: 'Third' },
+        ]}
+        {...props}
+      />
+    );
+  });
+  return { host, onSave };
+};
+
+const save = async (host: HTMLElement) => {
+  const button = Array.from(host.querySelectorAll('button')).find(
+    (candidate) => candidate.textContent === 'Save'
+  )!;
+  await act(async () => {
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+};
+
+describe('the picker for several pages', () => {
+  it('sends the pages in the order they were picked, with the name of each', async () => {
+    const { host, onSave } = await renderSeveral();
+
+    await pick(cards(host)[1]);
+    await pick(cards(host)[0]);
+    await save(host);
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith({ pages: [{ page: 'b' }, { page: 'a' }] }, [
+      'Touriesta',
+      'Sharek',
+    ]);
+  });
+
+  it('sends a page once however often its card is tapped', async () => {
+    const { host, onSave } = await renderSeveral();
+
+    await pick(cards(host)[0]);
+    await pick(cards(host)[1]);
+    await pick(cards(host)[1]);
+    await pick(cards(host)[1]);
+    await save(host);
+
+    expect(onSave).toHaveBeenCalledWith({ pages: [{ page: 'a' }, { page: 'b' }] }, [
+      'Sharek',
+      'Touriesta',
+    ]);
+  });
+
+  it('stops the picks of new pages at the room the plan has left', async () => {
+    const { host, onSave } = await renderSeveral({ maxNew: 2 });
+
+    await pick(cards(host)[0]);
+    await pick(cards(host)[1]);
+    await pick(cards(host)[2]);
+    await save(host);
+
+    expect(onSave).toHaveBeenCalledWith({ pages: [{ page: 'a' }, { page: 'b' }] }, [
+      'Sharek',
+      'Touriesta',
+    ]);
+  });
+
+  it('lets a page that is a channel already be picked beyond the limit, as it takes no slot', async () => {
+    const { host, onSave } = await renderSeveral({
+      maxNew: 1,
+      connectedIds: ['c'],
+    });
+
+    await pick(cards(host)[0]);
+    await pick(cards(host)[2]);
+    await save(host);
+
+    expect(onSave).toHaveBeenCalledWith({ pages: [{ page: 'a' }, { page: 'c' }] }, [
+      'Sharek',
+      'Third',
+    ]);
+  });
+
+  it('shows the plural title for several pages and the singular one when only one is allowed', async () => {
+    const several = await renderSeveral();
+    const single = await renderSeveral({ allowMultiple: false });
+
+    expect(several.host.textContent).toContain('Select Page(s):');
+    expect(single.host.textContent).toContain('Select Page:');
+    expect(single.host.textContent).not.toContain('Select Page(s):');
+  });
+
+  it('sends one page, as before, when the provider allows one', async () => {
+    const { host, onSave } = await renderSeveral({ allowMultiple: false });
+
+    await pick(cards(host)[0]);
+    await pick(cards(host)[1]);
+    await save(host);
+
+    expect(onSave).toHaveBeenCalledWith({ page: 'b' });
   });
 });

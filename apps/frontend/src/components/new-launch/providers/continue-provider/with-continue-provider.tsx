@@ -7,6 +7,7 @@ import { Button } from '@gitroom/react/form/button';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useCustomProviderFunction } from '@gitroom/frontend/components/launches/helpers/use.custom.provider.function';
 import { CheckmarkIcon } from '@gitroom/frontend/components/ui/icons';
+import { deriveTranslationKey } from '@gitroom/react/translation/derive-key';
 
 const SWR_OPTIONS = {
   refreshWhenHidden: false,
@@ -18,8 +19,68 @@ const SWR_OPTIONS = {
   refreshInterval: 0,
 };
 
+type Translate = ReturnType<typeof useT>;
+
+// A text the server gave for a page, in the reader's language: one with a key
+// shows translated, any other shows the general sentence, never the English
+const refusalText = (t: Translate, error: string, general: string) =>
+  t(deriveTranslationKey('validation', error), general);
+
+// The answer when the whole save was refused (a text, or none)
+export const saveRefusalText = (t: Translate, message: unknown) => {
+  const general = t(
+    'failed_to_save_channel_configuration',
+    'Failed to save channel configuration'
+  );
+  return typeof message === 'string'
+    ? refusalText(t, message, general)
+    : general;
+};
+
+// Says which pages the server could not add and why. `index` counts the pages
+// it kept, which are the ones sent, each once, so the name is the one at that
+// place among the picked pages. Each name is set apart for the direction of
+// the sentence it sits in.
+export const failedPagesMessage = (
+  t: Translate,
+  pageNames: string[],
+  failed: { index: number; error: string }[],
+  total: number
+) => {
+  const unknown = t(
+    'failed_page_unknown_reason',
+    'The platform did not accept this page'
+  );
+  const pages = failed
+    .map(({ index, error }) =>
+      t('failed_page_item', '{{name}}: {{reason}}', {
+        name: `\u2068${pageNames[index]}\u2069`,
+        reason: refusalText(t, error, unknown),
+        interpolation: { escapeValue: false },
+      })
+    )
+    .join(t('failed_pages_separator', '; '));
+  return failed.length >= total
+    ? t('no_pages_added', 'No page could be added: {{pages}}', {
+        pages,
+        interpolation: { escapeValue: false },
+      })
+    : t(
+        'pages_added_partial',
+        'Added {{added}} of {{total}}. Could not add: {{pages}}',
+        {
+          added: total - failed.length,
+          total,
+          pages,
+          interpolation: { escapeValue: false },
+        }
+      );
+};
+
 export interface ContinueProviderProps {
-  onSave: (data: any) => Promise<void>;
+  // pageNames: the name of each picked page, in the order of data.pages, for
+  // the host to say which page the server refused
+  onSave: (data: any, pageNames?: string[]) => Promise<void>;
   existingId: string[];
   initialData?: any[];
   isSaving?: boolean;
@@ -52,8 +113,7 @@ export interface ContinueProviderConfig<TItem, TSelection> {
   swrKey: string;
   titleKey: string;
   titleDefault: string;
-  titleMultipleKey?: string;
-  titleMultipleDefault?: string;
+  titleMultiple?: EmptyStateMessage;
   emptyStateMessages: EmptyStateMessage[];
   // Returns why an item can't be selected (rendered muted with a caption
   // and an info tooltip), or undefined when it is selectable
@@ -63,6 +123,8 @@ export interface ContinueProviderConfig<TItem, TSelection> {
   renderItem: (item: TItem, isSelected: boolean) => ReactNode;
   isSelected: (item: TItem, selection: TSelection | null) => boolean;
   getItemId: (item: TItem) => string;
+  // the name on the item's card, which a refused page is told by
+  getItemName?: (item: TItem) => string;
   // the provider saves several pages of one login (multiAdd)
   multiple?: boolean;
 }
@@ -75,8 +137,7 @@ export function withContinueProvider<TItem, TSelection>(
     swrKey,
     titleKey,
     titleDefault,
-    titleMultipleKey,
-    titleMultipleDefault,
+    titleMultiple,
     emptyStateMessages,
     getDisabledMessage,
     getSelectionValue,
@@ -84,6 +145,7 @@ export function withContinueProvider<TItem, TSelection>(
     renderItem,
     isSelected,
     getItemId,
+    getItemName,
     multiple,
   } = config;
 
@@ -161,12 +223,20 @@ export function withContinueProvider<TItem, TSelection>(
       if (!selections.length) {
         return;
       }
+      if (!isMultiple) {
+        await onSave(transformSaveData(selections[0]));
+        return;
+      }
       await onSave(
-        isMultiple
-          ? { pages: selections.map(transformSaveData) }
-          : transformSaveData(selections[0])
+        { pages: selections.map(transformSaveData) },
+        selections.map((selection) => {
+          const item = (resolvedData as TItem[]).find((candidate) =>
+            isSelected(candidate, selection)
+          )!;
+          return getItemName ? getItemName(item) : getItemId(item);
+        })
       );
-    }, [onSave, selections, isMultiple]);
+    }, [onSave, selections, isMultiple, resolvedData]);
 
     const filteredData = useMemo(() => {
       return (
@@ -209,8 +279,8 @@ export function withContinueProvider<TItem, TSelection>(
     return (
       <div className="flex flex-col gap-[20px]">
         <div>
-          {isMultiple && titleMultipleKey
-            ? t(titleMultipleKey, titleMultipleDefault!)
+          {isMultiple && titleMultiple
+            ? t(titleMultiple.key, titleMultiple.text)
             : t(titleKey, titleDefault)}
         </div>
         {isMultiple && !!channelQuota && (

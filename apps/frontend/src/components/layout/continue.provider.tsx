@@ -13,6 +13,10 @@ import i18next from 'i18next';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import {
+  failedPagesMessage,
+  saveRefusalText,
+} from '@gitroom/frontend/components/new-launch/providers/continue-provider/with-continue-provider';
 export const Null: FC<{
   onSave: (data: any) => Promise<void>;
   existingId: string[];
@@ -95,7 +99,7 @@ const ModalContent: FC<{
   const t = useT();
 
   const onSave = useCallback(
-    async (data: any) => {
+    async (data: any, pageNames: string[] = []) => {
       const response = await fetch(
         `/integrations/provider/${continueId}/connect`,
         {
@@ -109,10 +113,7 @@ const ModalContent: FC<{
       ) {
         if (response.status !== HttpStatusCode.PaymentRequired) {
           const errorData = await response.json().catch(() => ({}));
-          toaster.show(
-            errorData.message || 'Failed to save channel configuration',
-            'warning'
-          );
+          toaster.show(saveRefusalText(t, errorData.message), 'warning');
         }
         closeModal();
         return;
@@ -121,15 +122,7 @@ const ModalContent: FC<{
         const { failed } = await response.json().catch(() => ({}));
         if (failed?.length) {
           toaster.show(
-            t(
-              'some_pages_could_not_be_added',
-              '{{count}} of the selected pages could not be added: {{error}}',
-              {
-                count: failed.length,
-                error: failed[0].error,
-                interpolation: { escapeValue: false },
-              }
-            ),
+            failedPagesMessage(t, pageNames, failed, data.pages.length),
             'warning'
           );
         }

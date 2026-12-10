@@ -2607,5 +2607,18 @@
   "review_ask_link_invalid": "This link is not valid.",
   "tiktok_music_library_only": "Only trending tracks from TikTok's commercial music library can be attached here. Other TikTok sounds are not available.",
   "tiktok_music_preview_unavailable": "Preview unavailable",
-  "instagram_audio_preview_unavailable": "Preview unavailable"
+  "instagram_audio_preview_unavailable": "Preview unavailable",
+  "validation_could_not_add_page": "Could not add page",
+  "validation_the_channel_limit_of_your_plan_was_reached": "The channel limit of your plan was reached",
+  "validation_integration_not_found": "Integration not found",
+  "validation_invalid_request": "Invalid request",
+  "validation_provider_does_not_support_page_selection": "Provider does not support page selection",
+  "validation_this_page_could_not_be_loaded_please_try_again": "This page could not be loaded, please try again",
+  "validation_this_account_is_already_connected_as_another_channel_please_delete_one_of_them_first": "This account is already connected as another channel, please delete one of them first",
+  "validation_too_many_pages_selected": "Too many pages selected",
+  "failed_page_unknown_reason": "The platform did not accept this page",
+  "failed_page_item": "{{name}}: {{reason}}",
+  "failed_pages_separator": "; ",
+  "pages_added_partial": "Added {{added}} of {{total}}. Could not add: {{pages}}",
+  "no_pages_added": "No page could be added: {{pages}}"
 }
