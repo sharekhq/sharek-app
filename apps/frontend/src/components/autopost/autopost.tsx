@@ -251,7 +251,7 @@ export const AddOrEditWebhook: FC<{
   });
   const callBack = useCallback(
     async (values: any) => {
-      await fetch(data?.id ? `/autopost/${data?.id}` : '/autopost', {
+      const response = await fetch(data?.id ? `/autopost/${data?.id}` : '/autopost', {
         method: data?.id ? 'PUT' : 'POST',
         body: JSON.stringify({
           ...(data?.id
@@ -269,6 +269,9 @@ export const AddOrEditWebhook: FC<{
               }),
         }),
       });
+      if (!response.ok) {
+        return;
+      }
       toast.show(
         data?.id
           ? t('autopost_updated_successfully', 'Autopost updated successfully')
