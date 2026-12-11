@@ -855,16 +855,14 @@ describe('PostsService.changeDate', () => {
 describe('PostsService.getChannelPostsAnalytics, the posts list', () => {
   it('carries the unit of a metric, and leaves it out of one that has none', async () => {
     const repository = {
-      getPublishedPostsByIntegration: jest
-        .fn()
-        .mockResolvedValue([
-          {
-            id: 'post-1',
-            content: 'Hello',
-            image: '[]',
-            publishDate: new Date(),
-          },
-        ]),
+      getPublishedPostsByIntegration: jest.fn().mockResolvedValue([
+        {
+          id: 'post-1',
+          content: 'Hello',
+          image: '[]',
+          publishDate: new Date(),
+        },
+      ]),
     };
     const { service } = makeService({
       repository,

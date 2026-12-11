@@ -109,7 +109,7 @@ describe('AgentGraphService.generatePictures', () => {
 
   // generateImage answers { output, creditId }, not the base64 itself: a data
   // URL built from the answer's object would store `[object Object]`.
-  it('stores the answer\'s base64, never the answer itself', async () => {
+  it("stores the answer's base64, never the answer itself", async () => {
     media.generateImage.mockResolvedValue({
       output: 'B64',
       creditId: 'credit-1',

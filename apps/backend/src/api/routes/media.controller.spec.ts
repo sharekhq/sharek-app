@@ -278,7 +278,7 @@ describe.each([
 
   // The status line is a 200 by then, so the limit's own sentence is what the
   // window shows.
-  it('ends with the limit\'s sentence when a refusal comes after the stream opened', async () => {
+  it("ends with the limit's sentence when a refusal comes after the stream opened", async () => {
     const res = fakeResponse();
 
     await handle(

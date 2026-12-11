@@ -116,7 +116,7 @@ describe('AutopostService.generatePicture', () => {
 
   // generateImage answers { output, creditId }: the stored picture is built
   // from the base64 alone, never from the answer's object.
-  it('stores the answer\'s base64 as a PNG data URL, never the answer itself', async () => {
+  it("stores the answer's base64 as a PNG data URL, never the answer itself", async () => {
     const { service, storage } = makeService();
 
     await service.generatePicture(pictureState());

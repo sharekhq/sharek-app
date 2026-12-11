@@ -3748,7 +3748,7 @@ describe('the credit linked to the media it paid for', () => {
     });
   });
 
-  it('yields the one-shot video\'s done frame only after the work, on one credit', async () => {
+  it("yields the one-shot video's done frame only after the work, on one credit", async () => {
     const video = oneShotVideo();
     const { service, subscription, saveFile } = makeService({ video });
     const order: string[] = [];

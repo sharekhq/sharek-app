@@ -1108,7 +1108,8 @@ describe('the search button', () => {
   it('sits between the Channels chip and Create Post on phones, 44px, and never shrinks', async () => {
     const host = await mount();
     const button = searchButton(host)!;
-    const create = host.querySelector('[data-testid="new-post"]')!.parentElement!;
+    const create = host.querySelector('[data-testid="new-post"]')!
+      .parentElement!;
 
     expect(follows(chip(host)!, button)).toBe(true);
     expect(follows(button, create)).toBe(true);

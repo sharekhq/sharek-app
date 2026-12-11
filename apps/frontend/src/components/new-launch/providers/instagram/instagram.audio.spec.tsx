@@ -217,9 +217,9 @@ describe('the preview of the chosen track', () => {
 
     await click(host.querySelector('button[aria-label="Play"]')!);
 
-    expect(
-      (globalThis as { Audio: jest.Mock }).Audio
-    ).toHaveBeenCalledWith(TRACK.previewUrl);
+    expect((globalThis as { Audio: jest.Mock }).Audio).toHaveBeenCalledWith(
+      TRACK.previewUrl
+    );
     expect(player.play).toHaveBeenCalledTimes(1);
     await click(host.querySelector('button[aria-label="Stop"]')!);
     expect(player.pause).toHaveBeenCalledTimes(1);

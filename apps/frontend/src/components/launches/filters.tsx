@@ -16,7 +16,10 @@ import { PostActionsMenu } from '@gitroom/frontend/components/launches/post.acti
 import { SearchPostsModal } from '@gitroom/frontend/components/launches/search.posts.modal';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { isUsable } from '@gitroom/frontend/components/launches/channel.panel';
-import { CheckmarkIcon, SearchIcon } from '@gitroom/frontend/components/ui/icons';
+import {
+  CheckmarkIcon,
+  SearchIcon,
+} from '@gitroom/frontend/components/ui/icons';
 import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
 import { isBrandMark } from '@gitroom/frontend/components/ui/platform.icon.component';
 import { buttonClassName } from '@gitroom/react/form/button';

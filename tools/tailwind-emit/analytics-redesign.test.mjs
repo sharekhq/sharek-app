@@ -51,9 +51,7 @@ const classNames = (file) => [
 
 // Tailwind writes a comma inside brackets as its code point, `\2c `
 const escape = (name) =>
-  name
-    .replace(/[^\w,-]/g, (c) => `\\${c}`)
-    .replace(/,/g, '\\2c ');
+  name.replace(/[^\w,-]/g, (c) => `\\${c}`).replace(/,/g, '\\2c ');
 
 describe('the classes are emitted', () => {
   for (const file of FILES) {

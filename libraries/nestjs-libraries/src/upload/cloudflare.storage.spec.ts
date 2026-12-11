@@ -175,7 +175,14 @@ describe('CloudflareStorage.isStoredUrl', () => {
   });
 
   it('refuses everything while no bucket origin is set', () => {
-    const unset = new CloudflareStorage('acct', 'key', 'secret', 'auto', 'b', '');
+    const unset = new CloudflareStorage(
+      'acct',
+      'key',
+      'secret',
+      'auto',
+      'b',
+      ''
+    );
 
     expect(unset.isStoredUrl('/a.mp4')).toBe(false);
     expect(unset.isStoredUrl('https://media.sharek.app/a.mp4')).toBe(false);

@@ -187,10 +187,10 @@ describe('the picker for several pages', () => {
     await save(host);
 
     expect(onSave).toHaveBeenCalledTimes(1);
-    expect(onSave).toHaveBeenCalledWith({ pages: [{ page: 'b' }, { page: 'a' }] }, [
-      'Touriesta',
-      'Sharek',
-    ]);
+    expect(onSave).toHaveBeenCalledWith(
+      { pages: [{ page: 'b' }, { page: 'a' }] },
+      ['Touriesta', 'Sharek']
+    );
   });
 
   it('sends a page once however often its card is tapped', async () => {
@@ -202,10 +202,10 @@ describe('the picker for several pages', () => {
     await pick(cards(host)[1]);
     await save(host);
 
-    expect(onSave).toHaveBeenCalledWith({ pages: [{ page: 'a' }, { page: 'b' }] }, [
-      'Sharek',
-      'Touriesta',
-    ]);
+    expect(onSave).toHaveBeenCalledWith(
+      { pages: [{ page: 'a' }, { page: 'b' }] },
+      ['Sharek', 'Touriesta']
+    );
   });
 
   it('stops the picks of new pages at the room the plan has left', async () => {
@@ -216,10 +216,10 @@ describe('the picker for several pages', () => {
     await pick(cards(host)[2]);
     await save(host);
 
-    expect(onSave).toHaveBeenCalledWith({ pages: [{ page: 'a' }, { page: 'b' }] }, [
-      'Sharek',
-      'Touriesta',
-    ]);
+    expect(onSave).toHaveBeenCalledWith(
+      { pages: [{ page: 'a' }, { page: 'b' }] },
+      ['Sharek', 'Touriesta']
+    );
   });
 
   it('lets a page that is a channel already be picked beyond the limit, as it takes no slot', async () => {
@@ -232,10 +232,10 @@ describe('the picker for several pages', () => {
     await pick(cards(host)[2]);
     await save(host);
 
-    expect(onSave).toHaveBeenCalledWith({ pages: [{ page: 'a' }, { page: 'c' }] }, [
-      'Sharek',
-      'Third',
-    ]);
+    expect(onSave).toHaveBeenCalledWith(
+      { pages: [{ page: 'a' }, { page: 'c' }] },
+      ['Sharek', 'Third']
+    );
   });
 
   it('shows the plural title for several pages and the singular one when only one is allowed', async () => {

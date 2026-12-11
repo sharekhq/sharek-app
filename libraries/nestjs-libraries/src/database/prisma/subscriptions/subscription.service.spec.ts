@@ -388,7 +388,9 @@ describe('comping a plan', () => {
 // The race of two requests at the same moment is not proven here or there: it
 // needs a database, and these cases use a double.
 describe('useCredit', () => {
-  const makeCredits = (reserved: { id: string } | null = { id: 'credit-1' }) => {
+  const makeCredits = (
+    reserved: { id: string } | null = { id: 'credit-1' }
+  ) => {
     const made = makeService();
     Object.assign(made.repository, {
       reserveCredit: jest.fn().mockResolvedValue(reserved),
@@ -409,10 +411,14 @@ describe('useCredit', () => {
     const result = await service.useCredit(org(), 'ai_images', work, true);
 
     expect(result).toBe('done');
-    expect(repository.reserveCredit).toHaveBeenCalledWith('org-1', 'ai_images', {
-      from: service.currentPeriodStart(createdAt),
-      max: pricing.STANDARD.image_generation_count,
-    });
+    expect(repository.reserveCredit).toHaveBeenCalledWith(
+      'org-1',
+      'ai_images',
+      {
+        from: service.currentPeriodStart(createdAt),
+        max: pricing.STANDARD.image_generation_count,
+      }
+    );
     expect(work).toHaveBeenCalledWith('credit-1');
   });
 
@@ -464,9 +470,14 @@ describe('useCredit', () => {
     const failure = new Error('the model is down');
 
     await expect(
-      service.useCredit(org(), 'ai_images', async () => {
-        throw failure;
-      }, true)
+      service.useCredit(
+        org(),
+        'ai_images',
+        async () => {
+          throw failure;
+        },
+        true
+      )
     ).rejects.toBe(failure);
 
     expect(repository.refundCredits).toHaveBeenCalledWith('org-1', 'credit-1');
@@ -500,7 +511,9 @@ describe('useCredit', () => {
 describe('SubscriptionService, what a credit was used for', () => {
   const failing = () => {
     const made = makeService();
-    const updateCreditsUsage = jest.fn().mockRejectedValue(new Error('db down'));
+    const updateCreditsUsage = jest
+      .fn()
+      .mockRejectedValue(new Error('db down'));
     Object.assign(made.repository, { updateCreditsUsage });
     return { service: made.service, updateCreditsUsage };
   };
@@ -521,7 +534,9 @@ describe('SubscriptionService, what a credit was used for', () => {
       { source: 'design_editor' },
     ],
   ])('logs a failure to record %s, and goes on', async (_what, run, data) => {
-    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const log = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     const { service, updateCreditsUsage } = failing();
 
     await expect(run(service)).resolves.toBeUndefined();

@@ -101,8 +101,8 @@ describe('LocalStorage.isStoredUrl', () => {
   it('refuses everything while the app address is not set', () => {
     delete process.env.FRONTEND_URL;
 
-    expect(
-      new LocalStorage('/srv/uploads').isStoredUrl('/uploads/a.mp4')
-    ).toBe(false);
+    expect(new LocalStorage('/srv/uploads').isStoredUrl('/uploads/a.mp4')).toBe(
+      false
+    );
   });
 });

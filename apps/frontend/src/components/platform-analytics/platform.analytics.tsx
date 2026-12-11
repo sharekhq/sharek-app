@@ -149,9 +149,7 @@ export const PlatformAnalytics = () => {
       !!analyticsDays?.length,
     []
   );
-  const { data: providers } = useAnalyticsProviders(
-    !isLoading && !data.length
-  );
+  const { data: providers } = useAnalyticsProviders(!isLoading && !data.length);
   const supportedPlatforms = Array.from(
     new Set(
       providers.map(({ identifier }: { identifier: string }) =>

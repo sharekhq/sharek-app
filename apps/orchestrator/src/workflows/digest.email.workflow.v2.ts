@@ -60,9 +60,7 @@ export async function digestEmailWorkflowV2({
 
       await sendEmailAsync(
         user.user.email,
-        toSend.length === 1
-          ? toSend[0].title
-          : `Your latest notifications`,
+        toSend.length === 1 ? toSend[0].title : `Your latest notifications`,
         toSend.map((p) => p.message).join('<br/>') + reviewAsk,
         'bottom'
       );

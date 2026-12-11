@@ -46,7 +46,9 @@ const render = async () => {
   const root = createRoot(host);
   mounted.push(root);
   await act(async () => {
-    root.render(<TelegramProvider onComplete={jest.fn()} nonce="word42||state" />);
+    root.render(
+      <TelegramProvider onComplete={jest.fn()} nonce="word42||state" />
+    );
   });
   return host;
 };
@@ -111,7 +113,9 @@ describe('the first step', () => {
   it('gives the tabs a 44px target on a touch screen', async () => {
     const host = await render();
 
-    expect(buttonByText(host, 'Group').className).toContain('coarse:min-h-[44px]');
+    expect(buttonByText(host, 'Group').className).toContain(
+      'coarse:min-h-[44px]'
+    );
   });
 });
 
