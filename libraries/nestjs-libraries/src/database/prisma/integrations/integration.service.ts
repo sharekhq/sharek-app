@@ -1013,7 +1013,7 @@ export class IntegrationService {
 
       const before = days ? this.periodTotal(comparable) : undefined;
       // the days compared; a one-point total is the whole period, dated its end
-      const compared = comparable?.data?.length > 1 ? comparable.data : [];
+      const compared = earlier?.data?.length > 1 ? comparable.data : [];
 
       return {
         ...metric,

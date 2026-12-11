@@ -106,6 +106,15 @@ describe('IntegrationService.withPeriodTotals, the previous period', () => {
     });
   });
 
+  it('names the one day it compares when a platform has reported one so far', () => {
+    const [view] = service.withPeriodTotals([metric([5])], earlier, 7);
+
+    expect(view.previous).toMatchObject({
+      from: '2026-12-01',
+      to: '2026-12-01',
+    });
+  });
+
   it('names the whole period for a one-point total, whose date is its end', () => {
     jest.useFakeTimers({ now: new Date('2026-12-20T12:00:00Z') });
     const [view] = service.withPeriodTotals([metric([5])], [metric([8])], 7);
