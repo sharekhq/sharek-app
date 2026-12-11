@@ -453,7 +453,9 @@ describe('AnalyticsChart', () => {
   it.each([
     [[0, 0, 0, 0, 1, 0, 0], 'Average 0.1'],
     [[0, 0, -1, 0, 0], 'Average -0.2'],
-    [[12, 13], 'Average 13'],
+    [[12, 13], 'Average 12.5'],
+    // the tile shortens it to 2K
+    [[2000, 2001], 'Average 2,001'],
   ])('writes the average of %j as "%s"', async (values, text) => {
     const host = await mount(days(values));
 

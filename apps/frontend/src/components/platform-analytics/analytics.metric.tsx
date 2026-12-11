@@ -369,7 +369,7 @@ export const MetricTile: FC<{
       {line && (
         <div
           data-testid="metric-line"
-          className="flex items-center gap-[6px] min-h-[18px] text-[12px] text-muted min-w-0"
+          className="flex flex-wrap items-center gap-x-[6px] min-h-[18px] text-[12px] text-muted min-w-0"
         >
           {line}
         </div>

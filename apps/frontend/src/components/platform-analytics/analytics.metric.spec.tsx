@@ -472,6 +472,15 @@ describe('MetricTile: the line under the number', () => {
     expect(line.querySelector('.text-error')).toBeNull();
   });
 
+  // on a phone two tiles share a row: cut, the number would lose its "per day"
+  it('takes a second line where the change and its words have no room', () => {
+    const host = tile(
+      metric([5, 6], { aggregation: 'average', previous: previous('10') })
+    );
+
+    expect(lineOf(host)!.className.split(' ')).toContain('flex-wrap');
+  });
+
   it('is against a plain number for a sum, and for a rate or a duration', () => {
     const against = (extra: Partial<AnalyticsMetric>) =>
       lineOf(tile(metric([5, 6], { previous: previous('10'), ...extra })))!
