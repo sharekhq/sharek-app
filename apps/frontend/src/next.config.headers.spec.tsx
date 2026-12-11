@@ -2,7 +2,7 @@ jest.mock('@sentry/nextjs', () => ({
   withSentryConfig: (config: unknown) => config,
 }));
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const nextConfig = require('../next.config.js').default;
 
 type Rule = { source: string; headers: { key: string; value: string }[] };

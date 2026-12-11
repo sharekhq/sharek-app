@@ -206,7 +206,7 @@ export const AnalyticsChart: FC<{
             },
             callbacks: {
               title: (items) => format.titles[items[0].dataIndex],
-              label: (item) => exact(item.parsed.y),
+              label: (item) => formatMetric(item.parsed.y, metric, false, true),
             },
           },
         },

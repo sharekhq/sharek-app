@@ -38,7 +38,7 @@ const useChannelPosts = (integrationId: string, date: number) => {
       throw new Error('Failed to load posts');
     }
     return response.json();
-  }, [integrationId, date]);
+  }, [fetch, integrationId, date]);
 
   return useSWR<ChannelPost[]>(
     `analytics-posts-${integrationId}-${date}`,

@@ -2,7 +2,7 @@ import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import * as fs from 'fs';
 import * as path from 'path';
-import type { ChartConfiguration, LinearScaleOptions } from 'chart.js';
+import type { ChartConfiguration } from 'chart.js';
 
 // The one large chart of the Analytics page (spec 051, R20, FR-032 and FR-052,
 // spec 072 C6): every daily point on labelled axes with light gridlines, in the
