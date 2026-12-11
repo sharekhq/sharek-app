@@ -88,6 +88,35 @@ describe('IntegrationService.withPeriodTotals, the previous period', () => {
     expect(view.previous).toBeUndefined();
   });
 
+  it('names the days it compares', () => {
+    const [week] = service.withPeriodTotals(
+      [metric([1, 2, 3, 4, 5, 6, 7])],
+      earlier,
+      7
+    );
+    const [late] = service.withPeriodTotals([metric([5, 5, 5])], earlier, 7);
+
+    expect(week.previous).toMatchObject({
+      from: '2026-12-01',
+      to: '2026-12-07',
+    });
+    expect(late.previous).toMatchObject({
+      from: '2026-12-01',
+      to: '2026-12-03',
+    });
+  });
+
+  it('names the whole period for a one-point total, whose date is its end', () => {
+    jest.useFakeTimers({ now: new Date('2026-12-20T12:00:00Z') });
+    const [view] = service.withPeriodTotals([metric([5])], [metric([8])], 7);
+    jest.useRealTimers();
+
+    expect(view.previous).toMatchObject({
+      from: '2026-12-06',
+      to: '2026-12-13',
+    });
+  });
+
   it('compares a one-point total whole', () => {
     const [view] = service.withPeriodTotals([metric([5])], [metric([8])], 7);
 

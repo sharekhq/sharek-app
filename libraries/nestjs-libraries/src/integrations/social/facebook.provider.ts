@@ -1250,9 +1250,10 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
     date: number,
     offset = 0
   ): Promise<AnalyticsData[]> {
-    // offset moves the window back, its length stays `date` days
-    // an earlier window ends the day before the current one starts
-    const end = dayjs().subtract(offset ? offset + 1 : 0, 'day');
+    // offset moves the window back, its length stays `date` days, all of them
+    // finished: today, hours long, would weigh as a whole day in the averages
+    // and against the period before
+    const end = dayjs().subtract(offset + 1, 'day');
     const until = end.endOf('day').unix();
     const since = end.subtract(date, 'day').unix();
 
@@ -1300,11 +1301,14 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
         // daily unique viewers double count when days are added
         aggregation:
           d.name === 'page_total_media_view_unique' ? 'average' : 'sum',
-        data: d?.values?.map((v: any) => ({
-          total: sumValue(v.value),
-          // end_time is the midnight the day ends at, already the next date
-          date: dayjs(v.end_time).subtract(1, 'day').format('YYYY-MM-DD'),
-        })),
+        // end_time is the midnight in California the day ends at, already the
+        // next date; until then, 08:00 UTC, yesterday is still running
+        data: d?.values
+          ?.filter((v: any) => dayjs(v.end_time).isBefore(dayjs()))
+          .map((v: any) => ({
+            total: sumValue(v.value),
+            date: dayjs(v.end_time).subtract(1, 'day').format('YYYY-MM-DD'),
+          })),
       })) || []
     );
   }
