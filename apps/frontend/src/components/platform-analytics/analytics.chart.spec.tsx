@@ -449,6 +449,19 @@ describe('AnalyticsChart', () => {
     expect(host.textContent).toContain('Highest 3,410 on Oct 24');
   });
 
+  // the tile over the chart reads 0.1 for the same days
+  it.each([
+    [[0, 0, 0, 0, 1, 0, 0], 'Average 0.1'],
+    [[0, 0, -1, 0, 0], 'Average -0.2'],
+    [[12, 13], 'Average 12.5'],
+    // the tile shortens it to 2K
+    [[2000, 2001], 'Average 2,001'],
+  ])('writes the average of %j as "%s"', async (values, text) => {
+    const host = await mount(days(values));
+
+    expect(host.textContent).toContain(text);
+  });
+
   it('writes both in Arabic with Latin digits, a percentage marked', async () => {
     await i18next.changeLanguage('ar');
     const host = await mount(days([0.1, 0.5, 0.3]), 'Engagement Rate', {

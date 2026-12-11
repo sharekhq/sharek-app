@@ -749,4 +749,79 @@ describe('post actions menu', () => {
       expect(panelTop() + PANEL_HEIGHT).toBe(bottom - 44 - 4);
     });
   });
+
+  // The card's strip is the button, as wide as the card, and its dots sit at
+  // its end: in the list view and the search dialog a list hung from the
+  // strip's start opened a screen away from them.
+  describe('placed beside the dots', () => {
+    const PANEL_WIDTH = 170;
+    const layout = (box: { left: number; right: number }) =>
+      jest
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: HTMLElement) {
+          const menu = this.getAttribute('role') === 'menu';
+          const left = menu ? parseFloat(this.style.left) || 0 : box.left;
+          const width = menu ? PANEL_WIDTH : box.right - box.left;
+          const top = menu ? parseFloat(this.style.top) || 0 : 100;
+          const height = menu ? 150 : 24;
+          return {
+            left,
+            right: left + width,
+            width,
+            top,
+            bottom: top + height,
+            height,
+            x: left,
+            y: top,
+            toJSON: () => undefined,
+          };
+        });
+    const panelLeft = () => parseFloat((panel() as HTMLElement).style.left);
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+      document.documentElement.style.direction = '';
+    });
+
+    it("ends where a wide card's strip ends", async () => {
+      layout({ left: 100, right: 900 });
+      await mount();
+      await click(trigger());
+
+      expect(panelLeft() + PANEL_WIDTH).toBe(900);
+    });
+
+    it('starts where it starts in Arabic, the dots on the left', async () => {
+      document.documentElement.style.direction = 'rtl';
+      layout({ left: 100, right: 900 });
+      await mount();
+      await click(trigger());
+
+      expect(panelLeft()).toBe(100);
+    });
+
+    it('stays on the screen from a narrow card at its edge', async () => {
+      layout({ left: 12, right: 70 });
+      await mount();
+      await click(trigger());
+
+      expect(panelLeft()).toBe(10);
+    });
+
+    it('hangs from the start of a button of its own, as before', async () => {
+      layout({ left: 100, right: 132 });
+      await mount(actions(), <i />);
+      await click(trigger());
+
+      expect(panelLeft()).toBe(100);
+    });
+
+    it('hangs from the start of a month chip, as before', async () => {
+      layout({ left: 300, right: 340 });
+      const menu = await mountHeld();
+      act(() => menu.current!.open());
+
+      expect(panelLeft()).toBe(300);
+    });
+  });
 });

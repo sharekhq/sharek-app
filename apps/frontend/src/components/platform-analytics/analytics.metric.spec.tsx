@@ -454,6 +454,48 @@ describe('MetricTile: the line under the number', () => {
     ).toBe('Average per day');
   });
 
+  // a quiet page: 2 people reached in 90 days
+  it('keeps a small average, says it is per day, and calls no change flat', () => {
+    const host = tile(
+      metric([0, 1, 0, 0], {
+        aggregation: 'average',
+        total: '0.02',
+        previous: previous('0.02'),
+      })
+    );
+
+    expect(host.querySelector('[title]')!.textContent).toBe('0.02');
+    const line = lineOf(host)!;
+    expect(line.textContent).toBe('0.0%vs. 0.02 per day');
+    expect(line.querySelector('svg')).toBeNull();
+    expect(line.querySelector('.text-success')).toBeNull();
+    expect(line.querySelector('.text-error')).toBeNull();
+  });
+
+  // on a phone two tiles share a row: cut, the number would lose its "per day"
+  it('takes a second line where the change and its words have no room', () => {
+    const host = tile(
+      metric([5, 6], { aggregation: 'average', previous: previous('10') })
+    );
+
+    expect(lineOf(host)!.className.split(' ')).toContain('flex-wrap');
+  });
+
+  it('is against a plain number for a sum, and for a rate or a duration', () => {
+    const against = (extra: Partial<AnalyticsMetric>) =>
+      lineOf(tile(metric([5, 6], { previous: previous('10'), ...extra })))!
+        .textContent;
+
+    expect(against({})).toContain('vs. 10');
+    expect(against({})).not.toContain('per day');
+    expect(against({ average: true, aggregation: 'average' })).not.toContain(
+      'per day'
+    );
+    expect(against({ unit: 'seconds', aggregation: 'average' })).not.toContain(
+      'per day'
+    );
+  });
+
   it('never reads "per day" for a total: its one point is the whole period', () => {
     const host = tile(metric([120]));
 
@@ -539,6 +581,19 @@ describe('MetricTile: button or not', () => {
 
     expect(host.querySelector('.bg-catFayrouz')).not.toBeNull();
     expect(host.querySelector('button')!.className).toContain('bg-panel');
+  });
+
+  // two backgrounds on one element: the later one in the built CSS wins
+  // whatever their order here, and it was bg-surface, so no tint showed
+  it('has one background at a time, the tint or the surface', () => {
+    const backgrounds = (selected: boolean) =>
+      tile(metric([1, 2]), { onClick: jest.fn(), selected })
+        .querySelector('button')!
+        .className.split(' ')
+        .filter((name) => /^bg-/.test(name));
+
+    expect(backgrounds(true)).toEqual(['bg-panel']);
+    expect(backgrounds(false)).toEqual(['bg-surface']);
   });
 
   it('takes the class of its caller', () => {

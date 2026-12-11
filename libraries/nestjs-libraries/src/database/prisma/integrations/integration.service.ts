@@ -1012,6 +1012,8 @@ export class IntegrationService {
           : earlier;
 
       const before = days ? this.periodTotal(comparable) : undefined;
+      // the days compared; a one-point total is the whole period, dated its end
+      const compared = earlier?.data?.length > 1 ? comparable.data : [];
 
       return {
         ...metric,
@@ -1020,10 +1022,14 @@ export class IntegrationService {
           ? {
               previous: {
                 total: before,
-                from: dayjs()
-                  .subtract(days * 2, 'day')
-                  .format('YYYY-MM-DD'),
-                to: dayjs().subtract(days, 'day').format('YYYY-MM-DD'),
+                from:
+                  compared[0]?.date ??
+                  dayjs()
+                    .subtract(days * 2, 'day')
+                    .format('YYYY-MM-DD'),
+                to:
+                  compared[compared.length - 1]?.date ??
+                  dayjs().subtract(days, 'day').format('YYYY-MM-DD'),
               },
             }
           : {}),
