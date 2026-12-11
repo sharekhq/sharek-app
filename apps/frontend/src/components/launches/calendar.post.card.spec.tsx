@@ -216,7 +216,7 @@ describe("the post card's platform mark", () => {
 // The search dialog draws the same card and says when each post is: its date and
 // time, beside the state in the strip. Without `when` the strip is as it was.
 describe("the post card's date and time", () => {
-  const mountWhen = (when?: string) => {
+  const mountWhen = (when?: string, tags = [tag('Launch')]) => {
     const host = document.createElement('div');
     document.body.appendChild(host);
     const root = createRoot(host);
@@ -224,7 +224,7 @@ describe("the post card's date and time", () => {
     act(() => {
       root.render(
         <CalendarPostCard
-          post={post([tag('Launch')])}
+          post={post(tags)}
           state="DRAFT"
           isBeforeNow={false}
           when={when}
@@ -244,6 +244,21 @@ describe("the post card's date and time", () => {
     expect(children[1].textContent).toBe('17 Sep 2099 · 10:00');
     expect(children[1].querySelector('bdi')).not.toBeNull();
     expect(children[3]).toBe(trigger(host));
+  });
+
+  // a tag's colour can be any: muted text on it can't be read, the tags' own
+  // white with a dark edge can
+  it.each([
+    [[tag('Launch', '#b92d43')], 'text-shadow-tags', 'text-muted'],
+    [[], 'text-muted', 'text-shadow-tags'],
+  ])('can be read on the strip with %j as tags', (tags, has, hasNot) => {
+    const children = Array.from(
+      strip(mountWhen('17 Sep 2099 · 10:00', tags)).children
+    );
+    const classes = children[1].className.split(' ');
+
+    expect(classes).toContain(has);
+    expect(classes).not.toContain(hasNot);
   });
 
   it('draws nothing more without it', () => {

@@ -57,6 +57,9 @@ jest.mock(
     CustomVariables: () => null,
   })
 );
+jest.mock('@gitroom/frontend/components/launches/search.posts.modal', () => ({
+  SearchPostsModal: () => null,
+}));
 jest.mock('@gitroom/react/helpers/image.with.fallback', () => ({
   __esModule: true,
   default: () => null,

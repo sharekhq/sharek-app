@@ -235,7 +235,12 @@ export const CalendarPostCard = forwardRef<
           <span className="cal-chip cal-chip-info">{statusLabel}</span>
         )}
         {when && (
-          <span className="text-muted whitespace-nowrap truncate min-w-0">
+          <span
+            className={clsx(
+              post?.tags?.[0]?.tag?.color ? 'text-shadow-tags' : 'text-muted',
+              'whitespace-nowrap truncate min-w-0'
+            )}
+          >
             <bdi>{when}</bdi>
           </span>
         )}
