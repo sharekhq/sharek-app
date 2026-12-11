@@ -13,6 +13,10 @@ jest.mock('@gitroom/react/translation/get.transation.service.client', () => ({
 jest.mock('@gitroom/react/helpers/use.media.directory', () => ({
   useMediaDirectory: () => ({ set: (path: string) => path }),
 }));
+// The timezone chosen in Settings, not the machine's
+jest.mock('@gitroom/frontend/components/layout/set.timezone', () => ({
+  getTimezone: () => 'Asia/Riyadh',
+}));
 jest.mock('@gitroom/frontend/components/layout/loading', () => ({
   LoadingComponent: () => <div data-testid="loading" />,
 }));
@@ -54,6 +58,14 @@ const post = (
     { label: 'Likes', total: String(likes) },
   ],
   ...extra,
+});
+
+it("dates a post by the user's timezone, as the calendar does", async () => {
+  answer([post('a', 5, 1, { publishDate: '2026-12-08T21:30:00.000Z' })]);
+
+  expect(
+    (await mount()).querySelector('[data-testid="post-date"]')?.textContent
+  ).toBe('Dec 9');
 });
 
 const answer = (body: unknown, ok = true) =>

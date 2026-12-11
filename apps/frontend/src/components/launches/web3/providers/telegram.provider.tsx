@@ -235,18 +235,26 @@ export const TelegramProvider: FC<Web3ProviderInterface> = (props) => {
                   </svg>
                 </span>
               </div>
-              <strong>@{links.username}</strong>
+              <strong>
+                <bdi dir="ltr">@{links.username}</bdi>
+              </strong>
             </div>
             <div className="flex justify-end pt-[8px]">
               <Button onClick={loadAll}>
-                {t('telegram_bot_added', 'I added the bot, continue')} →
+                {t('telegram_bot_added', 'I added the bot, continue')}{' '}
+                <span aria-hidden="true" className="rtl:rotate-180">
+                  →
+                </span>
               </Button>
             </div>
           </div>
         )}
         {!isLoading && !links?.[tab]?.url && (
           <div>
-            {t('please_add', 'Please add')} <strong>@{telegramBotName}</strong>{' '}
+            {t('please_add', 'Please add')}{' '}
+            <strong>
+              <bdi dir="ltr">@{telegramBotName}</bdi>
+            </strong>{' '}
             {t(
               'to_your_telegram_group_channel_and_click_here',
               'to your\n          telegram group / channel and click here:'

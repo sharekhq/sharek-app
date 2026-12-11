@@ -39,7 +39,7 @@ const useAnalyticsProviders = (enabled: boolean) => {
     return (await (await fetch('/integrations')).json()).social.filter(
       (provider: { analyticsDays?: number[] }) => provider.analyticsDays?.length
     );
-  }, []);
+  }, [fetch]);
   return useSWR<Array<{ identifier: string }>>(
     enabled ? 'analytics-providers' : null,
     load,

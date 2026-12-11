@@ -75,7 +75,11 @@ const EmailNotificationsComponent = () => {
       });
 
       if (!response.ok) {
-        setLocalSettings(currentSettings);
+        // only this switch: another one may have changed meanwhile
+        setLocalSettings((settings) => ({
+          ...settings,
+          [key]: currentSettings[key],
+        }));
         toaster.show(
           t('could_not_update_settings', 'Could not update the settings'),
           'warning'

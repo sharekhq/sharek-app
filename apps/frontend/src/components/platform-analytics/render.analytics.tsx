@@ -12,6 +12,7 @@ import {
   metricLabel,
   metricTotal,
   pickTiles,
+  tileGrid,
 } from '@gitroom/frontend/components/platform-analytics/analytics.metric';
 import { AnalyticsChart } from '@gitroom/frontend/components/platform-analytics/analytics.chart';
 import { BreakdownPanels } from '@gitroom/frontend/components/platform-analytics/analytics.breakdowns';
@@ -155,19 +156,7 @@ export const RenderAnalytics: FC<{
 
   return (
     <div className="flex flex-col gap-[16px] mobile:gap-[12px] min-w-0">
-      <div
-        className={clsx(
-          'shrink-0 grid gap-[1px] bg-line border border-line rounded-[12px] overflow-hidden mobile:grid-cols-2',
-          [
-            '',
-            'grid-cols-1',
-            'grid-cols-2',
-            'grid-cols-3',
-            'grid-cols-4',
-            'grid-cols-5',
-          ][tiles.length]
-        )}
-      >
+      <div className={tileGrid(tiles.length)}>
         {tiles.map((metric, index) => (
           <MetricTile
             key={index}

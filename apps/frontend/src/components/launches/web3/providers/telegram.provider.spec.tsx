@@ -85,6 +85,21 @@ describe('the first step', () => {
     expect(html).not.toMatch(/bg-textColor|opacity-(30|60|70)/);
   });
 
+  // in Arabic a bare "@SharekBot" draws its @ at the other end, and the steps
+  // tell people to add exactly the name they read
+  it('keeps the bot name and the arrow in their own direction in Arabic', async () => {
+    const host = await render();
+    const name = Array.from(host.querySelectorAll('bdi')).find(
+      (bdi) => bdi.textContent === '@SharekBot'
+    );
+    const arrow = Array.from(host.querySelectorAll('span')).find(
+      (span) => span.textContent === '→'
+    );
+
+    expect(name?.getAttribute('dir')).toBe('ltr');
+    expect(arrow?.className).toContain('rtl:rotate-180');
+  });
+
   it('opens Telegram from a real button that keeps Telegram blue', async () => {
     const host = await render();
     const open = buttonByText(host, 'Open in Telegram');

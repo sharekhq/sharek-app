@@ -226,6 +226,23 @@ describe('the preview of the chosen track', () => {
     expect(host.querySelector('button[aria-label="Play"]')).toBeTruthy();
   });
 
+  // the lookup can take a while, and Remove and the picker work meanwhile
+  it('plays nothing when the track is removed before its preview is found', async () => {
+    const player = { play: jest.fn(() => Promise.resolve()), pause: jest.fn() };
+    (globalThis as { Audio?: unknown }).Audio = jest.fn(() => player);
+    let found!: (results: unknown[]) => void;
+    mockResults = new Promise((resolve) => {
+      found = resolve;
+    }) as never;
+    const host = await withChosenTrack();
+
+    await click(host.querySelector('button[aria-label="Play"]')!);
+    await click(host.querySelector('button[aria-label="Remove"]')!);
+    await act(async () => found([TRACK]));
+
+    expect(player.play).not.toHaveBeenCalled();
+  });
+
   it('says so when the track has no preview', async () => {
     mockResults = [];
     const host = await withChosenTrack();

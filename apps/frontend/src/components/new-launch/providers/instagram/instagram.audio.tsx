@@ -66,7 +66,8 @@ export const InstagramAudioSelector: FC<{
   const [selectedPreview, setSelectedPreview] = useState<
     '' | 'loading' | 'unavailable'
   >('');
-  const unmounted = useRef(false);
+  // the lookup in progress: Remove, another pick and leaving end it
+  const lookup = useRef(0);
   const player = useRef<HTMLAudioElement | undefined>(undefined);
 
   useEffect(() => {
@@ -77,18 +78,14 @@ export const InstagramAudioSelector: FC<{
   }, []);
 
   const stopPreview = useCallback(() => {
+    lookup.current += 1;
     player.current?.pause();
     player.current = undefined;
     setPlayingId('');
+    setSelectedPreview('');
   }, []);
 
-  useEffect(() => {
-    unmounted.current = false;
-    return () => {
-      unmounted.current = true;
-      stopPreview();
-    };
-  }, []);
+  useEffect(() => stopPreview, []);
 
   const emit = useCallback(
     (newValue: SelectedAudio | undefined) => {
@@ -167,6 +164,7 @@ export const InstagramAudioSelector: FC<{
       return;
     }
     setSelectedPreview('loading');
+    const current = ++lookup.current;
     let audio: AudioResult | undefined = results.find((f) => f.id === value.id);
     // audioSearch cannot look up by id, and a title with brackets finds nothing.
     const queries = [
@@ -189,21 +187,19 @@ export const InstagramAudioSelector: FC<{
         } catch (err) {}
       }
     }
-    if (unmounted.current) {
+    if (current !== lookup.current) {
       return;
     }
     if (!audio?.previewUrl) {
       setSelectedPreview('unavailable');
       return;
     }
-    setSelectedPreview('');
     togglePreview(audio);
   }, [value, playingId, results, stopPreview, togglePreview]);
 
   const selectAudio = useCallback(
     (audio: AudioResult) => {
       stopPreview();
-      setSelectedPreview('');
       setOpen(false);
       emit({
         id: audio.id,
@@ -219,7 +215,6 @@ export const InstagramAudioSelector: FC<{
 
   const removeAudio = useCallback(() => {
     stopPreview();
-    setSelectedPreview('');
     emit(undefined);
   }, [emit, stopPreview]);
 

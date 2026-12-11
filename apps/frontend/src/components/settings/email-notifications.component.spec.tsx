@@ -86,6 +86,24 @@ describe('the email notifications card', () => {
     expect(switches(host)[3].getAttribute('aria-checked')).toBe('false');
   });
 
+  it('turns back only the switch that was refused', async () => {
+    let refuse!: (answer: { ok: boolean }) => void;
+    mockFetch
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          refuse = resolve;
+        })
+      )
+      .mockResolvedValue({ ok: true });
+    const host = await render();
+    await act(async () => switches(host)[0].click());
+    await act(async () => switches(host)[3].click());
+    await act(async () => refuse({ ok: false }));
+
+    expect(switches(host)[0].getAttribute('aria-checked')).toBe('true');
+    expect(switches(host)[3].getAttribute('aria-checked')).toBe('false');
+  });
+
   it('turns the switch back and warns when the server refuses', async () => {
     mockFetch.mockResolvedValue({ ok: false });
     const host = await render();

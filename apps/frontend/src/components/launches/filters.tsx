@@ -305,7 +305,9 @@ export const Filters: FC<{
       withCloseButton: true,
       size: 680,
       onClose: () => searchButton.current?.focus(),
-      children: <SearchPostsModal calendar={calendar} />,
+      children: (close) => (
+        <SearchPostsModal calendar={calendar} close={close} />
+      ),
     });
   }, [modal, t, calendar]);
 

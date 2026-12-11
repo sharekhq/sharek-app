@@ -99,7 +99,8 @@ const answer = (
   }));
 
 const mount = async (
-  props: Partial<React.ComponentProps<typeof StatisticsModal>> = {}
+  props: Partial<React.ComponentProps<typeof StatisticsModal>> = {},
+  swr: React.ComponentProps<typeof SWRConfig>['value'] = {}
 ) => {
   const host = document.createElement('div');
   document.body.appendChild(host);
@@ -107,7 +108,9 @@ const mount = async (
   mounted.push(root);
   await act(async () => {
     root.render(
-      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+      <SWRConfig
+        value={{ provider: () => new Map(), dedupingInterval: 0, ...swr }}
+      >
         <StatisticsModal postId="p1" {...props} />
       </SWRConfig>
     );
@@ -268,5 +271,45 @@ describe('StatisticsModal', () => {
     expect(host.textContent).toContain('8.4K');
     expect(host.textContent).toContain('Something went wrong');
     expect(host.textContent).not.toContain('Original Link');
+  });
+
+  it('keeps the numbers while the short links are asked again', async () => {
+    let asked = 0;
+    request.mockImplementation(async (url: string) => {
+      if (url.includes('/analytics/post/')) {
+        return { ok: true, json: async () => [total('Impressions', 8420)] };
+      }
+      asked += 1;
+      return asked === 1 ? { ok: false } : new Promise(() => {});
+    });
+    const host = await mount({}, { errorRetryInterval: 1 });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+
+    expect(asked).toBe(2);
+    expect(host.textContent).toContain('8.4K');
+    expect(host.querySelector('[data-testid="loading"]')).toBeNull();
+  });
+
+  it('keeps the post, the period and the short links when the numbers fail', async () => {
+    request.mockImplementation(async (url: string) =>
+      url.includes('/analytics/post/')
+        ? { ok: false, json: async () => ({}) }
+        : {
+            ok: true,
+            json: async () => ({
+              clicks: [
+                { short: 'srk.link/a', original: 'https://a.com', clicks: 3 },
+              ],
+            }),
+          }
+    );
+    const host = await mount({ post: post as never });
+
+    expect(host.textContent).toContain('Something went wrong');
+    expect(host.textContent).toContain('srk.link/a');
+    expect(host.querySelector('[data-testid="post-header"]')).not.toBeNull();
+    expect(host.querySelector('select')).not.toBeNull();
   });
 });

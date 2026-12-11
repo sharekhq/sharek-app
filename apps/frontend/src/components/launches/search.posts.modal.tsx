@@ -14,6 +14,7 @@ import useSWRInfinite from 'swr/infinite';
 import { useDebounce } from 'use-debounce';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { Button } from '@gitroom/react/form/button';
 import {
   CalendarContext,
   useCalendar,
@@ -49,9 +50,6 @@ const AUTO_PAGES = 5;
 
 const FIELD =
   'h-[40px] mobile:h-[44px] px-[12px] rounded-[8px] bg-newBgColorInner border border-line text-[14px] text-ink focus-visible:ring-2 focus-visible:ring-brand outline-none';
-
-const ACTION =
-  'self-center px-[16px] h-[40px] mobile:h-[44px] rounded-[8px] border border-line text-[14px] hover:bg-surface2 focus-visible:ring-2 focus-visible:ring-brand outline-none';
 
 type SearchPage = { posts: CalendarPost[]; hasMore: boolean; cursor: number };
 
@@ -151,7 +149,7 @@ const SearchResult: FC<{
   );
 };
 
-const SearchPostsContent: FC = () => {
+const SearchPostsContent: FC<{ close: () => void }> = ({ close }) => {
   const t = useT();
   const modal = useModals();
   const { integrations } = useCalendar();
@@ -198,6 +196,17 @@ const SearchPostsContent: FC = () => {
     mutate();
   }, [mutate]);
 
+  // The window closes on Escape by itself, but its hotkey doesn't hear a key
+  // pressed in a field, and the focus starts in one
+  const closeFromField = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (
+      e.key === 'Escape' &&
+      /^(INPUT|SELECT)$/.test((e.target as HTMLElement).tagName)
+    ) {
+      close();
+    }
+  };
+
   const message = !params
     ? t('search_posts_hint', 'Type at least 2 letters.')
     : failed
@@ -216,7 +225,10 @@ const SearchPostsContent: FC = () => {
     : '';
 
   return (
-    <div className="flex flex-col gap-[20px] text-ink">
+    <div
+      className="flex flex-col gap-[20px] text-ink"
+      onKeyDown={closeFromField}
+    >
       <div className="relative">
         <span className="absolute start-[12px] top-1/2 -translate-y-1/2 text-muted pointer-events-none">
           <SearchIcon size={18} />
@@ -296,20 +308,26 @@ const SearchPostsContent: FC = () => {
           {message}
         </div>
         {failed ? (
-          <button type="button" onClick={refresh} className={ACTION}>
+          <Button
+            type="button"
+            variant="secondary"
+            className="self-center"
+            onClick={refresh}
+          >
             {t('try_again', 'Try again')}
-          </button>
+          </Button>
         ) : (
           loaded &&
           hasMore &&
           !goesOn && (
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              className="self-center"
               onClick={() => setSize(size + 1)}
-              className={ACTION}
             >
               {t('load_more', 'Load more')}
-            </button>
+            </Button>
           )
         )}
       </div>
@@ -319,10 +337,13 @@ const SearchPostsContent: FC = () => {
 
 // The dialog opens above the calendar, outside its tree, so it carries the
 // calendar's context for usePostActions and the channel list.
-export const SearchPostsModal: FC<{ calendar: any }> = ({ calendar }) => {
+export const SearchPostsModal: FC<{
+  calendar: ReturnType<typeof useCalendar>;
+  close: () => void;
+}> = ({ calendar, close }) => {
   return (
     <CalendarContext.Provider value={calendar}>
-      <SearchPostsContent />
+      <SearchPostsContent close={close} />
     </CalendarContext.Provider>
   );
 };

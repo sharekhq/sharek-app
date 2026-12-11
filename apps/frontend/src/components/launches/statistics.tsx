@@ -21,6 +21,7 @@ import {
   metricTotal,
   pageLocale,
   pickTiles,
+  tileGrid,
 } from '@gitroom/frontend/components/platform-analytics/analytics.metric';
 import { BreakdownPanels } from '@gitroom/frontend/components/platform-analytics/analytics.breakdowns';
 import { AnalyticsChart } from '@gitroom/frontend/components/platform-analytics/analytics.chart';
@@ -97,16 +98,14 @@ export const StatisticsModal: FC<{
   const load = useLoader();
   const [dateRange, setDateRange] = useState(7);
 
-  const {
-    data: statisticsData,
-    error: statisticsError,
-    isLoading: isLoadingStatistics,
-  } = useSWR(`/posts/${postId}/statistics`, load);
+  const { data: statisticsData, error: statisticsError } = useSWR(
+    `/posts/${postId}/statistics`,
+    load
+  );
 
   const {
     data: analyticsData,
     error: analyticsError,
-    isLoading: isLoadingAnalytics,
     mutate: mutateAnalytics,
   } = useSWR(`/analytics/post/${postId}?date=${dateRange}`, load, {
     revalidateOnFocus: false,
@@ -138,7 +137,11 @@ export const StatisticsModal: FC<{
   const metrics = [...tiles, ...rest];
   const series = metrics.find((metric) => isSeries(metric));
 
-  const isLoading = isLoadingStatistics || isLoadingAnalytics;
+  // Until each has an answer or an error. SWR's own isLoading turns back on
+  // with every retry, and would hide what the other one gave.
+  const isLoading =
+    (!analyticsData && !analyticsError) ||
+    (!statisticsData && !statisticsError);
   const failure = (
     <div className="text-center text-muted py-[40px]">
       {t(
@@ -159,14 +162,12 @@ export const StatisticsModal: FC<{
           postId={postId}
           onSuccess={() => mutateAnalytics()}
         />
-      ) : analyticsError ? (
-        failure
       ) : (
         <div className="flex flex-col gap-[20px]">
           {post && <PostHeader post={post} />}
 
           {/* Post Analytics Section */}
-          {!!metrics.length && (
+          {(!!metrics.length || analyticsError) && (
             <div className="flex flex-col gap-[14px]">
               <div className="flex items-center justify-between">
                 <h3 className="text-[15px] font-[600]">
@@ -189,32 +190,23 @@ export const StatisticsModal: FC<{
                   </Select>
                 </div>
               </div>
-              <div
-                data-testid="tiles"
-                className={clsx(
-                  'shrink-0 grid gap-[1px] bg-line border border-line rounded-[12px] overflow-hidden mobile:grid-cols-2',
-                  [
-                    '',
-                    'grid-cols-1',
-                    'grid-cols-2',
-                    'grid-cols-3',
-                    'grid-cols-4',
-                  ][tiles.length]
-                )}
-              >
-                {tiles.map((metric, index) => (
-                  <MetricTile
-                    key={index}
-                    metric={metric}
-                    // an odd last tile on phones takes the whole row
-                    className={clsx(
-                      index === tiles.length - 1 &&
-                        index % 2 === 0 &&
-                        'mobile:col-span-2'
-                    )}
-                  />
-                ))}
-              </div>
+              {analyticsError && failure}
+              {!!tiles.length && (
+                <div data-testid="tiles" className={tileGrid(tiles.length)}>
+                  {tiles.map((metric, index) => (
+                    <MetricTile
+                      key={index}
+                      metric={metric}
+                      // an odd last tile on phones takes the whole row
+                      className={clsx(
+                        index === tiles.length - 1 &&
+                          index % 2 === 0 &&
+                          'mobile:col-span-2'
+                      )}
+                    />
+                  ))}
+                </div>
+              )}
               {!!rest.length && (
                 <div className="flex flex-wrap gap-x-[20px] gap-y-[6px] text-[14px]">
                   {rest.map((metric, index) => (
@@ -295,6 +287,7 @@ export const StatisticsModal: FC<{
 
           {/* No analytics available message */}
           {!metrics.length &&
+            !analyticsError &&
             !statisticsError &&
             (!statisticsData?.clicks || statisticsData.clicks.length === 0) && (
               <div className="text-center text-muted py-[20px]">

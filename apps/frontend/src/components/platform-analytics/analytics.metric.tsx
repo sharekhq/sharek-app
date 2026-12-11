@@ -130,7 +130,7 @@ export const MetricValue: FC<{
 
 // The name of a metric, a split or a part of one in the page's language. A key
 // nobody has translated gives back the English name.
-export type MetricFamily = 'metric' | 'split' | 'part';
+type MetricFamily = 'metric' | 'split' | 'part';
 export const metricLabel = (
   t: (key: string, fallback: string) => string,
   label: string,
@@ -177,6 +177,21 @@ export const pickTiles = (metrics: AnalyticsMetric[], mobile = false) => {
   return { tiles: ordered.slice(0, count), rest: ordered.slice(count) };
 };
 
+// The card the tiles sit in, one column each, two on phones. shrink-0: in a
+// scrolling column a clipped grid shrinks to a line.
+export const tileGrid = (count: number) =>
+  clsx(
+    'shrink-0 grid gap-[1px] bg-line border border-line rounded-[12px] overflow-hidden mobile:grid-cols-2',
+    [
+      '',
+      'grid-cols-1',
+      'grid-cols-2',
+      'grid-cols-3',
+      'grid-cols-4',
+      'grid-cols-5',
+    ][count]
+  );
+
 // The change against the previous period, from `previous` alone. None when
 // there is none, when it was 0 or when this period has no point.
 export const changeAgainstPrevious = (metric: AnalyticsMetric) => {
@@ -185,7 +200,7 @@ export const changeAgainstPrevious = (metric: AnalyticsMetric) => {
     return null;
   }
 
-  const change = ((metricTotal(metric) - before) / before) * 100;
+  const change = ((metricTotal(metric) - before) / Math.abs(before)) * 100;
   return {
     percent: change,
     good: metric.lowerIsBetter ? change <= 0 : change >= 0,

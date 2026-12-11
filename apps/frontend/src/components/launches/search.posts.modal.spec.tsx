@@ -24,6 +24,7 @@ let answerFor: (
 const mockEdit = jest.fn();
 const mockCardActions = jest.fn((..._args: unknown[]) => [] as unknown[]);
 const mockCloseById = jest.fn();
+const mockClose = jest.fn();
 let postActionsArgs: { onMutate?: () => void; onClose?: () => void } = {};
 
 jest.mock('@gitroom/react/translation/get.transation.service.client', () => ({
@@ -134,7 +135,10 @@ const mount = () => {
   act(() => {
     root.render(
       <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-        <SearchPostsModal calendar={{ integrations: channels } as never} />
+        <SearchPostsModal
+          calendar={{ integrations: channels } as never}
+          close={mockClose}
+        />
       </SWRConfig>
     );
   });
@@ -179,6 +183,7 @@ beforeEach(() => {
   mockEdit.mockClear();
   mockCardActions.mockClear();
   mockCloseById.mockClear();
+  mockClose.mockClear();
 });
 
 afterEach(() => {
@@ -235,6 +240,35 @@ describe('the search dialog: the field and the filters', () => {
 
     expect(from.max).toBe('2026-12-20');
     expect(to.min).toBe('2026-12-05');
+  });
+});
+
+// The window's own Escape doesn't hear a key pressed in a field, and the focus
+// starts in one.
+describe('the search dialog: Escape', () => {
+  it('closes the dialog from a field', () => {
+    const host = mount();
+
+    act(() => {
+      field(host).dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+      );
+    });
+    expect(mockClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves it to the window from anywhere else, so it closes once', async () => {
+    const host = mount();
+    await search(host, 'post');
+
+    act(() => {
+      host
+        .querySelector('li')!
+        .dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+        );
+    });
+    expect(mockClose).not.toHaveBeenCalled();
   });
 });
 

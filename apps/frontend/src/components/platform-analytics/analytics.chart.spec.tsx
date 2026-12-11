@@ -360,6 +360,25 @@ describe('AnalyticsChart', () => {
     expect(y.max).toBeCloseTo(0.04);
   });
 
+  // more followers can leave than come
+  it.each([
+    [[4, -3, 2], -4, 4],
+    [[-3, -1, -2], -3, 0],
+  ])('keeps the days below 0 of %j on the chart', async (values, min, max) => {
+    await mount(days(values));
+    const y = drawn().config.options.scales.y as unknown as ValueAxis;
+
+    expect(y.min).toBe(min);
+    expect(y.max).toBe(max);
+  });
+
+  it('names no highest day when every day is the same', async () => {
+    const host = await mount(days([5, 5, 5]));
+
+    expect(host.textContent).toContain('Average 5');
+    expect(host.textContent).not.toContain('Highest');
+  });
+
   it('draws a flat line at 0 for a metric whose days are all 0', async () => {
     const host = await mount(days([0, 0, 0, 0]));
     const { config } = drawn();

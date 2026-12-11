@@ -320,6 +320,15 @@ describe('changeAgainstPrevious', () => {
     });
   });
 
+  // followers can fall more than they rise
+  it('is a rise from a negative period to a positive one', () => {
+    expect(
+      changeAgainstPrevious(
+        metric([5, 5], { total: '10', previous: previous('-5') })
+      )
+    ).toEqual({ percent: 300, good: true });
+  });
+
   it('is none without a previous period, or one that was 0', () => {
     expect(changeAgainstPrevious(metric([5, 6]))).toBeNull();
     expect(

@@ -5,6 +5,7 @@ import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
+import { getTimezone } from '@gitroom/frontend/components/layout/set.timezone';
 import {
   MetricValue,
   metricLabel,
@@ -113,6 +114,7 @@ export const TopPosts: FC<{ integrationId: string; date: number }> = ({
   const day = new Intl.DateTimeFormat(pageLocale(), {
     month: 'short',
     day: 'numeric',
+    timeZone: getTimezone(),
   });
 
   return (

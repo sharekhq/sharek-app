@@ -122,11 +122,15 @@ export const AnalyticsChart: FC<{
     // Arabic letters), which chart.js doesn't take from the canvas: it draws
     // in its own 12px Helvetica otherwise
     const family = getComputedStyle(ref.current!).fontFamily;
-    // Whole counts step in whole numbers, never 0.5 of a like; the top is a
-    // whole step, and at least one, so all zeros draw a flat line
-    const max = Math.max(...points.map((point) => point.value));
-    const step = niceStep(max, whole);
-    const top = step * Math.max(1, Math.ceil(max / step));
+    // Whole counts step in whole numbers, never 0.5 of a like; the axis ends
+    // on whole steps and holds 0 and the days below it (more followers can
+    // leave than come), and all zeros draw a flat line
+    const values = points.map((point) => point.value);
+    const low = Math.min(0, ...values);
+    const high = Math.max(0, ...values);
+    const step = niceStep(high - low, whole);
+    const bottom = step * Math.floor(low / step);
+    const top = step * Math.ceil(high / step);
 
     active.current = null;
     chart.current = new DrawChart(ref.current!, {
@@ -160,8 +164,8 @@ export const AnalyticsChart: FC<{
             },
           },
           y: {
-            min: 0,
-            max: top,
+            min: bottom,
+            max: top || (bottom ? 0 : step),
             grid: {
               color: tooltip.borderColor,
             },
@@ -294,7 +298,7 @@ export const AnalyticsChart: FC<{
                 : average
             )}
           </span>
-          {points[highest].value > 0 && (
+          {points.some((point) => point.value < points[highest].value) && (
             <span>
               {t('analytics_highest_on', 'Highest {{value}} on {{date}}', {
                 value: exact(points[highest].value),
