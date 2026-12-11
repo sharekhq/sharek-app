@@ -150,8 +150,8 @@ describe("Auto Post's form", () => {
   });
 });
 
-// The limit window opens over the form when the plan lacks Auto Post, so the
-// form stays with what was typed in it and nothing says the feed was saved.
+// A refused save (an address that isn't public, for one) leaves the form open
+// with what was typed in it, and says that the feed was not saved.
 describe("Auto Post's form, after Save", () => {
   const save = async (ok: boolean) => {
     jest.clearAllMocks();
@@ -180,10 +180,12 @@ describe("Auto Post's form, after Save", () => {
     return reload;
   };
 
-  it('stays open when the save is refused', async () => {
+  it('stays open and says so when the save is refused', async () => {
     const reload = await save(false);
 
-    expect(mockShow).not.toHaveBeenCalled();
+    expect(mockShow.mock.calls).toEqual([
+      ['Could not save the autopost', 'warning'],
+    ]);
     expect(mockCloseAll).not.toHaveBeenCalled();
     expect(reload).not.toHaveBeenCalled();
   });

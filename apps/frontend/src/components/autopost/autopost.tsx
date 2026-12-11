@@ -270,6 +270,10 @@ export const AddOrEditWebhook: FC<{
         }),
       });
       if (!response.ok) {
+        toast.show(
+          t('could_not_save_autopost', 'Could not save the autopost'),
+          'warning'
+        );
         return;
       }
       toast.show(

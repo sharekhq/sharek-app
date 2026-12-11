@@ -68,6 +68,8 @@ export const billingFeatureFor = (
         key: 'billing_unlimited_team_members',
         defaultValue: 'Unlimited team members',
       };
+    case 'auto_post':
+      return { key: 'auto_post', defaultValue: 'Auto post' };
     default:
       return null;
   }

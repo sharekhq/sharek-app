@@ -246,6 +246,22 @@ export const LIMIT_SECTIONS: Record<string, LimitSection> = {
     rows: ['team_members'],
     reset: CREDITS_RESET,
   },
+  auto_post: {
+    shape: 'feature',
+    title: {
+      key: 'limit_auto_post_title',
+      defaultValue: "Auto post isn't part of the {{plan}} plan",
+    },
+    body: {
+      key: 'limit_auto_post_body',
+      defaultValue:
+        'Upgrade to create drafts from the new items in your RSS feeds.',
+    },
+    allowanceOf: () => null,
+    includedIn: (plan) => plan.autoPost,
+    rows: ['auto_post'],
+    reset: CREDITS_RESET,
+  },
   admin: {
     // Role-gated, not plan-gated (`permissions.service.ts:130`), so offering an
     // upgrade here would state something untrue.
