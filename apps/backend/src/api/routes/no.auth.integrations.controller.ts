@@ -333,7 +333,7 @@ export class NoAuthIntegrationsController {
       );
       if (!ability.can(AuthorizationActions.Create, Sections.CHANNEL)) {
         throw new NotEnoughScopes(
-          'This Postiz workspace reached the channel limit of its plan, it has to be upgraded before another channel can be added'
+          'This Sharek workspace reached the channel limit of its plan, it has to be upgraded before another channel can be added'
         );
       }
     }
