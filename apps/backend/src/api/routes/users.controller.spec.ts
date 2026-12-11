@@ -24,6 +24,7 @@ jest.mock('@gitroom/nestjs-libraries/track/track.service', () => ({
   TrackService: class {},
 }));
 
+import { verify } from 'jsonwebtoken';
 import { UsersController } from './users.controller';
 
 const makeController = (getOrgsByUserId: jest.Mock) =>
@@ -160,5 +161,50 @@ describe('UsersController.getSelf', () => {
     expect(canSeeApiKey).toHaveBeenCalledWith('org-1', false, 'USER');
     expect(answer.publicApi).toBe('');
     expect(JSON.stringify(answer)).not.toContain('api-key-org-1');
+  });
+});
+
+// The support chat reads the payment account from this token, and the account
+// is the organization's billing, which only its admins see.
+describe('UsersController.getChatbaseToken', () => {
+  beforeEach(() => {
+    process.env.CHATBASE_TOKEN = 'chatbase-secret';
+  });
+  afterEach(() => {
+    delete process.env.CHATBASE_TOKEN;
+  });
+
+  const payload = async (role: string, isSuperAdmin = false) => {
+    const { token } = await makeController(jest.fn()).getChatbaseToken(
+      { id: 'user-1', email: 'member@example.com', isSuperAdmin } as any,
+      {
+        id: 'org-1',
+        name: 'Acme',
+        paymentId: 'cus_1',
+        users: [{ role }],
+      } as any
+    );
+    return verify(token, 'chatbase-secret');
+  };
+
+  it.each([
+    ['ADMIN', false],
+    ['SUPERADMIN', false],
+    ['USER', true],
+  ])('carries the payment account for %s, staff %p', async (role, staff) => {
+    await expect(payload(role, staff)).resolves.toMatchObject({
+      user_id: 'org-1',
+      stripe_accounts: [{ label: 'Acme', stripe_id: 'cus_1' }],
+    });
+  });
+
+  it('leaves it out for a plain member', async () => {
+    const answer = await payload('USER');
+
+    expect(answer).toMatchObject({
+      user_id: 'org-1',
+      email: 'member@example.com',
+    });
+    expect(answer).not.toHaveProperty('stripe_accounts');
   });
 });

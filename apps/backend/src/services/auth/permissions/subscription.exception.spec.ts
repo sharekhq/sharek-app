@@ -44,6 +44,11 @@ const REACHABLE: { section: Sections; message?: string }[] = [
     section: Sections.ADMIN,
     message: 'Only an admin of this organization can do this.',
   },
+  {
+    section: Sections.AUTO_POST,
+    message:
+      'Auto Post is not included in your subscription. Please upgrade your subscription to use Auto Post.',
+  },
 ];
 
 const caught = (payload: {

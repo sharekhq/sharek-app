@@ -34,7 +34,9 @@ describe('the section table', () => {
     expect(LIMIT_SECTIONS[section]).toBeDefined();
   });
 
-  it.each(['community_features', '', undefined])(
+  // auto_post: Settings shows Auto Post only on a plan that has it, so the
+  // general sentence is enough for a page left open while the plan changed.
+  it.each(['community_features', 'auto_post', '', undefined])(
     'falls back for %s rather than resolving to nothing',
     (section) => {
       expect(limitSectionFor(section)).toBe(LIMIT_FALLBACK);

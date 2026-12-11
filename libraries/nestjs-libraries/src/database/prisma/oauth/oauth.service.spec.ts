@@ -156,9 +156,15 @@ describe('static and dynamic apps', () => {
     clientId: 'dynamic-client',
     dynamic: true,
   };
+  const member = {
+    isSuperAdmin: false,
+    organizations: [{ organizationId: 'org-1', role: 'SUPERADMIN' }],
+  };
   const authorization = (app: { id: string }) => ({
     id: 'auth-1',
     oauthAppId: app.id,
+    organizationId: 'org-1',
+    user: member,
     codeExpiresAt: new Date(Date.now() + 60_000),
     codeChallenge: null,
     redirectUri: null,
@@ -173,6 +179,7 @@ describe('static and dynamic apps', () => {
         exchangeCodeForToken: jest.fn().mockResolvedValue({
           organizationId: 'org-1',
           organization: { paymentId: null },
+          user: member,
         }),
       } as unknown as ConstructorParameters<typeof OAuthService>[0],
       {} as ConstructorParameters<typeof OAuthService>[1]
@@ -248,5 +255,111 @@ describe('static and dynamic apps', () => {
     expect((failure as HttpException).getResponse()).toEqual({
       error: 'invalid_client',
     });
+  });
+});
+
+// GHSA-2wv3-948f-v7p5: an app acts for the member who approved it, so its token
+// works only while that person is an active member. The repository hands over
+// the active memberships only; a removed or disabled member has none.
+describe('a token whose approving member left the organization', () => {
+  const secret = 'pcs_secret';
+  const app = {
+    id: 'app-1',
+    clientId: 'static-client',
+    clientSecret: AuthService.fixedEncryption(secret),
+    dynamic: false,
+    tokenEndpointAuthMethod: 'client_secret_post',
+  };
+  const makeTokenService = (organizations: object[]) =>
+    new OAuthService(
+      {
+        getAppByClientId: jest.fn().mockResolvedValue(app),
+        findByAccessToken: jest.fn().mockResolvedValue({
+          id: 'auth-1',
+          oauthAppId: app.id,
+          organizationId: 'org-1',
+          organization: { id: 'org-1' },
+          user: { id: 'user-1', organizations },
+        }),
+      } as unknown as ConstructorParameters<typeof OAuthService>[0],
+      {} as ConstructorParameters<typeof OAuthService>[1]
+    );
+  const elsewhere = { organizationId: 'org-2', role: 'SUPERADMIN' };
+
+  it.each([
+    ['in no organization', []],
+    ['only in another organization', [elsewhere]],
+  ])('opens nothing when they are %s', async (_name, organizations) => {
+    await expect(
+      makeTokenService(organizations).getOrgByOAuthToken('pos_token')
+    ).resolves.toBeNull();
+  });
+
+  it('is not refreshed', async () => {
+    const failure = await makeTokenService([elsewhere])
+      .refreshAccessToken(app.clientId, secret, 'pos_token')
+      .catch((err: unknown) => err);
+
+    expect((failure as HttpException).getResponse()).toEqual({
+      error: 'invalid_grant',
+    });
+  });
+
+  it("opens the organization, with the member's own role, while they are in it", async () => {
+    await expect(
+      makeTokenService([
+        elsewhere,
+        { organizationId: 'org-1', role: 'USER' },
+      ]).getOrgByOAuthToken('pos_token')
+    ).resolves.toMatchObject({ organization: { id: 'org-1' }, role: 'USER' });
+  });
+});
+
+// The payment account is the organization's billing, which only its admins see.
+describe('the payment account in the token answer', () => {
+  const exchange = (user: object) =>
+    new OAuthService(
+      {
+        getAppByClientId: jest.fn().mockResolvedValue({
+          id: 'app-1',
+          dynamic: true,
+          tokenEndpointAuthMethod: 'none',
+        }),
+        findByCode: jest.fn().mockResolvedValue({
+          id: 'auth-1',
+          oauthAppId: 'app-1',
+          codeExpiresAt: new Date(Date.now() + 60_000),
+          codeChallenge: null,
+          redirectUri: null,
+        }),
+        exchangeCodeForToken: jest.fn().mockResolvedValue({
+          organizationId: 'org-1',
+          organization: { paymentId: 'cus_1' },
+          user,
+        }),
+      } as unknown as ConstructorParameters<typeof OAuthService>[0],
+      {} as ConstructorParameters<typeof OAuthService>[1]
+    ).exchangeCodeForToken('code-1', 'client-1');
+
+  it.each(['ADMIN', 'SUPERADMIN'])('is there for an %s', async (role) => {
+    await expect(
+      exchange({
+        isSuperAdmin: false,
+        organizations: [{ organizationId: 'org-1', role }],
+      })
+    ).resolves.toMatchObject({ id: 'org-1', cus: 'cus_1' });
+  });
+
+  it('is left out for a plain member, also when they run another organization', async () => {
+    const answer = await exchange({
+      isSuperAdmin: false,
+      organizations: [
+        { organizationId: 'org-2', role: 'SUPERADMIN' },
+        { organizationId: 'org-1', role: 'USER' },
+      ],
+    });
+
+    expect(answer).toMatchObject({ id: 'org-1', token_type: 'bearer' });
+    expect(answer).not.toHaveProperty('cus');
   });
 });

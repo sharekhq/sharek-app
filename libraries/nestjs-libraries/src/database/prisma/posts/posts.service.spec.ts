@@ -893,3 +893,44 @@ describe('PostsService.getChannelPostsAnalytics, the posts list', () => {
     ]);
   });
 });
+
+// The signed-in route names the caller's organization, so a post of another one
+// isn't found; the review page's own route names none.
+describe('PostsService.createPublicComment, the organization of the post', () => {
+  const comment = (orgId?: string) => {
+    const repository = {
+      getPost: jest.fn(
+        async (_id: string, _integration: boolean, organization?: string) =>
+          !organization || organization === 'org-1'
+            ? { id: 'post-1', organizationId: 'org-1', content: 'Hello' }
+            : null
+      ),
+      createComment: jest.fn().mockResolvedValue({ id: 'comment-1' }),
+    };
+    const { service } = makeService({ repository });
+    return {
+      repository,
+      answer: service.createPublicComment(
+        'post-1',
+        { content: 'Nice' },
+        'user-1',
+        '127.0.0.1',
+        orgId
+      ),
+    };
+  };
+
+  it('refuses a post of another organization', async () => {
+    const { repository, answer } = comment('org-2');
+
+    await expect(answer).rejects.toThrow(NotFoundException);
+    expect(repository.createComment).not.toHaveBeenCalled();
+  });
+
+  it.each([['org-1'], [undefined]])(
+    'comments when the organization is %p',
+    async (orgId) => {
+      await expect(comment(orgId).answer).resolves.toEqual({ id: 'comment-1' });
+    }
+  );
+});
