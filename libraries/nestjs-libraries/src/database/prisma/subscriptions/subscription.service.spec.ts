@@ -494,3 +494,43 @@ describe('useCredit', () => {
     expect(work).toHaveBeenCalledWith('credit-1');
   });
 });
+
+// What a credit paid for is in the usage table only. The picture is saved and
+// the credit spent by then, so a failure here must not reach the customer.
+describe('SubscriptionService, what a credit was used for', () => {
+  const failing = () => {
+    const made = makeService();
+    const updateCreditsUsage = jest.fn().mockRejectedValue(new Error('db down'));
+    Object.assign(made.repository, { updateCreditsUsage });
+    return { service: made.service, updateCreditsUsage };
+  };
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it.each([
+    [
+      'the media',
+      (service: SubscriptionService) =>
+        service.linkCreditsToMedia('org-1', ['credit-1'], 'media-1'),
+      { mediaId: 'media-1' },
+    ],
+    [
+      'the place it was made',
+      (service: SubscriptionService) =>
+        service.setCreditSource('org-1', 'credit-1', 'design_editor'),
+      { source: 'design_editor' },
+    ],
+  ])('logs a failure to record %s, and goes on', async (_what, run, data) => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { service, updateCreditsUsage } = failing();
+
+    await expect(run(service)).resolves.toBeUndefined();
+
+    expect(updateCreditsUsage).toHaveBeenCalledWith(
+      'org-1',
+      ['credit-1'],
+      data
+    );
+    expect(log).toHaveBeenCalledTimes(1);
+  });
+});

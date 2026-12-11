@@ -296,23 +296,6 @@ export class MediaService {
     return this._subscriptionService.checkCredits(org, 'ai_images');
   }
 
-  // Linking is for the usage table only: a failure must not hide a finished
-  // picture or video the credit already paid for
-  private async linkCredit(orgId: string, creditId: string, mediaId: string) {
-    try {
-      await this._subscriptionService.linkCreditsToMedia(
-        orgId,
-        [creditId],
-        mediaId
-      );
-    } catch (err) {
-      console.error(
-        `Could not link credit ${creditId} to media ${mediaId}:`,
-        err
-      );
-    }
-  }
-
   async generateImage(prompt: string, org: Organization) {
     // Outside the try below: a refusal is not a generation failure, and it must
     // reach the caller as the 402 it is rather than as a normalised render
@@ -893,7 +876,11 @@ export class MediaService {
       }
     );
 
-    await this.linkCredit(org.id, creditId, media.id);
+    await this._subscriptionService.linkCreditsToMedia(
+      org.id,
+      [creditId],
+      media.id
+    );
     return media;
   }
 
@@ -1453,7 +1440,11 @@ export class MediaService {
       );
 
       saved = media;
-      await this.linkCredit(org.id, creditId, media.id);
+      await this._subscriptionService.linkCreditsToMedia(
+        org.id,
+        [creditId],
+        media.id
+      );
     } catch (err) {
       throw generationError(err);
     }
@@ -1650,7 +1641,11 @@ export class MediaService {
       })
       .then(async ({ media, creditId }) => {
         saved = media;
-        await this.linkCredit(org.id, creditId, media.id);
+        await this._subscriptionService.linkCreditsToMedia(
+          org.id,
+          [creditId],
+          media.id
+        );
       })
       .catch((err) => {
         failure = err;

@@ -3704,9 +3704,6 @@ describe('the credit linked to the media it paid for', () => {
     },
   });
 
-  const logged = () =>
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
-
   afterEach(() => {
     jest.restoreAllMocks();
   });
@@ -3736,7 +3733,7 @@ describe('the credit linked to the media it paid for', () => {
       const over = setup() as any;
       const { service, subscription } = makeService(over);
 
-      await run(service, over.video);
+      const frames = await run(service, over.video);
 
       expect(subscription.linkCreditsToMedia).toHaveBeenCalledTimes(1);
       expect(subscription.linkCreditsToMedia).toHaveBeenCalledWith(
@@ -3744,17 +3741,6 @@ describe('the credit linked to the media it paid for', () => {
         ['credit-1'],
         'media-1'
       );
-    });
-
-    it('logs a link that fails and still answers the saved media', async () => {
-      const over = setup() as any;
-      const { service, subscription } = makeService(over);
-      subscription.linkCreditsToMedia.mockRejectedValue(new Error('db down'));
-      const log = logged();
-
-      const frames = await run(service, over.video);
-
-      expect(log).toHaveBeenCalledTimes(1);
       expect(frames[frames.length - 1]).toEqual({
         name: 'done',
         media: expect.objectContaining({ id: 'media-1' }),

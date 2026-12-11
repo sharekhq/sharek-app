@@ -492,17 +492,29 @@ export class SubscriptionService {
   }
 
   linkCreditsToMedia(organizationId: string, ids: string[], mediaId: string) {
-    return this._subscriptionRepository.updateCreditsUsage(organizationId, ids, {
-      mediaId,
-    });
+    return this.recordCreditsUsage(organizationId, ids, { mediaId });
   }
 
   setCreditSource(organizationId: string, id: string, source: string) {
-    return this._subscriptionRepository.updateCreditsUsage(
-      organizationId,
-      [id],
-      { source }
-    );
+    return this.recordCreditsUsage(organizationId, [id], { source });
+  }
+
+  // For the usage table only: a failure must not hide the picture or the video
+  // the credit already paid for
+  private async recordCreditsUsage(
+    organizationId: string,
+    ids: string[],
+    data: { mediaId?: string; source?: string }
+  ) {
+    try {
+      await this._subscriptionRepository.updateCreditsUsage(
+        organizationId,
+        ids,
+        data
+      );
+    } catch (err) {
+      console.error(`Could not record the use of credits ${ids}:`, err);
+    }
   }
 
   // page 0 is the current period, each next page is the period before it
