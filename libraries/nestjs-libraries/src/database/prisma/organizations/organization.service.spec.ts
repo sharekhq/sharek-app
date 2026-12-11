@@ -71,3 +71,21 @@ describe('OrganizationService.inviteTeamMember', () => {
     });
   });
 });
+
+// The API key acts for the whole organization, so a plain member never sees it.
+describe('OrganizationService.canSeeApiKey', () => {
+  it('refuses a plain member without asking who else is in the organization', async () => {
+    const getSuperAdminUser = jest.fn();
+    const service = new OrganizationService(
+      { getSuperAdminUser } as unknown as ConstructorParameters<
+        typeof OrganizationService
+      >[0],
+      {} as ConstructorParameters<typeof OrganizationService>[1]
+    );
+
+    await expect(service.canSeeApiKey('org-1', false, 'USER')).resolves.toBe(
+      false
+    );
+    expect(getSuperAdminUser).not.toHaveBeenCalled();
+  });
+});

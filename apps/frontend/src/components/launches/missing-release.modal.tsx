@@ -46,7 +46,7 @@ export const MissingReleaseModal: FC<{
         closeOnEscape: true,
         withCloseButton: true,
         children: <StatisticsModal postId={postId} />,
-        size: '80%',
+        size: '760px',
       });
     } catch {
       toaster.show(

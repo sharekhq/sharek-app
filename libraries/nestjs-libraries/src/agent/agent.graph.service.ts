@@ -339,7 +339,7 @@ export class AgentGraphService {
             // stored right away: the state is streamed to the client on every step
             const image = await this.storage.uploadSimple(
               'data:image/png;base64,' +
-                (await this._mediaService.generateImage(p.prompt!, org))
+                (await this._mediaService.generateImage(p.prompt!, org)).output
             );
             return {
               ...p,

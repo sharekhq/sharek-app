@@ -48,7 +48,7 @@ export const SelectCustomer: FC<{
     }
 
     const { x, y, width, height } = ref.current?.getBoundingClientRect();
-    setPos({ top: y + height, left: x });
+    setPos({ top: y + height, left: Math.min(x, window.innerWidth - 270) });
     setOpen(true);
   }, [open]);
 

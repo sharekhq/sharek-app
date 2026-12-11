@@ -40,6 +40,8 @@ jest.mock('@gitroom/react/helpers/variable.context', () => ({
 }));
 jest.mock('@gitroom/react/helpers/use.track', () => ({
   useTrack: () => async () => undefined,
+  usePixelsEnabled: () => false,
+  usePixelEvent: () => () => undefined,
 }));
 jest.mock('@gitroom/helpers/utils/use.fire.events', () => ({
   useFireEvents: () => () => undefined,

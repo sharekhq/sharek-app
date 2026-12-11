@@ -18,6 +18,19 @@ jest.mock(
   '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service',
   () => ({ SubscriptionService: class {} })
 );
+jest.mock(
+  '@gitroom/nestjs-libraries/database/prisma/automations/automation.service',
+  () => ({ AutomationService: class {} })
+);
+// Only a file of this server's storage streams; the storage below owns the
+// addresses that start with media.example.
+jest.mock('@gitroom/nestjs-libraries/upload/upload.factory', () => ({
+  UploadFactory: {
+    createStorage: () => ({
+      isStoredUrl: (url: string) => url.startsWith('https://media.example/'),
+    }),
+  },
+}));
 // The stream re-checks every hop, which needs DNS; the remote is a double here.
 jest.mock(
   '@gitroom/nestjs-libraries/dtos/webhooks/webhook.url.validator',
@@ -44,7 +57,9 @@ const makeController = () => {
       {} as any,
       {} as any,
       {} as any,
-      { modifySubscriptionByOrg } as any
+      { modifySubscriptionByOrg } as any,
+      {} as any,
+      {} as any
     ),
     modifySubscriptionByOrg,
   };
@@ -103,14 +118,16 @@ describe('PublicController.modifySubscription', () => {
 // page, it would run on the app's own domain.
 describe('PublicController.streamFile', () => {
   const realFetch = global.fetch;
-  const url = 'https://remote.example/video.mp4';
+  const url = 'https://media.example/uploads/video.mp4';
   let server: Server;
   let base: string;
 
   beforeAll(async () => {
     const { controller } = makeController();
     const app = express();
-    app.get('/stream', (req, res) => controller.streamFile({ url }, res, req));
+    app.get('/stream', (req, res) =>
+      controller.streamFile({ url: String(req.query.url) }, res, req)
+    );
     await new Promise<void>((resolve) => {
       server = app.listen(0, () => resolve());
     });
@@ -126,9 +143,9 @@ describe('PublicController.streamFile', () => {
     await new Promise((done) => server.close(done));
   });
 
-  const stream = async (remote: Response) => {
+  const stream = async (remote: Response, address = url) => {
     global.fetch = jest.fn().mockResolvedValue(remote);
-    return realFetch(`${base}/stream`);
+    return realFetch(`${base}/stream?url=${encodeURIComponent(address)}`);
   };
 
   it('answers video whatever type the remote claims', async () => {
@@ -159,5 +176,128 @@ describe('PublicController.streamFile', () => {
     expect(response.headers.get('content-type')).toBe('video/mp4');
     expect(response.headers.get('content-range')).toBe('bytes 0-4/100');
     expect(await response.text()).toBe('bytes');
+  });
+
+  it.each([
+    'https://remote.example/video.mp4',
+    'https://media.example.evil.test/video.mp4',
+    'https://evil.test/https://media.example/video.mp4',
+  ])(
+    'refuses %s, which is not one of our stored files, and fetches nothing',
+    async (address) => {
+      const response = await stream(new Response('bytes'), address);
+
+      expect(response.status).toBe(400);
+      expect(global.fetch).not.toHaveBeenCalled();
+    }
+  );
+});
+
+// The platforms' automations webhook is answered only once AUTOMATIONS_VERIFY_TOKEN
+// is set. The route is open to anyone, so with it unset a POST is a 404 and a
+// handshake is refused, even one that sends no verify token at all.
+// The real service reaches every provider, and nostr-tools ships ESM that
+// Jest's CommonJS transform cannot load (as in integration.manager.spec).
+jest.mock('nostr-tools', () => ({
+  getPublicKey: () => '',
+  finalizeEvent: () => ({}),
+  Relay: class {},
+  SimplePool: class {},
+}));
+
+describe('PublicController automations webhook', () => {
+  const { AutomationService } = jest.requireActual(
+    '@gitroom/nestjs-libraries/database/prisma/automations/automation.service'
+  );
+  const { FacebookProvider } = jest.requireActual(
+    '@gitroom/nestjs-libraries/integrations/social/facebook.provider'
+  );
+  const previous = process.env.AUTOMATIONS_VERIFY_TOKEN;
+
+  const webhook = () => {
+    const automations = new AutomationService(
+      {} as any,
+      { getSocialIntegration: () => new FacebookProvider() } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any
+    );
+    const res: any = {};
+    res.status = jest.fn().mockReturnValue(res);
+    res.type = jest.fn().mockReturnValue(res);
+    res.send = jest.fn().mockReturnValue(res);
+    const controller = new PublicController(
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      automations,
+      {} as any
+    );
+    return { controller, res };
+  };
+
+  beforeEach(() => {
+    delete process.env.AUTOMATIONS_VERIFY_TOKEN;
+  });
+
+  afterAll(() => {
+    if (previous === undefined) {
+      delete process.env.AUTOMATIONS_VERIFY_TOKEN;
+    } else {
+      process.env.AUTOMATIONS_VERIFY_TOKEN = previous;
+    }
+  });
+
+  it('answers a POST with 404 while the token is unset', async () => {
+    const { controller, res } = webhook();
+
+    await controller.automationWebhook(
+      'facebook',
+      { method: 'POST', headers: {}, query: {} } as any,
+      res
+    );
+
+    expect(res.status).toHaveBeenCalledWith(404);
+  });
+
+  it('answers a handshake with 403 while the token is unset', async () => {
+    const { controller, res } = webhook();
+
+    await controller.verifyAutomationWebhook(
+      'facebook',
+      {
+        method: 'GET',
+        headers: {},
+        query: { 'hub.mode': 'subscribe', 'hub.challenge': '123' },
+      } as any,
+      res
+    );
+
+    expect(res.status).toHaveBeenCalledWith(403);
+  });
+
+  it('answers a handshake with the challenge once the token is set', async () => {
+    process.env.AUTOMATIONS_VERIFY_TOKEN = 'token';
+    const { controller, res } = webhook();
+
+    await controller.verifyAutomationWebhook(
+      'facebook',
+      {
+        method: 'GET',
+        headers: {},
+        query: {
+          'hub.mode': 'subscribe',
+          'hub.verify_token': 'token',
+          'hub.challenge': '123',
+        },
+      } as any,
+      res
+    );
+
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.send).toHaveBeenCalledWith('123');
   });
 });

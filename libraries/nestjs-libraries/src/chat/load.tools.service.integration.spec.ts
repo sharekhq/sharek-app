@@ -41,6 +41,11 @@ jest.mock(
   '@gitroom/nestjs-libraries/database/prisma/media/media.service',
   () => ({ MediaService: class {} })
 );
+// The credit link only runs when a tool does.
+jest.mock(
+  '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service',
+  () => ({ SubscriptionService: class {} })
+);
 // The brand in use on every Samy turn here, as BrandService picks it.
 const mockSummaryForSamy = jest.fn().mockResolvedValue({
   name: 'Hurghada Sea',

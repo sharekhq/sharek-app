@@ -64,3 +64,45 @@ describe('LocalStorage.tileImage', () => {
     expect(new LocalStorage('/srv/uploads').tileImage(path, kind)).toBe(path);
   });
 });
+
+// /public/stream fetches only a file the server itself holds, so a host that
+// merely starts with the app's address is not the app.
+describe('LocalStorage.isStoredUrl', () => {
+  const frontendUrl = process.env.FRONTEND_URL;
+
+  beforeEach(() => {
+    process.env.FRONTEND_URL = 'https://app.sharek.app';
+  });
+
+  afterEach(() => {
+    if (frontendUrl === undefined) {
+      delete process.env.FRONTEND_URL;
+    } else {
+      process.env.FRONTEND_URL = frontendUrl;
+    }
+  });
+
+  it('accepts a file under the uploads path of the app', () => {
+    expect(
+      new LocalStorage('/srv/uploads').isStoredUrl(
+        'https://app.sharek.app/uploads/a.mp4'
+      )
+    ).toBe(true);
+  });
+
+  it.each([
+    ['a look-alike host', 'https://app.sharek.app.evil.com/uploads/a.mp4'],
+    ['a path outside the uploads', 'https://app.sharek.app/other/a.mp4'],
+    ['another origin', 'https://evil.com/https://app.sharek.app/uploads/a.mp4'],
+  ])('refuses %s', (_label, url) => {
+    expect(new LocalStorage('/srv/uploads').isStoredUrl(url)).toBe(false);
+  });
+
+  it('refuses everything while the app address is not set', () => {
+    delete process.env.FRONTEND_URL;
+
+    expect(new LocalStorage('/srv/uploads').isStoredUrl('/uploads/a.mp4')).toBe(
+      false
+    );
+  });
+});

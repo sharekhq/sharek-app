@@ -12,6 +12,10 @@ jest.mock(
   '@gitroom/nestjs-libraries/database/prisma/media/media.service',
   () => ({ MediaService: class {} })
 );
+jest.mock(
+  '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service',
+  () => ({ SubscriptionService: class {} })
+);
 
 import {
   BadRequestException,
@@ -21,6 +25,7 @@ import {
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { MediaService } from '@gitroom/nestjs-libraries/database/prisma/media/media.service';
+import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { MediaController } from './media.controller';
 import {
   AuthorizationActions,
@@ -36,8 +41,10 @@ const refusal = () =>
     section: Sections.IMAGES_PER_MONTH,
   });
 
-const makeController = (media: Record<string, any>) =>
-  new MediaController(media as any);
+const makeController = (
+  media: Record<string, any>,
+  subscription: Record<string, any> = {}
+) => new MediaController(media as any, subscription as any);
 
 // The Express response the streamed routes write to: it keeps the headers that
 // were set, reads every written line back as a frame, and keeps the close
@@ -97,13 +104,27 @@ describe('generateImage', () => {
   });
 
   it('still answers a generated image', async () => {
-    const controller = makeController({
-      generateImage: jest.fn().mockResolvedValue('BASE64'),
-    });
+    const setCreditSource = jest.fn();
+    const controller = makeController(
+      {
+        generateImage: jest
+          .fn()
+          .mockResolvedValue({ output: 'BASE64', creditId: 'credit-1' }),
+      },
+      { setCreditSource }
+    );
 
     await expect(
       controller.generateImage(org, {} as any, 'a pomegranate')
-    ).resolves.toEqual({ output: 'data:image/png;base64,BASE64' });
+    ).resolves.toEqual({
+      output: 'data:image/png;base64,BASE64',
+      creditId: 'credit-1',
+    });
+    expect(setCreditSource).toHaveBeenCalledWith(
+      'org-1',
+      'credit-1',
+      'design_editor'
+    );
   });
 });
 
@@ -251,6 +272,28 @@ describe.each([
       name: 'error',
       error: true,
       message,
+    });
+    expect(res.ended).toBe(true);
+  });
+
+  // The status line is a 200 by then, so the limit's own sentence is what the
+  // window shows.
+  it("ends with the limit's sentence when a refusal comes after the stream opened", async () => {
+    const res = fakeResponse();
+
+    await handle(
+      {
+        [preflight]: jest.fn().mockResolvedValue(prepared),
+        [generator]: render([], refusal()),
+      },
+      res
+    );
+
+    expect(res.frames[res.frames.length - 1]).toEqual({
+      name: 'error',
+      error: true,
+      message:
+        'You have reached the maximum number of generated images for your subscription. Please upgrade your subscription to generate more images.',
     });
     expect(res.ended).toBe(true);
   });
@@ -492,7 +535,10 @@ describe('the media library routes, through the router', () => {
   beforeAll(async () => {
     const module = await Test.createTestingModule({
       controllers: [MediaController],
-      providers: [{ provide: MediaService, useValue: media }],
+      providers: [
+        { provide: MediaService, useValue: media },
+        { provide: SubscriptionService, useValue: {} },
+      ],
     }).compile();
     app = module.createNestApplication();
     app.use((req: { org: unknown }, _res: unknown, next: () => void) => {

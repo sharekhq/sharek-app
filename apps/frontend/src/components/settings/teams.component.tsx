@@ -3,7 +3,7 @@
 import { Button } from '@gitroom/react/form/button';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import useSWR from 'swr';
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { capitalize } from 'lodash';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
@@ -67,7 +67,19 @@ export const AddMember = () => {
         );
         return;
       }
-      const { url } = await response.json();
+      const { url, emailFailed } = await response.json();
+      if (emailFailed) {
+        copy(url);
+        modals.closeAll();
+        toast.show(
+          t(
+            'invitation_email_failed_link_copied',
+            'The invitation email could not be sent. The link was copied to your clipboard'
+          ),
+          'warning'
+        );
+        return;
+      }
       if (values.sendEmail) {
         modals.closeAll();
         toast.show(t('invitation_link_sent', 'Invitation link sent'));
@@ -121,7 +133,9 @@ export const TeamsComponent = () => {
   const fetch = useFetch();
   const user = useUser();
   const modals = useModals();
+  const toast = useToaster();
   const t = useT();
+  const [changing, setChanging] = useState(false);
   const myLevel = user?.role === 'USER' ? 0 : user?.role === 'ADMIN' ? 1 : 2;
   const getLevel = useCallback(
     (role: 'USER' | 'ADMIN' | 'SUPERADMIN') =>
@@ -150,6 +164,63 @@ export const TeamsComponent = () => {
     revalidateOnReconnect: false,
     revalidateIfStale: false,
   });
+  const changeRole = useCallback(
+    (member: {
+        role: 'SUPERADMIN' | 'ADMIN' | 'USER';
+        user: {
+          id: string;
+        };
+      }) =>
+      async (e: React.ChangeEvent<HTMLSelectElement>) => {
+        const role = e.target.value as 'ADMIN' | 'USER';
+        if (!role || role === member.role) {
+          return;
+        }
+        if (
+          !(await deleteDialog(
+            t(
+              'are_you_sure_change_member_role',
+              'Are you sure you want to change this team member role?'
+            ),
+            t('yes_change_it', 'Yes, change it!')
+          ))
+        ) {
+          await mutate();
+          return;
+        }
+        setChanging(true);
+        try {
+          const response = await fetch(`/settings/team/${member.user.id}`, {
+            method: 'PUT',
+            body: JSON.stringify({ role }),
+          });
+          if (!response.ok) {
+            toast.show(
+              t('could_not_update_role', 'Could not update the role'),
+              'warning'
+            );
+          } else if ((await response.json()).emailFailed) {
+            toast.show(
+              t(
+                'role_updated_email_failed',
+                'Role updated, but the notification email could not be sent'
+              ),
+              'warning'
+            );
+          } else {
+            toast.show(t('role_updated', 'Role updated'));
+          }
+        } catch {
+          toast.show(
+            t('could_not_update_role', 'Could not update the role'),
+            'warning'
+          );
+        }
+        setChanging(false);
+        await mutate();
+      },
+    [t]
+  );
   const remove = useCallback(
     (toRemove: {
         user: {
@@ -197,11 +268,27 @@ export const TeamsComponent = () => {
                 {capitalize(p.user.email.split('@')[0]).split('.')[0]}
               </div>
               <div className="flex-1">
-                {p.role === 'USER'
-                  ? t('user', 'User')
-                  : p.role === 'ADMIN'
-                  ? t('admin', 'Admin')
-                  : t('super_admin', 'Super Admin')}
+                {+myLevel === 2 && +getLevel(p.role) < 2 ? (
+                  <Select
+                    label=""
+                    aria-label={t('role', 'Role')}
+                    name={`role-${p.user.id}`}
+                    disabled={changing}
+                    disableForm={true}
+                    hideErrors={true}
+                    value={p.role}
+                    onChange={changeRole(p)}
+                  >
+                    <option value="USER">{t('user', 'User')}</option>
+                    <option value="ADMIN">{t('admin', 'Admin')}</option>
+                  </Select>
+                ) : p.role === 'USER' ? (
+                  t('user', 'User')
+                ) : p.role === 'ADMIN' ? (
+                  t('admin', 'Admin')
+                ) : (
+                  t('super_admin', 'Super Admin')
+                )}
               </div>
               {+myLevel > +getLevel(p.role) ? (
                 <div className="flex-1 flex justify-end">

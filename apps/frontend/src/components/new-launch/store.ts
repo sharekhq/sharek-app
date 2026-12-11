@@ -142,6 +142,9 @@ interface StoreState {
   // settings panel has already translated and attributed to itself.
   publishBlockers: Record<string, string>;
   setPublishBlocker: (integrationId: string, reason?: string) => void;
+  // per channel, whether its links will be removed with its post settings
+  setStripLinks: (id: string, stripLinks: boolean) => void;
+  stripLinks: Record<string, boolean>;
   setComments: (comments: boolean | 'no-media') => void;
 }
 
@@ -171,6 +174,7 @@ const initialState = {
   // anywhere else outlives the composer and disables publishing for every
   // provider until a page reload.
   publishBlockers: {} as Record<string, string>,
+  stripLinks: {},
 };
 
 export const useLaunchStore = create<StoreState>()((set) => ({
@@ -664,6 +668,13 @@ export const useLaunchStore = create<StoreState>()((set) => ({
         publishBlockers: reason ? { ...rest, [integrationId]: reason } : rest,
       };
     }),
+  setStripLinks: (id: string, stripLinks: boolean) =>
+    set((state) => ({
+      stripLinks: {
+        ...state.stripLinks,
+        [id]: stripLinks,
+      },
+    })),
   setComments: (comments: boolean | 'no-media') =>
     set((state) => ({
       comments,

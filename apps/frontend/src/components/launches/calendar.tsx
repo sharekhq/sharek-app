@@ -168,7 +168,10 @@ const DayNowLine: FC<{ now: dayjs.Dayjs; className?: string }> = ({
 );
 
 // Shared hook for post actions (edit, delete, statistics)
-const usePostActions = (onMutate?: () => void) => {
+export const usePostActions = (
+  onMutate?: () => void,
+  onClose?: () => void
+) => {
   const t = useT();
   const fetch = useFetch();
   const modal = useModals();
@@ -226,6 +229,7 @@ const usePostActions = (onMutate?: () => void) => {
               allIntegrations={integrations.map((p) => ({ ...p }))}
               reopenModal={editPost(post)}
               mutate={mutate}
+              onClose={onClose}
               integrations={
                 isDuplicate
                   ? integrations
@@ -245,7 +249,7 @@ const usePostActions = (onMutate?: () => void) => {
         title: ``,
       });
     },
-    [integrations, fetch, modal, mutate, toaster, t]
+    [integrations, fetch, modal, mutate, toaster, t, onClose]
   );
 
   const copyDebugJson = useCallback(
@@ -293,14 +297,14 @@ const usePostActions = (onMutate?: () => void) => {
   );
 
   const openStatistics = useCallback(
-    (id: string) => () => {
+    (post: CalendarPost) => () => {
       modal.openModal({
         title: t('statistics', 'Statistics'),
         closeOnClickOutside: true,
         closeOnEscape: true,
         withCloseButton: true,
-        children: <StatisticsModal postId={id} />,
-        size: '80%',
+        children: <StatisticsModal postId={post.id} post={post} />,
+        size: '760px',
       });
     },
     [modal, t]
@@ -817,7 +821,7 @@ export const ListView = () => {
                   isBeforeNow={false}
                   date={fromUtc(post.publishDate)}
                   state={post.state}
-                  statistics={openStatistics(post.id)}
+                  statistics={openStatistics(post)}
                   missingRelease={openMissingRelease(post.id)}
                   openPost={openPost(post)}
                   editPost={editPost(post, false)}
@@ -1163,7 +1167,7 @@ export const CalendarColumn: FC<{
                   isBeforeNow={isBeforeNow}
                   date={getDate}
                   state={post.state}
-                  statistics={openStatistics(post.id)}
+                  statistics={openStatistics(post)}
                   missingRelease={openMissingRelease(post.id)}
                   openPost={openPost(post)}
                   editPost={editPost(post, false)}
@@ -1285,38 +1289,28 @@ export const CalendarColumn: FC<{
     </div>
   );
 });
-const CalendarItem: FC<{
-  date: dayjs.Dayjs;
-  isBeforeNow: boolean;
-  editPost: () => void;
+// What a post card's actions menu offers, wherever the card is drawn: the
+// calendar's cells and the search dialog's results.
+export const usePostCardActions = ({
+  post,
+  state,
+  duplicatePost,
+  copyDebugJson,
+  deletePost,
+  statistics,
+  missingRelease,
+  openPost,
+}: {
+  post: CalendarPost;
+  state: State;
   duplicatePost: () => void;
   copyDebugJson?: () => void;
   deletePost: () => void;
   statistics: () => void;
   missingRelease?: () => void;
   openPost: () => void;
-  integrations: Integrations[];
-  state: State;
-  display: 'day' | 'week' | 'month';
-  showTime?: boolean;
-  post: CalendarPost;
-}> = memo((props) => {
+}) => {
   const t = useT();
-  const {
-    editPost,
-    statistics,
-    duplicatePost,
-    copyDebugJson,
-    post,
-    date,
-    isBeforeNow,
-    state,
-    display,
-    deletePost,
-    showTime,
-    missingRelease,
-    openPost,
-  } = props;
   const { disableXAnalytics } = useVariables();
   const preview = useCallback(() => {
     window.open(`/p/` + post.id + '?share=true', '_blank');
@@ -1416,6 +1410,50 @@ const CalendarItem: FC<{
       deletePost,
     ]
   );
+  return actions;
+};
+export const CalendarItem: FC<{
+  date: dayjs.Dayjs;
+  isBeforeNow: boolean;
+  editPost: () => void;
+  duplicatePost: () => void;
+  copyDebugJson?: () => void;
+  deletePost: () => void;
+  statistics: () => void;
+  missingRelease?: () => void;
+  openPost: () => void;
+  integrations: Integrations[];
+  state: State;
+  display: 'day' | 'week' | 'month';
+  showTime?: boolean;
+  post: CalendarPost;
+}> = memo((props) => {
+  const t = useT();
+  const {
+    editPost,
+    statistics,
+    duplicatePost,
+    copyDebugJson,
+    post,
+    date,
+    isBeforeNow,
+    state,
+    display,
+    deletePost,
+    showTime,
+    missingRelease,
+    openPost,
+  } = props;
+  const actions = usePostCardActions({
+    post,
+    state,
+    duplicatePost,
+    copyDebugJson,
+    deletePost,
+    statistics,
+    missingRelease,
+    openPost,
+  });
   // The card hands the drop its three fields and the layer everything it needs
   // to draw the card itself, since neither backend draws a usable preview on
   // its own (calendar.drag.layer.tsx).

@@ -8,21 +8,43 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import i18next from 'i18next';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { continueProviderList } from '@gitroom/frontend/components/new-launch/providers/continue-provider/list';
+import {
+  failedPagesMessage,
+  saveRefusalText,
+} from '@gitroom/frontend/components/new-launch/providers/continue-provider/with-continue-provider';
 import { IntegrationContext } from '@gitroom/frontend/components/launches/helpers/use.integration';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { ToolTip } from '@gitroom/frontend/components/layout/top.tip';
+import useSWR from 'swr';
 
 interface TwoStepState {
   integrationId: string;
   onboarding: boolean;
   pages: any[];
   returnURL?: string;
+  multiAdd?: boolean;
+  maxNew?: number;
 }
 
 interface SuccessState {
   message: string;
 }
+
+const useSelf = (logged: boolean) => {
+  const fetch = useFetch();
+  return useSWR(logged ? '/user/self' : null, async (path: string) =>
+    (await fetch(path)).json()
+  );
+};
+
+const useChannelList = (logged: boolean) => {
+  const fetch = useFetch();
+  return useSWR(
+    logged ? '/integrations/list' : null,
+    async (path: string) => (await (await fetch(path)).json()).integrations
+  );
+};
 
 export const ContinueIntegration: FC<{
   provider: string;
@@ -39,6 +61,9 @@ export const ContinueIntegration: FC<{
   const [twoStepState, setTwoStepState] = useState<TwoStepState | null>(null);
   const [successState, setSuccessState] = useState<SuccessState | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const { data: self } = useSelf(logged);
+  // loaded once the login's row exists, to tell it is in this workspace
+  const { data: channels } = useChannelList(logged && !!twoStepState);
 
   // Helper to handle navigation - redirects if logged or returnURL exists, otherwise shows inline
   const navigateOrShow = useCallback(
@@ -168,6 +193,8 @@ export const ContinueIntegration: FC<{
         pages,
         returnURL,
         extensionToken,
+        multiAdd,
+        maxNew,
       } = await data.json();
       const onboarding = resOnboarding || searchParams.onboarding === 'true';
 
@@ -206,6 +233,8 @@ export const ContinueIntegration: FC<{
           onboarding,
           pages: pages || [],
           returnURL,
+          multiAdd,
+          maxNew,
         });
         return;
       }
@@ -224,7 +253,7 @@ export const ContinueIntegration: FC<{
   }, []);
 
   const onSave = useCallback(
-    async (data: any) => {
+    async (data: any, pageNames: string[] = []) => {
       if (!twoStepState) return;
 
       setIsSaving(true);
@@ -235,7 +264,17 @@ export const ContinueIntegration: FC<{
           ? `/integrations/provider/${twoStepState.integrationId}/connect`
           : `/integrations/public/provider/${twoStepState.integrationId}/connect`;
 
-        const body = JSON.stringify({ ...modifiedParams, ...data });
+        const body = JSON.stringify(
+          data?.pages
+            ? {
+                ...modifiedParams,
+                pages: data.pages.map((page: any) => ({
+                  ...modifiedParams,
+                  ...page,
+                })),
+              }
+            : { ...modifiedParams, ...data }
+        );
         let response = await fetch(endpoint, {
           method: 'POST',
           body,
@@ -258,23 +297,31 @@ export const ContinueIntegration: FC<{
           response.status !== HttpStatusCode.Created
         ) {
           const errorData = await response.json().catch(() => ({}));
-          setErrorMessage(
-            errorData.message ||
-              t(
-                'failed_to_save_channel_configuration',
-                'Failed to save channel configuration'
-              )
-          );
+          setErrorMessage(saveRefusalText(t, errorData.message));
           setError(true);
           return;
         }
 
+        const { failed } = data?.pages
+          ? await response.json().catch(() => ({}))
+          : { failed: [] };
+        const added = t('channel_added', 'Channel added');
+        const failedMessage = failed?.length
+          ? failedPagesMessage(t, pageNames, failed, data.pages.length)
+          : '';
+        if (failed?.length && failed.length >= data.pages.length) {
+          setErrorMessage(failedMessage);
+          setError(true);
+          return;
+        }
         navigateOrShow(
-          `/launches?added=${provider}&msg=Channel Added${
+          `/launches?added=${provider}&msg=${encodeURIComponent(
+            failedMessage || added
+          )}${failedMessage ? '&msgType=warning' : ''}${
             twoStepState.onboarding ? '&onboarding=true' : ''
           }`,
           twoStepState.returnURL,
-          t('channel_added', 'Channel Added')
+          failedMessage || added
         );
       } finally {
         setIsSaving(false);
@@ -282,6 +329,42 @@ export const ContinueIntegration: FC<{
     },
     [twoStepState, fetch, modifiedParams, provider, navigateOrShow, t]
   );
+
+  // Several pages when the provider supports it, in the app and through
+  // connect links alike: the login's answer marks the pages that are already
+  // channels and caps the new ones
+  const multiple = useMemo(() => {
+    if (
+      !twoStepState?.multiAdd ||
+      !continueProviderList[provider as keyof typeof continueProviderList]
+        ?.multiple
+    ) {
+      return undefined;
+    }
+    return {
+      maxNew: twoStepState.maxNew,
+      connectedIds: twoStepState.pages
+        .filter((page: any) => page.connected)
+        .map((page: any) => String(page.id)),
+    };
+  }, [twoStepState, provider]);
+
+  // The plan's quota line only for a signed-in person adding to their own
+  // workspace, never through a connect link
+  const channelQuota = useMemo(() => {
+    if (
+      !multiple ||
+      !self?.totalChannels ||
+      !Array.isArray(channels) ||
+      !channels.some((p: any) => p.id === twoStepState?.integrationId)
+    ) {
+      return undefined;
+    }
+    return {
+      used: channels.filter((p: any) => !p.refreshNeeded).length - 1,
+      total: self.totalChannels,
+    };
+  }, [multiple, self, channels, twoStepState]);
 
   const Provider = useMemo(() => {
     return (
@@ -337,6 +420,39 @@ export const ContinueIntegration: FC<{
     );
   }
 
+  if (error) {
+    return (
+      <div className="flex flex-1 items-center justify-center text-newTextColor relative overflow-hidden">
+        <div className="relative z-10 text-center">
+          <div className="w-[80px] h-[80px] mx-auto mb-[24px] rounded-full bg-[color-mix(in_srgb,var(--error)_18%,transparent)] flex items-center justify-center">
+            <svg
+              className="w-[40px] h-[40px] text-error"
+              fill="currentColor"
+              viewBox="0 0 20 20"
+            >
+              <path
+                fillRule="evenodd"
+                d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </div>
+          <div className="text-[28px] font-semibold mb-[12px]">
+            {t('could_not_add_provider', 'Could not add provider')}
+          </div>
+          <div className="text-[16px] text-muted max-w-[400px]">
+            {errorMessage ||
+              t(
+                'you_are_being_redirected_back',
+                'An error occurred. Please try again.'
+              )}
+          </div>
+          {logged && <Redirect url="/launches" delay={3000} />}
+        </div>
+      </div>
+    );
+  }
+
   // Show the two-step selection UI
   if (twoStepState && Provider) {
     return (
@@ -347,14 +463,22 @@ export const ContinueIntegration: FC<{
           <div className="bg-newBgColorInner border border-newTableBorder shadow-soft rounded-[16px] p-[32px] flex flex-col gap-[24px]">
             <div className="flex flex-col gap-[8px] text-center">
               <h1 className="text-[24px] font-semibold">
-                {t('configure_your_channel', 'Configure Your Channel')}
+                {multiple
+                  ? t('configure_your_channels', 'Configure Your Channel(s)')
+                  : t('configure_your_channel', 'Configure Your Channel')}
               </h1>
               <p className="text-[14px] text-muted">
-                {t(
-                  'select_the_page_or_account',
-                  'Select the {{provider}} page or account you want to connect.',
-                  { provider: providerDisplayName }
-                )}
+                {multiple
+                  ? t(
+                      'select_the_pages_or_accounts',
+                      'Select the {{provider}} page(s) or account(s) you want to connect.',
+                      { provider: providerDisplayName }
+                    )
+                  : t(
+                      'select_the_page_or_account',
+                      'Select the {{provider}} page or account you want to connect.',
+                      { provider: providerDisplayName }
+                    )}
               </p>
             </div>
 
@@ -384,6 +508,10 @@ export const ContinueIntegration: FC<{
                 existingId={[]}
                 initialData={twoStepState.pages}
                 isSaving={isSaving}
+                allowMultiple={!!multiple}
+                maxNew={multiple?.maxNew}
+                connectedIds={multiple?.connectedIds}
+                channelQuota={channelQuota}
                 onBack={
                   logged || twoStepState.returnURL
                     ? () =>
@@ -400,39 +528,6 @@ export const ContinueIntegration: FC<{
               />
             </IntegrationContext.Provider>
           </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="flex flex-1 items-center justify-center text-newTextColor relative overflow-hidden">
-        <div className="relative z-10 text-center">
-          <div className="w-[80px] h-[80px] mx-auto mb-[24px] rounded-full bg-[color-mix(in_srgb,var(--error)_18%,transparent)] flex items-center justify-center">
-            <svg
-              className="w-[40px] h-[40px] text-error"
-              fill="currentColor"
-              viewBox="0 0 20 20"
-            >
-              <path
-                fillRule="evenodd"
-                d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                clipRule="evenodd"
-              />
-            </svg>
-          </div>
-          <div className="text-[28px] font-semibold mb-[12px]">
-            {t('could_not_add_provider', 'Could not add provider')}
-          </div>
-          <div className="text-[16px] text-muted max-w-[400px]">
-            {errorMessage ||
-              t(
-                'you_are_being_redirected_back',
-                'An error occurred. Please try again.'
-              )}
-          </div>
-          {logged && <Redirect url="/launches" delay={3000} />}
         </div>
       </div>
     );

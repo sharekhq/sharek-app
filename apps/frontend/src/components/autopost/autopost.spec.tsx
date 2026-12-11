@@ -1,17 +1,20 @@
 import { act, ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 
+const mockShow = jest.fn();
+const mockFetch = jest.fn();
+const mockCloseAll = jest.fn();
 jest.mock('@gitroom/react/translation/get.transation.service.client', () => ({
   useT: () => (_key: string, fallback: string) => fallback,
 }));
 jest.mock('@gitroom/react/toaster/toaster', () => ({
-  useToaster: () => ({ show: jest.fn() }),
+  useToaster: () => ({ show: mockShow }),
 }));
 jest.mock('@gitroom/helpers/utils/custom.fetch', () => ({
-  useFetch: () => jest.fn(),
+  useFetch: () => mockFetch,
 }));
 jest.mock('@gitroom/frontend/components/layout/new-modal', () => ({
-  useModals: () => ({ closeAll: jest.fn() }),
+  useModals: () => ({ closeAll: mockCloseAll }),
 }));
 let swrData: unknown;
 jest.mock('swr', () => ({
@@ -144,6 +147,58 @@ describe("Auto Post's form", () => {
     expect(classes(button(host, 'Save'))).toEqual(
       expect.arrayContaining(['h-[44px]', 'px-[20px]'])
     );
+  });
+});
+
+// A refused save (an address that isn't public, for one) leaves the form open
+// with what was typed in it, and says that the feed was not saved.
+describe("Auto Post's form, after Save", () => {
+  const save = async (ok: boolean) => {
+    jest.clearAllMocks();
+    swrData = undefined;
+    mockFetch.mockResolvedValue({ ok });
+    const reload = jest.fn();
+    const host = await render(
+      <AddOrEditWebhook
+        reload={reload}
+        data={{
+          id: 'feed-1',
+          title: 'News',
+          url: 'https://feeds.example.org/',
+          syncLast: true,
+          integrations: '[]',
+        }}
+      />
+    );
+    await act(async () => {
+      button(host, 'Save').click();
+    });
+    expect(mockFetch).toHaveBeenCalledWith(
+      '/autopost/feed-1',
+      expect.objectContaining({ method: 'PUT' })
+    );
+    return reload;
+  };
+
+  it('stays open and says so when the save is refused', async () => {
+    const reload = await save(false);
+
+    expect(mockShow.mock.calls).toEqual([
+      ['Could not save the autopost', 'warning'],
+    ]);
+    expect(mockCloseAll).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('closes and says so when the feed is saved', async () => {
+    const reload = await save(true);
+
+    expect(mockShow).toHaveBeenCalledWith(
+      'Autopost updated successfully',
+      'success'
+    );
+    expect(mockCloseAll).toHaveBeenCalled();
+    expect(reload).toHaveBeenCalled();
   });
 });
 

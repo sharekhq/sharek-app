@@ -106,14 +106,18 @@ const makeService = (
     checkCredits: jest
       .fn()
       .mockResolvedValue({ credits: over.credits ?? 1, resetsAt: RESETS_AT }),
-    useCredit: jest.fn((_org: any, _type: any, func: () => any) =>
+    // The callback is given the id of the credit it spends, and the real
+    // useCredit answers with whatever the callback answers, so a credit that
+    // is never committed still answers in that shape without running it.
+    useCredit: jest.fn((_org: any, _type: any, func: (id: string) => any) =>
       over.spendCredit === false
-        ? undefined
-        : Promise.resolve(func()).then((result) => {
+        ? Promise.resolve({ media: { id: 'media-1' }, creditId: 'credit-1' })
+        : Promise.resolve(func('credit-1')).then((result) => {
             charged.value = true;
             return result;
           })
     ),
+    linkCreditsToMedia: jest.fn().mockResolvedValue(undefined),
   };
   const manager = { getVideoByName: jest.fn().mockReturnValue(over.video) };
   const repository = {
@@ -3370,9 +3374,9 @@ describe('image credit enforcement', () => {
       const ai = openAi();
       const { service, subscription, charged } = makeService({ openAi: ai });
 
-      await expect(service.generateImage('a pomegranate', org)).resolves.toBe(
-        'LEGACYB64'
-      );
+      await expect(
+        service.generateImage('a pomegranate', org)
+      ).resolves.toEqual({ output: 'LEGACYB64', creditId: 'credit-1' });
 
       expect(ai.generateImage).toHaveBeenCalledWith('a pomegranate');
       expect(subscription.useCredit).toHaveBeenCalledWith(
@@ -3412,9 +3416,9 @@ describe('image credit enforcement', () => {
         openAi: openAi(),
       });
 
-      await expect(service.generateImage('a pomegranate', org)).resolves.toBe(
-        'LEGACYB64'
-      );
+      await expect(
+        service.generateImage('a pomegranate', org)
+      ).resolves.toEqual({ output: 'LEGACYB64', creditId: 'credit-1' });
 
       expect(subscription.checkCredits).not.toHaveBeenCalled();
       expect(charged.value).toBe(true);
@@ -3684,5 +3688,87 @@ describe('deleteManyMedia, as the Media library deletes a selection', () => {
     ]);
     // Posts that use the files keep them (FR-057).
     expect(removeFile).not.toHaveBeenCalled();
+  });
+});
+
+// A credit is linked to the media it paid for, for the usage table only: a
+// failure to link is logged and hides nothing of what the credit already paid.
+describe('the credit linked to the media it paid for', () => {
+  const twoPhaseVideo = () => ({
+    trial: true,
+    instance: {
+      create: jest.fn(async function* () {
+        yield { name: 'progress', percent: 50 };
+        yield { name: 'done', url: 'https://provider/raw.mp4' };
+      }),
+    },
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  const cases = [
+    [
+      'an image render',
+      (service: MediaService) => generateWithPrompt(service),
+      () => ({ openAi: openAi() }),
+    ],
+    [
+      'a one-shot video',
+      (service: MediaService, video: any) =>
+        drain(service.processVideo(org, body(), video)),
+      () => ({ video: oneShotVideo() }),
+    ],
+    [
+      'a two-phase video',
+      (service: MediaService, video: any) =>
+        drain(service.createVideo(org, body(), video)),
+      () => ({ video: twoPhaseVideo() }),
+    ],
+  ] as const;
+
+  describe.each(cases)('%s', (_name, run, setup) => {
+    it('links the credit it spent to the saved media', async () => {
+      const over = setup() as any;
+      const { service, subscription } = makeService(over);
+
+      const frames = await run(service, over.video);
+
+      expect(subscription.linkCreditsToMedia).toHaveBeenCalledTimes(1);
+      expect(subscription.linkCreditsToMedia).toHaveBeenCalledWith(
+        'org-1',
+        ['credit-1'],
+        'media-1'
+      );
+      expect(frames[frames.length - 1]).toEqual({
+        name: 'done',
+        media: expect.objectContaining({ id: 'media-1' }),
+      });
+    });
+  });
+
+  it("yields the one-shot video's done frame only after the work, on one credit", async () => {
+    const video = oneShotVideo();
+    const { service, subscription, saveFile } = makeService({ video });
+    const order: string[] = [];
+    video.instance.process.mockImplementation(async () => {
+      order.push('render');
+      return 'https://provider/raw.mp4';
+    });
+    saveFile.mockImplementation(async () => {
+      order.push('save');
+      return { id: 'media-1' } as any;
+    });
+    subscription.linkCreditsToMedia.mockImplementation(async () => {
+      order.push('link');
+    });
+
+    for await (const frame of service.processVideo(org, body(), video as any)) {
+      order.push(frame.name);
+    }
+
+    expect(order).toEqual(['render', 'save', 'link', 'done']);
+    expect(subscription.useCredit).toHaveBeenCalledTimes(1);
   });
 });

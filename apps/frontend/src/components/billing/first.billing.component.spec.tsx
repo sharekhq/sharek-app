@@ -282,6 +282,22 @@ describe("the plans' feature rows", () => {
       /Unlimited posts per month/
     );
   });
+
+  // Automations are off and every plan has 0 runs: no plan names them.
+  it.each(['STANDARD', 'TEAM', 'PRO', 'ULTIMATE'])(
+    'has no automations row on %s',
+    async (tier) => {
+      const host = document.createElement('div');
+      const root = createRoot(host);
+      mounted.push(root);
+      await act(async () => {
+        root.render(<Rows tier={tier} />);
+      });
+
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.map((row) => row.key).join(' ')).not.toMatch(/automation/);
+    }
+  );
 });
 
 // The checkout with no plan takes the app's heading sizes and card edges (FR-032, decisions D14).

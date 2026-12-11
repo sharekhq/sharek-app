@@ -25,6 +25,7 @@ const REACHABLE = [
   'webhooks',
   'ai',
   'team_members',
+  'auto_post',
   'admin',
 ];
 
@@ -133,6 +134,13 @@ describe('the next tier', () => {
     expect(nextTierFor('team_members', pricing.STANDARD)?.plan.current).toBe(
       'TEAM'
     );
+  });
+
+  it('names Auto Post among what that plan adds', () => {
+    const next = nextTierFor('auto_post', pricing.STANDARD);
+
+    expect(next?.plan.current).toBe('TEAM');
+    expect(next?.rows.map((row) => row.key)).toEqual(['auto_post']);
   });
 
   it('returns nothing at the top tier', () => {

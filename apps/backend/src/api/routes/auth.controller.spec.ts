@@ -36,6 +36,7 @@ describe('AuthController, a refused login or sign-up', () => {
         routeAuth: jest.fn().mockRejectedValue(new Error(message)),
       } as any,
       {} as any,
+      {} as any,
       {} as any
     );
     const app = express();

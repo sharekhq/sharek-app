@@ -20,6 +20,15 @@ jest.mock(
 jest.mock('@gitroom/frontend/components/launches/internal.channels', () => ({
   InternalChannels: () => null,
 }));
+// Which channels the instance can run automations on: [] while they are off.
+let mockAutomationTypes: Array<{ identifier: string }> = [];
+jest.mock('@gitroom/frontend/components/automations/use.automations', () => ({
+  useAutomationTypes: () => ({ data: mockAutomationTypes }),
+}));
+jest.mock(
+  '@gitroom/frontend/components/launches/automation.select.component',
+  () => ({ AutomationSelect: () => <div data-automation-select /> })
+);
 
 import {
   PostComment,
@@ -252,5 +261,25 @@ describe("a channel's results still being made", () => {
     });
 
     expect(ref.current!.getValues().values).toEqual(own);
+  });
+});
+
+// Automations are off on Sharek (no types), so no channel offers the picker.
+describe("a channel's automation picker", () => {
+  afterEach(() => {
+    mockAutomationTypes = [];
+  });
+
+  it('is not offered while the list of types is empty', async () => {
+    await render('int-1');
+
+    expect(document.querySelector('[data-automation-select]')).toBeNull();
+  });
+
+  it('is offered for a channel whose platform has automations', async () => {
+    mockAutomationTypes = [{ identifier: 'x' }];
+    await render('int-1');
+
+    expect(document.querySelector('[data-automation-select]')).not.toBeNull();
   });
 });

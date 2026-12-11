@@ -6,7 +6,10 @@ import {
   SocialProvider,
 } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
-import { LinkedinProvider } from '@gitroom/nestjs-libraries/integrations/social/linkedin.provider';
+import {
+  LINKEDIN_API_VERSION,
+  LinkedinProvider,
+} from '@gitroom/nestjs-libraries/integrations/social/linkedin.provider';
 import dayjs from 'dayjs';
 import { Integration } from '@prisma/client';
 import { Plug } from '@gitroom/helpers/decorators/plug.decorator';
@@ -25,8 +28,11 @@ export class LinkedinPageProvider
   override identifier = 'linkedin-page';
   override name = 'LinkedIn Page';
   override isBetweenSteps = true;
+  multiAdd = true;
   pageRequiredToPost = true;
   override refreshWait = true;
+  // LinkedIn keeps 12 months of statistics, so the previous period loads too
+  analyticsPreviousPeriod = true;
   override maxConcurrentJob = 2; // LinkedIn Page has professional posting limits
   override scopes = [
     'openid',
@@ -147,7 +153,7 @@ export class LinkedinPageProvider
           headers: {
             Authorization: `Bearer ${accessToken}`,
             'X-Restli-Protocol-Version': '2.0.0',
-            'LinkedIn-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_API_VERSION,
           },
         }
       )
@@ -352,13 +358,20 @@ export class LinkedinPageProvider
     );
   }
 
+  analyticsDays() {
+    return [7, 30, 90];
+  }
+
   async analytics(
     id: string,
     accessToken: string,
-    date: number
+    date: number,
+    offset = 0
   ): Promise<AnalyticsData[]> {
-    const endDate = dayjs().unix() * 1000;
-    const startDate = dayjs().subtract(date, 'days').unix() * 1000;
+    // offset moves the window back, its length stays `date` days
+    const end = dayjs().subtract(offset, 'days');
+    const endDate = end.unix() * 1000;
+    const startDate = end.subtract(date, 'days').unix() * 1000;
 
     const { elements }: { elements: Root[]; paging: any } = await (
       await fetch(
@@ -368,7 +381,7 @@ export class LinkedinPageProvider
         {
           headers: {
             Authorization: `Bearer ${accessToken}`,
-            'Linkedin-Version': '202601',
+            'Linkedin-Version': LINKEDIN_API_VERSION,
             'X-Restli-Protocol-Version': '2.0.0',
           },
         }
@@ -383,7 +396,7 @@ export class LinkedinPageProvider
         {
           headers: {
             Authorization: `Bearer ${accessToken}`,
-            'Linkedin-Version': '202601',
+            'Linkedin-Version': LINKEDIN_API_VERSION,
             'X-Restli-Protocol-Version': '2.0.0',
           },
         }
@@ -398,7 +411,7 @@ export class LinkedinPageProvider
         {
           headers: {
             Authorization: `Bearer ${accessToken}`,
-            'Linkedin-Version': '202601',
+            'Linkedin-Version': LINKEDIN_API_VERSION,
             'X-Restli-Protocol-Version': '2.0.0',
           },
         }
@@ -474,6 +487,11 @@ export class LinkedinPageProvider
         key as 'Page Views' | 'Organic Followers' | 'Paid Followers'
       ],
       percentageChange: 0,
+      // every count is per day (followers are the day's gains), engagement
+      // is the day's (clicks + likes + comments + shares) / impressions
+      ...(key === 'Engagement'
+        ? { average: true, ratio: true }
+        : { aggregation: 'sum' as const }),
     }));
   }
 
@@ -495,7 +513,7 @@ export class LinkedinPageProvider
         await fetch(shareStatsUrl, {
           headers: {
             Authorization: `Bearer ${accessToken}`,
-            'LinkedIn-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_API_VERSION,
             'X-Restli-Protocol-Version': '2.0.0',
           },
         })
@@ -511,7 +529,7 @@ export class LinkedinPageProvider
         await fetch(socialActionsUrl, {
           headers: {
             Authorization: `Bearer ${accessToken}`,
-            'LinkedIn-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_API_VERSION,
             'X-Restli-Protocol-Version': '2.0.0',
           },
         })
@@ -597,6 +615,8 @@ export class LinkedinPageProvider
         label,
         data,
         percentageChange: 0,
+        // engagement is a 0-1 ratio
+        ...(label === 'Engagement' ? { average: true, ratio: true } : {}),
       }));
 
     return result as any;
@@ -634,7 +654,7 @@ export class LinkedinPageProvider
           headers: {
             'X-Restli-Protocol-Version': '2.0.0',
             'Content-Type': 'application/json',
-            'LinkedIn-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_API_VERSION,
             Authorization: `Bearer ${integration.token}`,
           },
         }
@@ -663,7 +683,7 @@ export class LinkedinPageProvider
         headers: {
           'X-Restli-Protocol-Version': '2.0.0',
           'Content-Type': 'application/json',
-          'LinkedIn-Version': '202601',
+          'LinkedIn-Version': LINKEDIN_API_VERSION,
           Authorization: `Bearer ${integration.token}`,
         },
       });
@@ -712,7 +732,7 @@ export class LinkedinPageProvider
           headers: {
             'X-Restli-Protocol-Version': '2.0.0',
             'Content-Type': 'application/json',
-            'LinkedIn-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_API_VERSION,
             Authorization: `Bearer ${integration.token}`,
           },
         }
@@ -734,8 +754,10 @@ export class LinkedinPageProvider
           body: JSON.stringify({
             actor: `urn:li:organization:${integration.internalId}`,
             object: id,
+            // a comment is plain text, the escaping of fixText is only for the
+            // little text of a post and would be published as is (\_ in links)
             message: {
-              text: this.fixText(fields.post),
+              text: fields.post,
             },
           }),
         }

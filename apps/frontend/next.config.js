@@ -16,6 +16,16 @@ const nextConfig = {
             key: 'Document-Policy',
             value: 'js-profiling',
           },
+          // No other site can frame the app: a hidden frame would let it trick a
+          // signed-in user into a click (approving an OAuth app, inviting a member)
+          {
+            key: 'Content-Security-Policy',
+            value: "frame-ancestors 'self'",
+          },
+          {
+            key: 'X-Frame-Options',
+            value: 'SAMEORIGIN',
+          },
         ],
       },
     ];

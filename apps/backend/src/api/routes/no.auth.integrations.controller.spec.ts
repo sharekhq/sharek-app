@@ -4,9 +4,17 @@ process.env.JWT_SECRET = 'test';
 // The controller's imports pull in Redis, Prisma, the Temporal client and every
 // social provider; none of that code runs here, so the modules are swapped for
 // shells (same pattern as enterprise.controller.spec).
-jest.mock('@gitroom/nestjs-libraries/redis/redis.service', () => ({
-  ioRedis: {},
-}));
+jest.mock('@gitroom/nestjs-libraries/redis/redis.service', () => {
+  const data = new Map<string, string>();
+  return {
+    ioRedis: {
+      get: async (key: string) => data.get(key) ?? null,
+      set: async (key: string, value: string) => data.set(key, value),
+      del: async (key: string) => data.delete(key),
+      flushall: async () => data.clear(),
+    },
+  };
+});
 jest.mock('@gitroom/nestjs-libraries/integrations/integration.manager', () => ({
   IntegrationManager: class {},
 }));
@@ -29,6 +37,7 @@ jest.mock(
 
 import { HttpException } from '@nestjs/common';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
+import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import { NoAuthIntegrationsController } from './no.auth.integrations.controller';
 
 // The browser extension sends back the token it was given for the channel and
@@ -63,13 +72,19 @@ const makeController = () => {
 
   return {
     controller: new NoAuthIntegrationsController(
-      { getSocialIntegration: jest.fn().mockReturnValue(provider) } as any,
+      {
+        getAllowedSocialsIntegrations: jest
+          .fn()
+          .mockReturnValue(['skool', 'facebook']),
+        getSocialIntegration: jest.fn().mockReturnValue(provider),
+      } as any,
       integrations as any,
       {} as any,
       {} as any,
       {} as any
     ),
     integrations,
+    provider,
   };
 };
 
@@ -125,5 +140,58 @@ describe('NoAuthIntegrationsController.extensionRefreshCookies', () => {
       refresh(controller, { ...extensionToken, provider: 'x' })
     ).rejects.toBeInstanceOf(HttpException);
     expect(integrations.createOrUpdateIntegration).not.toHaveBeenCalled();
+  });
+});
+
+// Every connect starts from an auth URL, which stores a code verifier and the
+// provider under the state it hands out.
+describe('NoAuthIntegrationsController.connectSocialMedia', () => {
+  const connect = (
+    controller: NoAuthIntegrationsController,
+    provider: string
+  ) =>
+    controller.connectSocialMedia(provider, {
+      state: 'state-1',
+      code: 'code-1',
+      timezone: 'UTC',
+    });
+
+  // the refusal is logged for support
+  beforeEach(() => {
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  });
+
+  afterEach(async () => {
+    jest.restoreAllMocks();
+    await ioRedis.flushall();
+  });
+
+  it('refuses a state that was minted for another provider, before asking it anything', async () => {
+    await ioRedis.set('login:state-1', 'verifier-1');
+    await ioRedis.set('provider:state-1', 'skool');
+    await ioRedis.set('organization:state-1', 'org-1');
+    const { controller, integrations, provider } = makeController();
+
+    const failure = await connect(controller, 'facebook').catch(
+      (err: unknown) => err
+    );
+
+    expect(failure).toBeInstanceOf(HttpException);
+    expect((failure as HttpException).getStatus()).toBe(400);
+    expect(provider.authenticate).not.toHaveBeenCalled();
+    expect(integrations.createOrUpdateIntegration).not.toHaveBeenCalled();
+  });
+
+  it('refuses a state that was already used', async () => {
+    await ioRedis.set('provider:state-1', 'skool');
+    await ioRedis.set('organization:state-1', 'org-1');
+    const { controller, provider } = makeController();
+
+    const failure = await connect(controller, 'skool').catch(
+      (err: unknown) => err
+    );
+
+    expect((failure as HttpException).getStatus()).toBe(400);
+    expect(provider.authenticate).not.toHaveBeenCalled();
   });
 });

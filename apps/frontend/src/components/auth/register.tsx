@@ -18,7 +18,10 @@ import { OauthProvider } from '@gitroom/frontend/components/auth/providers/oauth
 import { useFireEvents } from '@gitroom/helpers/utils/use.fire.events';
 import { useAttribution } from '@gitroom/helpers/utils/utm.saver';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
-import { useTrack } from '@gitroom/react/helpers/use.track';
+import {
+  usePixelEvent,
+  usePixelsEnabled,
+} from '@gitroom/react/helpers/use.track';
 import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import useCookie from 'react-use-cookie';
@@ -89,7 +92,8 @@ export function RegisterAfter({
   const router = useRouter();
   const fireEvents = useFireEvents();
   const attribution = useAttribution();
-  const track = useTrack();
+  const pixelsEnabled = usePixelsEnabled();
+  const pixelEvent = usePixelEvent();
   const [datafast_visitor_id] = useCookie('datafast_visitor_id');
   const getClickAttribution = useClickAttribution();
   const isAfterProvider = useMemo(() => {
@@ -115,19 +119,23 @@ export function RegisterAfter({
         datafast_visitor_id,
         ...attribution,
         attribution: getClickAttribution(),
+        ...(pixelsEnabled ? { trackSignup: true } : {}),
       }),
     })
       .then(async (response) => {
         setLoading(false);
         if (response.status === 200) {
           fireEvents('register');
-          return track(TrackEnum.CompleteRegistration).then(() => {
-            if (response.headers.get('activate') === 'true') {
-              router.push('/auth/activate');
-            } else {
-              router.push('/auth/login');
-            }
-          });
+          // the server sent the sign-up to the ads platforms
+          const { track } = await response.json().catch(() => ({}));
+          if (track) {
+            pixelEvent(TrackEnum.CompleteRegistration, undefined, track);
+          }
+          if (response.headers.get('activate') === 'true') {
+            router.push('/auth/activate');
+          } else {
+            router.push('/auth/login');
+          }
         } else {
           form.setError('email', {
             message: await response.text(),

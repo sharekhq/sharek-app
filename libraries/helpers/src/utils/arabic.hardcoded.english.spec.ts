@@ -129,6 +129,24 @@ interface Exemption {
 // that — the Latin lockup owns it, the nav logo does not.
 const EXEMPT: readonly Exemption[] = [
   {
+    file: 'components/automations/automation.modal.tsx',
+    text: '{{name}}On',
+    reason:
+      'The name of a form field (`${name}On`, e.g. replyOn) read back by useWatch and register. It is never shown to a reader.',
+  },
+  {
+    file: 'components/layout/x.pixel.component.tsx',
+    text: 'Lax',
+    reason:
+      'The SameSite value of the _twclid cookie. A cookie attribute the browser parses, not screen text.',
+  },
+  {
+    file: 'components/layout/linkedin.pixel.component.tsx',
+    text: 'Lax',
+    reason:
+      'The SameSite value of the cookie the LinkedIn pixel component writes. A cookie attribute the browser parses, not screen text.',
+  },
+  {
     file: 'components/new-launch/providers/gmb/gmb.provider.tsx',
     text: 'SAVE20',
     reason:
@@ -229,6 +247,12 @@ const EXEMPT: readonly Exemption[] = [
       "The second argument of window.open is the window NAME — the handle a later open() reuses to target the same popup — not text anyone reads. The audit filed it as screen text; it is not one, and translating it would make the name change with the language. Every other window.open in this app passes '_blank' there.",
   },
   {
+    file: 'components/launches/review.ask.banner.tsx',
+    text: 'noopener,noreferrer',
+    reason:
+      'The third argument of window.open is the window features string (no opener, no referrer), not text anyone reads.',
+  },
+  {
     file: 'components/onboarding/onboarding.modal.tsx',
     text: 'Other agents',
     reason:
@@ -263,6 +287,23 @@ const EXEMPT: readonly Exemption[] = [
     text: 'Failed to load analytics',
     reason:
       "Thrown, never rendered: the analytics fetcher's Error becomes SWR's `error`, which RenderAnalytics never reads; the body stays empty until SWR's retry brings the numbers.",
+  },
+  {
+    file: 'components/platform-analytics/analytics.top.posts.tsx',
+    text: 'Failed to load posts',
+    reason:
+      "Thrown, never rendered: the posts fetcher's Error becomes SWR's `error`, which TopPosts never reads; the card stays away until SWR's retry brings the posts.",
+  },
+  {
+    file: 'components/platform-analytics/analytics.top.posts.tsx',
+    text: 'noopener noreferrer',
+    reason: "A link's rel value, not text anyone reads.",
+  },
+  {
+    file: 'components/launches/statistics.tsx',
+    text: 'Failed to load statistics',
+    reason:
+      "Thrown, never rendered: the loader's Error becomes SWR's `error`, and StatisticsModal only reads that there is one, then shows its own translated sentence.",
   },
   {
     file: 'components/brands/use.brands.tsx',

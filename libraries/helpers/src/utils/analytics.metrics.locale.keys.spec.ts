@@ -1,9 +1,8 @@
-// Guards the names of the Analytics cards (spec 051). Each provider returns its
-// metric's name in English, and metricLabel reads it through an
-// analytics_metric_<slug> key, so a key missing from a language shows the
-// provider's English there. The en and ar names are the contract's
-// (contracts/analytics-metrics.md), and every offered language carries each key,
-// because keys in en and ar alone would drop the other six to English.
+// Guards the names on the Analytics page and the post statistics window (specs
+// 051 and 072). Each provider returns them in English, and metricLabel reads them
+// through an analytics_<family>_<slug> key, so a key missing from a language shows
+// the provider's English there. Every offered language carries each key, because
+// keys in en and ar alone would drop the other six to English.
 import * as fs from 'fs';
 import * as path from 'path';
 import { languages } from '@gitroom/react/translation/i18n.config';
@@ -77,6 +76,73 @@ const METRICS = [
     'مشاهدات الخريطة على الكمبيوتر',
   ],
   ['mobile_map_views', 'Map views on mobile', 'مشاهدات الخريطة على الجوال'],
+  ['interactions', 'Interactions', 'التفاعلات'],
+  ['accounts_engaged', 'Accounts engaged', 'الحسابات المتفاعلة'],
+  ['follows', 'Follows', 'المتابعات الجديدة'],
+  ['profile_visits', 'Profile visits', 'زيارات الملف الشخصي'],
+  ['story_navigation', 'Story navigation', 'التنقل في القصص'],
+  ['profile_activity', 'Profile activity', 'نشاط الملف الشخصي'],
+  ['average_seconds_watched', 'Average watch time', 'متوسط وقت المشاهدة'],
+  ['minutes_watched', 'Minutes watched', 'دقائق المشاهدة'],
+  ['skip_rate', 'Skip rate', 'معدل التخطي'],
+  ['plays', 'Plays', 'مرات التشغيل'],
+  ['clicks_by_type', 'Clicks by type', 'النقرات حسب النوع'],
+  ['reactions', 'Reactions', 'ردود الفعل'],
+  ['favorites', 'Favorites', 'المفضلة'],
+  ['bookmarks', 'Bookmarks', 'العلامات المرجعية'],
+  ['retweets', 'Reposts', 'إعادات النشر'],
+  ['outbound_clicks', 'Outbound clicks', 'النقرات الخارجية'],
+  ['recasts', 'Recasts', 'إعادات النشر'],
+  ['score', 'Score', 'النقاط'],
+  ['upvotes', 'Upvotes', 'الأصوات المؤيدة'],
+  ['downvotes', 'Downvotes', 'الأصوات المعارضة'],
+  ['upvote_ratio', 'Upvote ratio', 'نسبة الأصوات المؤيدة'],
+  ['sent', 'Sent', 'الرسائل المرسلة'],
+  ['bounces', 'Bounces', 'الرسائل المرتدة'],
+  ['boosts', 'Boosts', 'إعادات النشر'],
+  ['reblogs', 'Reblogs', 'إعادات التدوين'],
+  ['notes', 'Notes', 'الملاحظات'],
+  ['unique_impressions', 'Unique impressions', 'مرات الظهور الفريدة'],
+] as const;
+
+// A split's title ("Content type") and its parts ("Reels") have families of their
+// own: the reaction "Like" and the metric "Likes" would share a key otherwise.
+const SPLITS = [
+  ['content_type', 'Content type', 'نوع المحتوى'],
+  ['audience', 'Audience', 'الجمهور'],
+  ['click_type', 'Clicks', 'النقرات'],
+  ['reaction', 'Reactions', 'ردود الفعل'],
+  ['action', 'Actions', 'الإجراءات'],
+] as const;
+
+const PARTS = [
+  ['posts', 'Posts', 'المنشورات'],
+  ['carousels', 'Carousels', 'منشورات متعددة الصور'],
+  ['reels', 'Reels', 'ريلز'],
+  ['stories', 'Stories', 'القصص'],
+  ['ads', 'Ads', 'الإعلانات'],
+  ['followers', 'Followers', 'المتابعون'],
+  ['non_followers', 'Non-followers', 'غير المتابعين'],
+  ['link_clicks', 'Link clicks', 'نقرات الرابط'],
+  ['photo_views', 'Photo views', 'مشاهدات الصورة'],
+  ['video_plays', 'Video plays', 'مرات تشغيل الفيديو'],
+  ['other_clicks', 'Other clicks', 'نقرات أخرى'],
+  ['like', 'Like', 'إعجاب'],
+  ['love', 'Love', 'حب'],
+  ['haha', 'Haha', 'ضحك'],
+  ['wow', 'Wow', 'دهشة'],
+  ['sad', 'Sad', 'حزن'],
+  ['angry', 'Angry', 'غضب'],
+  ['tap_forward', 'Tap forward', 'النقر للأمام'],
+  ['tap_back', 'Tap back', 'النقر للخلف'],
+  ['exit', 'Exit', 'الخروج'],
+  ['swipe_forward', 'Swipe forward', 'السحب للأمام'],
+  ['bio_link', 'Bio link', 'رابط النبذة'],
+  ['call', 'Call', 'اتصال'],
+  ['email', 'Email', 'البريد الإلكتروني'],
+  ['text', 'Text', 'رسالة نصية'],
+  ['directions', 'Directions', 'الاتجاهات'],
+  ['other', 'Other', 'أخرى'],
 ] as const;
 
 // These count new follows per day, not the follower total. The wording of the
@@ -88,29 +154,37 @@ const FOLLOWER_GAINS = [
   'paid_followers',
 ];
 
-const key = (slug: string) => `analytics_metric_${slug}`;
+const key = (slug: string, family = 'metric') => `analytics_${family}_${slug}`;
+
+const NAMES = [
+  ...METRICS.map(([slug, en, ar]) => [key(slug), en, ar]),
+  ...SPLITS.map(([slug, en, ar]) => [key(slug, 'split'), en, ar]),
+  ...PARTS.map(([slug, en, ar]) => [key(slug, 'part'), en, ar]),
+];
 
 describe('analytics metric locale keys', () => {
   const locales = Object.fromEntries(
     languages.map((lng) => [lng, readLocale(lng)])
   );
 
-  it('lists the 45 metrics of the contract, each once', () => {
-    expect(new Set(METRICS.map(([slug]) => slug)).size).toBe(45);
+  it('lists the 104 names the providers send, each once', () => {
+    expect(new Set(NAMES.map(([name]) => name)).size).toBe(104);
+    expect(NAMES).toHaveLength(104);
   });
 
   // A name never takes a value, so braces would render as they are.
-  it.each(
-    languages.flatMap((lng) => METRICS.map(([slug]) => [lng, key(slug)]))
-  )('has %s.%s, with no placeholder', (lng, name) => {
-    expect(typeof locales[lng][name]).toBe('string');
-    expect(locales[lng][name].length).toBeGreaterThan(0);
-    expect(locales[lng][name]).not.toContain('{{');
-  });
+  it.each(languages.flatMap((lng) => NAMES.map(([name]) => [lng, name])))(
+    'has %s.%s, with no placeholder',
+    (lng, name) => {
+      expect(typeof locales[lng][name]).toBe('string');
+      expect(locales[lng][name].length).toBeGreaterThan(0);
+      expect(locales[lng][name]).not.toContain('{{');
+    }
+  );
 
-  it.each(METRICS)('names %s "%s" in en and "%s" in ar', (slug, en, ar) => {
-    expect(locales.en[key(slug)]).toBe(en);
-    expect(locales.ar[key(slug)]).toBe(ar);
+  it.each(NAMES)('names %s "%s" in en and "%s" in ar', (name, en, ar) => {
+    expect(locales.en[name]).toBe(en);
+    expect(locales.ar[name]).toBe(ar);
   });
 
   it.each(FOLLOWER_GAINS)('reads %s as new followers', (slug) => {

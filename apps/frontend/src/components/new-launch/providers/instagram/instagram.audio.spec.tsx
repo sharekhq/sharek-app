@@ -8,8 +8,10 @@ jest.mock('@gitroom/react/translation/get.transation.service.client', () => ({
   useT: () => (key: string, fallback?: string) => fallback ?? key,
 }));
 jest.mock('@gitroom/frontend/components/launches/helpers/use.values', () => ({
-  useSettings: () => ({ getValues: () => ({}) }),
+  useSettings: () => ({ getValues: () => mockSettings }),
 }));
+// what the post already holds for the audio field; nothing unless a case fills it
+let mockSettings: Record<string, unknown> = {};
 // what the audio search answers; empty unless a case fills it
 let mockResults: unknown[] = [];
 jest.mock(
@@ -23,6 +25,8 @@ import { InstagramAudioSelector } from '@gitroom/frontend/components/new-launch/
 
 const mounted: Array<{ unmount: () => void }> = [];
 
+const onChange = jest.fn();
+
 const render = async (disabled?: boolean) => {
   const host = document.createElement('div');
   document.body.appendChild(host);
@@ -34,7 +38,7 @@ const render = async (disabled?: boolean) => {
         name="audio"
         label="Audio"
         disabled={disabled}
-        onChange={jest.fn()}
+        onChange={onChange}
       />
     );
   });
@@ -58,6 +62,8 @@ afterEach(() => {
   });
   document.body.innerHTML = '';
   mockResults = [];
+  mockSettings = {};
+  onChange.mockClear();
 });
 
 describe('the audio search under a finger', () => {
@@ -157,7 +163,7 @@ describe('the audio buttons', () => {
         previewUrl: 'https://audio.test/a1.mp3',
       },
     ];
-    const player = { play: jest.fn(), pause: jest.fn() };
+    const player = { play: jest.fn(() => Promise.resolve()), pause: jest.fn() };
     (globalThis as { Audio?: unknown }).Audio = jest.fn(() => player);
     const host = await render();
     await click(buttonByText(host, 'Add audio'));
@@ -180,5 +186,131 @@ describe('the audio buttons', () => {
     expect(stop.className.split(' ')).toEqual(
       expect.arrayContaining([...SMALL_SECONDARY, '!bg-brand', '!text-white'])
     );
+  });
+});
+
+const TRACK = {
+  id: 'a1',
+  title: 'Song',
+  artist: 'Band',
+  image: '',
+  duration: 30000,
+  previewUrl: 'https://audio.test/a1.mp3',
+};
+
+describe('the preview of the chosen track', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    delete (globalThis as { Audio?: unknown }).Audio;
+  });
+
+  const withChosenTrack = async () => {
+    mockSettings = { audio: { id: 'a1', title: 'Song', artist: 'Band' } };
+    return render();
+  };
+
+  it('plays the chosen track from its own button, and stops it', async () => {
+    const player = { play: jest.fn(() => Promise.resolve()), pause: jest.fn() };
+    (globalThis as { Audio?: unknown }).Audio = jest.fn(() => player);
+    mockResults = [TRACK];
+    const host = await withChosenTrack();
+
+    await click(host.querySelector('button[aria-label="Play"]')!);
+
+    expect((globalThis as { Audio: jest.Mock }).Audio).toHaveBeenCalledWith(
+      TRACK.previewUrl
+    );
+    expect(player.play).toHaveBeenCalledTimes(1);
+    await click(host.querySelector('button[aria-label="Stop"]')!);
+    expect(player.pause).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('button[aria-label="Play"]')).toBeTruthy();
+  });
+
+  // the lookup can take a while, and Remove and the picker work meanwhile
+  it('plays nothing when the track is removed before its preview is found', async () => {
+    const player = { play: jest.fn(() => Promise.resolve()), pause: jest.fn() };
+    (globalThis as { Audio?: unknown }).Audio = jest.fn(() => player);
+    let found!: (results: unknown[]) => void;
+    mockResults = new Promise((resolve) => {
+      found = resolve;
+    }) as never;
+    const host = await withChosenTrack();
+
+    await click(host.querySelector('button[aria-label="Play"]')!);
+    await click(host.querySelector('button[aria-label="Remove"]')!);
+    await act(async () => found([TRACK]));
+
+    expect(player.play).not.toHaveBeenCalled();
+  });
+
+  it('says so when the track has no preview', async () => {
+    mockResults = [];
+    const host = await withChosenTrack();
+
+    await click(host.querySelector('button[aria-label="Play"]')!);
+
+    expect(host.textContent).toContain('Preview unavailable');
+  });
+
+  it('keeps the play button 44px tall on a touch screen', async () => {
+    const host = await withChosenTrack();
+
+    expect(
+      host.querySelector('button[aria-label="Play"]')!.className.split(' ')
+    ).toEqual(expect.arrayContaining(['coarse:min-h-[44px]']));
+  });
+});
+
+describe('a row of the track list', () => {
+  const open = async () => {
+    jest.useFakeTimers();
+    mockResults = [TRACK];
+    (globalThis as { Audio?: unknown }).Audio = jest.fn(() => ({
+      play: jest.fn(() => Promise.resolve()),
+      pause: jest.fn(),
+    }));
+    const host = await render();
+    await click(buttonByText(host, 'Add audio'));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(500);
+    });
+    return host;
+  };
+
+  afterEach(() => {
+    jest.useRealTimers();
+    delete (globalThis as { Audio?: unknown }).Audio;
+  });
+
+  it('picks the track on a tap, with the play button beside it, never inside it', async () => {
+    const host = await open();
+    const pick = buttonByText(host, 'Song');
+
+    expect(pick.querySelector('button')).toBeNull();
+    expect(pick.textContent).not.toContain('Play');
+    await click(pick);
+
+    expect(onChange).toHaveBeenCalledWith({
+      target: expect.objectContaining({
+        name: 'audio',
+        value: expect.objectContaining({ id: 'a1' }),
+      }),
+    });
+  });
+
+  it('plays the preview without picking the track', async () => {
+    const host = await open();
+
+    await click(buttonByText(host, 'Play'));
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('draws the play button with an icon, never a glyph', async () => {
+    const host = await open();
+    const play = buttonByText(host, 'Play');
+
+    expect(play.querySelector('svg')).toBeTruthy();
+    expect(play.textContent).not.toMatch(/[▶⏹]/);
   });
 });

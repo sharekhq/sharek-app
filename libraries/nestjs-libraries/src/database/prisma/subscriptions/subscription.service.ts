@@ -6,6 +6,11 @@ import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/o
 import { Organization } from '@prisma/client';
 import dayjs from 'dayjs';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
+import {
+  AuthorizationActions,
+  Sections,
+  SubscriptionException,
+} from '@gitroom/backend/services/auth/permissions/permission.exception.class';
 
 @Injectable()
 export class SubscriptionService {
@@ -21,12 +26,45 @@ export class SubscriptionService {
     );
   }
 
-  useCredit<T>(
+  async useCredit<T>(
     organization: Organization,
     type = 'ai_images',
-    func: () => Promise<T>
+    func: (creditId: string) => Promise<T>,
+    enforce = !!process.env.STRIPE_PUBLISHABLE_KEY
   ): Promise<T> {
-    return this._subscriptionRepository.useCredit(organization, type, func);
+    const limit = enforce
+      ? await this.creditsLimit(organization, type)
+      : undefined;
+
+    const credit =
+      enforce && !limit
+        ? null
+        : await this._subscriptionRepository.reserveCredit(
+            organization.id,
+            type,
+            limit || undefined
+          );
+
+    if (!credit) {
+      throw new SubscriptionException({
+        action: AuthorizationActions.Create,
+        section:
+          type === 'ai_videos'
+            ? Sections.VIDEOS_PER_MONTH
+            : Sections.IMAGES_PER_MONTH,
+        resetsAt: limit?.from.add(1, 'month').toISOString(),
+      });
+    }
+
+    try {
+      return await func(credit.id);
+    } catch (err) {
+      await this._subscriptionRepository.refundCredits(
+        organization.id,
+        credit.id
+      );
+      throw err;
+    }
   }
 
   getCode(code: string) {
@@ -370,7 +408,7 @@ export class SubscriptionService {
     return this._subscriptionRepository.getSubscription(organizationId);
   }
 
-  private currentPeriodStart(subscriptionCreatedAt: Date) {
+  currentPeriodStart(subscriptionCreatedAt: Date) {
     let date = dayjs(subscriptionCreatedAt);
     while (date.isBefore(dayjs())) {
       date = date.add(1, 'month');
@@ -453,39 +491,130 @@ export class SubscriptionService {
     };
   }
 
-  async checkCredits(
-    organization: Organization,
-    checkType = 'ai_images'
-  ): Promise<{ credits: number; resetsAt?: string }> {
+  linkCreditsToMedia(organizationId: string, ids: string[], mediaId: string) {
+    return this.recordCreditsUsage(organizationId, ids, { mediaId });
+  }
+
+  setCreditSource(organizationId: string, id: string, source: string) {
+    return this.recordCreditsUsage(organizationId, [id], { source });
+  }
+
+  // For the usage table only: a failure must not hide the picture or the video
+  // the credit already paid for
+  private async recordCreditsUsage(
+    organizationId: string,
+    ids: string[],
+    data: { mediaId?: string; source?: string }
+  ) {
+    try {
+      await this._subscriptionRepository.updateCreditsUsage(
+        organizationId,
+        ids,
+        data
+      );
+    } catch (err) {
+      console.error(`Could not record the use of credits ${ids}:`, err);
+    }
+  }
+
+  // page 0 is the current period, each next page is the period before it
+  async getCreditsUsage(organizationId: string, page: number) {
+    const subscription = await this._subscriptionRepository.getSubscription(
+      organizationId
+    );
+
+    if (!subscription) {
+      return null;
+    }
+
+    const current = this.currentPeriodStart(subscription.createdAt);
+    const from = current.subtract(page, 'month');
+    const to = page ? current.subtract(page - 1, 'month') : undefined;
+
+    const [rows, hasMore] = await Promise.all([
+      this._subscriptionRepository.getCreditsUsage(organizationId, from, to),
+      this._subscriptionRepository.hasCreditsBefore(organizationId, from),
+    ]);
+
+    const [media, clippings] = await Promise.all([
+      this._subscriptionRepository.getMediaPaths(
+        organizationId,
+        rows.filter((row) => row.mediaId).map((row) => row.mediaId!)
+      ),
+      this._subscriptionRepository.getClippingsClips(
+        organizationId,
+        rows
+          .filter((row) => row.type === 'clipping_minutes' && row.credits > 0)
+          .map((row) => row.id)
+      ),
+    ]);
+
+    return {
+      from: from.toDate(),
+      to: to?.toDate() || null,
+      hasMore,
+      rows: rows.map((row) => ({
+        id: row.id,
+        type: row.type,
+        credits: row.credits,
+        createdAt: row.createdAt,
+        source: row.source,
+        path: media.find((p) => p.id === row.mediaId)?.path || null,
+        clips:
+          row.type === 'clipping_minutes' && row.credits > 0
+            ? clippings.find((p) => p.id === row.id)?.clips || []
+            : null,
+      })),
+    };
+  }
+
+  private async creditsLimit(organization: Organization, checkType: string) {
     // @ts-ignore
     const type = organization?.subscription?.subscriptionTier || 'FREE';
 
     if (type === 'FREE') {
+      return null;
+    }
+
+    // an organization resolved by its API key comes without the subscription dates
+    const createdAt =
+      // @ts-ignore
+      organization.subscription.createdAt ||
+      (await this._subscriptionRepository.getSubscription(organization.id))
+        ?.createdAt;
+
+    return {
+      from: this.currentPeriodStart(createdAt),
+      max:
+        checkType === 'ai_images'
+          ? pricing[type].image_generation_count
+          : checkType === 'clipping_minutes'
+          ? pricing[type].clipping_minutes
+          : pricing[type].generate_videos,
+    };
+  }
+
+  async checkCredits(
+    organization: Organization,
+    checkType = 'ai_images'
+  ): Promise<{ credits: number; resetsAt?: string }> {
+    const limit = await this.creditsLimit(organization, checkType);
+
+    if (!limit) {
       return { credits: 0 };
     }
 
-    const checkFromMonth = this.currentPeriodStart(
-      // @ts-ignore
-      organization.subscription.createdAt
-    );
-    const imageGenerationCount =
-      checkType === 'ai_images'
-        ? pricing[type].image_generation_count
-        : checkType === 'clipping_minutes'
-        ? pricing[type].clipping_minutes
-        : pricing[type].generate_videos;
-
     const totalUse = await this._subscriptionRepository.getCreditsFrom(
       organization.id,
-      checkFromMonth,
+      limit.from,
       checkType
     );
 
     return {
-      credits: imageGenerationCount - totalUse,
+      credits: limit.max - totalUse,
       // The far end of the window the usage above was counted over, so a
       // refusal and the date it quotes can never disagree.
-      resetsAt: checkFromMonth.add(1, 'month').toISOString(),
+      resetsAt: limit.from.add(1, 'month').toISOString(),
     };
   }
 

@@ -29,6 +29,8 @@ import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
 import { timer } from '@gitroom/helpers/utils/timer';
 import { useDubClickId } from '@gitroom/frontend/components/layout/dubAnalytics';
 import { CARD_PADDING } from '@gitroom/frontend/components/ui/page.scroll';
+import { useXClickId } from '@gitroom/frontend/components/layout/x.pixel.component';
+import { useLinkedInClickId } from '@gitroom/frontend/components/layout/linkedin.pixel.component';
 import useCookie from 'react-use-cookie';
 import { usePaymentAction } from '@gitroom/frontend/components/billing/use.payment.action';
 import {
@@ -428,6 +430,8 @@ export const MainBillingComponent: FC<{
   const dub = useDubClickId();
   const [fbc] = useCookie('_fbc', '');
   const [fbp] = useCookie('_fbp', '');
+  const twclid = useXClickId();
+  const li_fat_id = useLinkedInClickId();
   const modal = useModals();
   const router = useRouter();
   const utm = useUtmUrl();
@@ -719,6 +723,8 @@ export const MainBillingComponent: FC<{
             ...(dub ? { dub } : {}),
             ...(fbc ? { fbc } : {}),
             ...(fbp ? { fbp } : {}),
+            ...(twclid ? { twclid } : {}),
+            ...(li_fat_id ? { li_fat_id } : {}),
           }),
         });
         if (!response.ok) {

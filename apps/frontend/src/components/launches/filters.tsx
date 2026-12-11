@@ -3,7 +3,7 @@
 import { useCalendar, ListStateFilter } from '@gitroom/frontend/components/launches/calendar.context';
 import clsx from 'clsx';
 import dayjs from 'dayjs';
-import { FC, useCallback } from 'react';
+import { FC, useCallback, useRef } from 'react';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import i18next from 'i18next';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
@@ -13,8 +13,13 @@ import { NewPost } from '@gitroom/frontend/components/launches/new.post';
 import { GeneratorComponent } from '@gitroom/frontend/components/launches/generator/generator';
 import { AddProviderButton } from '@gitroom/frontend/components/launches/add.provider.component';
 import { PostActionsMenu } from '@gitroom/frontend/components/launches/post.actions.menu';
+import { SearchPostsModal } from '@gitroom/frontend/components/launches/search.posts.modal';
+import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { isUsable } from '@gitroom/frontend/components/launches/channel.panel';
-import { CheckmarkIcon } from '@gitroom/frontend/components/ui/icons';
+import {
+  CheckmarkIcon,
+  SearchIcon,
+} from '@gitroom/frontend/components/ui/icons';
 import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
 import { isBrandMark } from '@gitroom/frontend/components/ui/platform.icon.component';
 import { buttonClassName } from '@gitroom/react/form/button';
@@ -90,6 +95,8 @@ export const Filters: FC<{
   const calendar = useCalendar();
   const t = useT();
   const user = useUser();
+  const modal = useModals();
+  const searchButton = useRef<HTMLButtonElement>(null);
   const { billingEnabled, showUpstreamExtras } = useVariables();
 
   // Set dayjs locale based on current language
@@ -289,6 +296,23 @@ export const Filters: FC<{
   );
 
   const isListView = calendar.display === 'list';
+
+  // Sharek's window has no focus handling, so the button takes the focus
+  // back when it closes, by Escape, the X or a click outside.
+  const openSearch = useCallback(() => {
+    modal.openModal({
+      id: 'search-posts',
+      title: t('search_posts', 'Search posts'),
+      closeOnClickOutside: true,
+      closeOnEscape: true,
+      withCloseButton: true,
+      size: 680,
+      onClose: () => searchButton.current?.focus(),
+      children: (close) => (
+        <SearchPostsModal calendar={calendar} close={close} />
+      ),
+    });
+  }, [modal, t, calendar]);
 
   const setListStateFilter = useCallback(
     (next: ListStateFilter) => () => {
@@ -629,6 +653,22 @@ export const Filters: FC<{
               {t('show_all', 'Show all')}
             </button>
           </div>
+        )}
+        {total > 0 && (
+          <button
+            ref={searchButton}
+            type="button"
+            onClick={openSearch}
+            aria-label={t('search_posts', 'Search posts')}
+            data-tooltip-id="tooltip"
+            data-tooltip-content={t('search_posts', 'Search posts')}
+            className={clsx(
+              buttonClassName({ variant: 'secondary' }),
+              'shrink-0 w-[42px] h-[42px] !px-0 justify-center coarse:h-[54px] coarse:min-w-[44px] mobile:order-2 mobile:w-[44px] mobile:h-[44px] focus-visible:ring-2 focus-visible:ring-brand'
+            )}
+          >
+            <SearchIcon aria-hidden="true" />
+          </button>
         )}
         <div
           className={clsx(SWITCH_GROUP, 'coarse:min-h-[54px] mobile:hidden')}

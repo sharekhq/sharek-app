@@ -93,3 +93,56 @@ describe('channel limit on refresh', () => {
     await expect(canAddChannel(service)).resolves.toBe(false);
   });
 });
+
+// GHSA-j392-hwq8-rhvc: Auto Post belongs to the plans that name it. Webhooks,
+// which the routes used to ask for, come with the Standard plan already.
+describe('Auto Post by plan', () => {
+  const canAutoPost = async (subscriptionTier: string) => {
+    const service = new PermissionsService(
+      {
+        getSubscriptionByOrganizationId: jest
+          .fn()
+          .mockResolvedValue({ subscriptionTier, totalChannels: 10 }),
+      } as unknown as ConstructorParameters<typeof PermissionsService>[0],
+      {} as unknown as ConstructorParameters<typeof PermissionsService>[1],
+      {} as unknown as ConstructorParameters<typeof PermissionsService>[2],
+      {} as unknown as ConstructorParameters<typeof PermissionsService>[3]
+    );
+    const ability = await service.check('org-1', new Date(), 'USER', [
+      [AuthorizationActions.Create, Sections.AUTO_POST],
+    ]);
+    return ability.can(AuthorizationActions.Create, Sections.AUTO_POST);
+  };
+
+  it('is refused on Standard', async () => {
+    await expect(canAutoPost('STANDARD')).resolves.toBe(false);
+  });
+
+  it.each(['TEAM', 'PRO', 'ULTIMATE'])('is allowed on %s', async (tier) => {
+    await expect(canAutoPost(tier)).resolves.toBe(true);
+  });
+});
+
+// An installation without billing lifts the plan's limits, not the roles.
+describe('the admin check without billing', () => {
+  it.each([
+    ['USER', false],
+    ['ADMIN', true],
+    ['SUPERADMIN', true],
+  ] as const)('answers %s with %p', async (role, allowed) => {
+    delete process.env.STRIPE_PUBLISHABLE_KEY;
+    const { service } = makeService(null);
+
+    const ability = await service.check('org-1', new Date(), role, [
+      [AuthorizationActions.Create, Sections.ADMIN],
+      [AuthorizationActions.Create, Sections.CHANNEL],
+    ]);
+
+    expect(ability.can(AuthorizationActions.Create, Sections.ADMIN)).toBe(
+      allowed
+    );
+    expect(ability.can(AuthorizationActions.Create, Sections.CHANNEL)).toBe(
+      true
+    );
+  });
+});

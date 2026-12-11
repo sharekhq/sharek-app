@@ -48,6 +48,13 @@
     --cat-lapis: #7C89F0;
     --cat-mulberry: #B85FD2;
     --cat-mulberry-text: #B85FD2;
+    /* the parts of a split on the Analytics page; upstream's names, our hues */
+    --new-chart-1: var(--cat-fayrouz);
+    --new-chart-2: var(--cat-saffron);
+    --new-chart-3: var(--cat-lapis);
+    --new-chart-4: var(--cat-palm);
+    --new-chart-5: var(--cat-mulberry);
+    --new-chart-6: var(--cat-pomegranate);
   }
   .light {
     color-scheme: light;
@@ -93,6 +100,12 @@
     --cat-lapis: #5058BB;
     --cat-mulberry: #AB56C4;
     --cat-mulberry-text: #A550BE; /* deep step: small chip labels in light need 4.5:1 (#AB56C4 is 4.1) */
+    --new-chart-1: var(--cat-fayrouz);
+    --new-chart-2: var(--cat-saffron);
+    --new-chart-3: var(--cat-lapis);
+    --new-chart-4: var(--cat-palm);
+    --new-chart-5: var(--cat-mulberry);
+    --new-chart-6: var(--cat-pomegranate);
   }
 }
 

@@ -24,6 +24,7 @@ jest.mock('@gitroom/nestjs-libraries/track/track.service', () => ({
   TrackService: class {},
 }));
 
+import { verify } from 'jsonwebtoken';
 import { UsersController } from './users.controller';
 
 const makeController = (getOrgsByUserId: jest.Mock) =>
@@ -32,6 +33,18 @@ const makeController = (getOrgsByUserId: jest.Mock) =>
     {} as unknown as ConstructorParameters<typeof UsersController>[1],
     {} as unknown as ConstructorParameters<typeof UsersController>[2],
     { getOrgsByUserId } as unknown as ConstructorParameters<
+      typeof UsersController
+    >[3],
+    {} as unknown as ConstructorParameters<typeof UsersController>[4],
+    {} as unknown as ConstructorParameters<typeof UsersController>[5]
+  );
+
+const makeSelfController = (canSeeApiKey: jest.Mock) =>
+  new UsersController(
+    {} as unknown as ConstructorParameters<typeof UsersController>[0],
+    {} as unknown as ConstructorParameters<typeof UsersController>[1],
+    {} as unknown as ConstructorParameters<typeof UsersController>[2],
+    { canSeeApiKey } as unknown as ConstructorParameters<
       typeof UsersController
     >[3],
     {} as unknown as ConstructorParameters<typeof UsersController>[4],
@@ -125,5 +138,73 @@ describe('UsersController.updateTimezone', () => {
     expect(updateTimezone).toHaveBeenCalledWith('user-1', {
       timezoneName: 'Asia/Dubai',
     });
+  });
+});
+
+// /user/self answers every member of the organization, so the API key (which
+// acts for the whole organization) goes only to a role that may see it.
+describe('UsersController.getSelf', () => {
+  it('leaves the API key out for a plain member', async () => {
+    const canSeeApiKey = jest.fn().mockResolvedValue(false);
+    const controller = makeSelfController(canSeeApiKey);
+
+    const answer = await controller.getSelf(
+      user,
+      organizationRow('org-1', false) as unknown as Parameters<
+        UsersController['getSelf']
+      >[1],
+      { cookies: {}, headers: {} } as unknown as Parameters<
+        UsersController['getSelf']
+      >[2]
+    );
+
+    expect(canSeeApiKey).toHaveBeenCalledWith('org-1', false, 'USER');
+    expect(answer.publicApi).toBe('');
+    expect(JSON.stringify(answer)).not.toContain('api-key-org-1');
+  });
+});
+
+// The support chat reads the payment account from this token, and the account
+// is the organization's billing, which only its admins see.
+describe('UsersController.getChatbaseToken', () => {
+  beforeEach(() => {
+    process.env.CHATBASE_TOKEN = 'chatbase-secret';
+  });
+  afterEach(() => {
+    delete process.env.CHATBASE_TOKEN;
+  });
+
+  const payload = async (role: string, isSuperAdmin = false) => {
+    const { token } = await makeController(jest.fn()).getChatbaseToken(
+      { id: 'user-1', email: 'member@example.com', isSuperAdmin } as any,
+      {
+        id: 'org-1',
+        name: 'Acme',
+        paymentId: 'cus_1',
+        users: [{ role }],
+      } as any
+    );
+    return verify(token, 'chatbase-secret');
+  };
+
+  it.each([
+    ['ADMIN', false],
+    ['SUPERADMIN', false],
+    ['USER', true],
+  ])('carries the payment account for %s, staff %p', async (role, staff) => {
+    await expect(payload(role, staff)).resolves.toMatchObject({
+      user_id: 'org-1',
+      stripe_accounts: [{ label: 'Acme', stripe_id: 'cus_1' }],
+    });
+  });
+
+  it('leaves it out for a plain member', async () => {
+    const answer = await payload('USER');
+
+    expect(answer).toMatchObject({
+      user_id: 'org-1',
+      email: 'member@example.com',
+    });
+    expect(answer).not.toHaveProperty('stripe_accounts');
   });
 });

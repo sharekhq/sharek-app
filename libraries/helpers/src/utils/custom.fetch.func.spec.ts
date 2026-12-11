@@ -86,3 +86,35 @@ describe('customFetch', () => {
     });
   });
 });
+
+// The mobile app's WebViews sign in with ?loggedAuth= on their /provider/
+// pages only: anywhere else a link could make the page act as another account.
+describe('customFetch and ?loggedAuth=', () => {
+  const sentHeaders = async (page: string) => {
+    (global as any).window = { location: new URL(page) };
+    respondWith(200);
+    await wrapper()('/user/self');
+    return (global as any).fetch.mock.calls[0][1].headers;
+  };
+
+  afterEach(() => {
+    delete (global as any).fetch;
+    delete (global as any).window;
+  });
+
+  it('sends it as the auth header on a /provider/ page', async () => {
+    const headers = await sentHeaders(
+      'https://dash.sharek.app/provider/x?loggedAuth=mobile-jwt'
+    );
+
+    expect(headers.auth).toBe('mobile-jwt');
+  });
+
+  it('ignores it on any other page', async () => {
+    const headers = await sentHeaders(
+      'https://dash.sharek.app/launches?loggedAuth=mobile-jwt'
+    );
+
+    expect(headers.auth).toBeUndefined();
+  });
+});

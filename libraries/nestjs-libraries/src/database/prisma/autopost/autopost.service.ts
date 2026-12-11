@@ -310,7 +310,7 @@ export class AutopostService {
       state.body.organizationId
     );
 
-    let generated: string;
+    let generated: Awaited<ReturnType<MediaService['generateImage']>>;
     try {
       generated = await this._mediaService.generateImage(
         generatedTextToBeSentToDallE,
@@ -332,7 +332,7 @@ export class AutopostService {
     // future slot — so the image must live in our storage, not behind an
     // expiring OpenAI URL.
     const image = await this.storage.uploadSimple(
-      'data:image/png;base64,' + generated
+      'data:image/png;base64,' + generated.output
     );
 
     // Register the upload in the media library (like the generate-posts agent

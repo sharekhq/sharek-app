@@ -26,6 +26,11 @@ export const GmbContinue = withContinueProvider<GmbItem, GmbSelection>({
   swrKey: 'load-gmb-locations',
   titleKey: 'select_location',
   titleDefault: 'Select Business Location:',
+  titleMultiple: {
+    key: 'select_locations',
+    text: 'Select Business Location(s):',
+  },
+  getItemName: (item) => item.name,
   emptyStateMessages: [
     {
       key: 'gmb_no_locations_found',
@@ -40,6 +45,7 @@ export const GmbContinue = withContinueProvider<GmbItem, GmbSelection>({
       text: 'Please close this dialog, delete the integration and try again.',
     },
   ],
+  multiple: true,
   getItemId: (item) => item.id,
   getSelectionValue: (item) => ({
     id: item.id,

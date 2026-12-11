@@ -28,6 +28,11 @@ jest.mock('@gitroom/nestjs-libraries/services/email.service', () => ({
 jest.mock('@gitroom/backend/services/auth/providers/providers.manager', () => ({
   AuthProviderManager: class {},
 }));
+// A provider sign-up names its token by a handle kept in Redis; the handle
+// this file posts is the one stored.
+jest.mock('@gitroom/nestjs-libraries/redis/redis.service', () => ({
+  ioRedis: { get: jest.fn().mockResolvedValue('google-token') },
+}));
 jest.mock('@gitroom/nestjs-libraries/newsletter/newsletter.service', () => ({
   NewsletterService: { register: mockNewsletterRegister },
 }));
@@ -42,6 +47,7 @@ import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/us
 import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
 import { EmailService } from '@gitroom/nestjs-libraries/services/email.service';
 import { AuthProviderManager } from '@gitroom/backend/services/auth/providers/providers.manager';
+import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import { AttributionService } from '@gitroom/nestjs-libraries/services/attribution/attribution.service';
 
 const IP = '203.0.113.7';
@@ -63,6 +69,7 @@ const makeService = () => {
       await Promise.resolve();
       order.push('db');
     }),
+    getUserById: jest.fn().mockResolvedValue({ id: 'user-1' }),
     updatePassword: jest.fn().mockResolvedValue(undefined),
   };
   const organizations = {
@@ -85,7 +92,7 @@ const makeService = () => {
     organizations as unknown as OrganizationService,
     email as unknown as EmailService,
     providers as unknown as AuthProviderManager,
-    new TrackService(),
+    new TrackService({} as ConstructorParameters<typeof TrackService>[0]),
     attribution as unknown as AttributionService
   );
 
@@ -697,7 +704,11 @@ describe('AuthService.forgotReturn', () => {
     const { service, users } = makeService();
 
     await service.forgotReturn(
-      reset({ id: 'user-1', expires: '2026-09-25 09:00:00' })
+      reset({
+        id: 'user-1',
+        type: 'forgot',
+        expires: '2026-09-25 09:00:00',
+      })
     );
 
     expect(users.updatePassword).toHaveBeenCalledWith('user-1', PASSWORD);
@@ -708,9 +719,143 @@ describe('AuthService.forgotReturn', () => {
 
     expect(
       await service.forgotReturn(
-        reset({ id: { not: '' }, expires: '2026-09-25 09:00:00' })
+        reset({
+          id: { not: '' },
+          type: 'forgot',
+          expires: '2026-09-25 09:00:00',
+        })
       )
     ).toBe(false);
     expect(users.updatePassword).not.toHaveBeenCalled();
+  });
+});
+
+// A reset link works once and is not a session; a session or an activation
+// link is not a reset link.
+describe('AuthService.forgotReturn, who may reset a password', () => {
+  const link = { id: 'user-1', type: 'forgot', expires: '2026-09-24 09:20:00' };
+  const reset = (token: object) => ({
+    token: AuthChecker.signJWT(token),
+    password: PASSWORD,
+    repeatPassword: PASSWORD,
+  });
+
+  it.each([
+    ['a session token', { id: 'user-1', email: 'a@b.c', activated: true }],
+    ['an activation link', { id: 'user-1', email: 'a@b.c', activated: false }],
+    [
+      'a reset link from before the deploy',
+      { id: 'user-1', expires: link.expires },
+    ],
+  ])('refuses %s and sets nothing', async (_name, token) => {
+    const { service, users } = makeService();
+
+    expect(await service.forgotReturn(reset(token))).toBe(false);
+    expect(users.updatePassword).not.toHaveBeenCalled();
+  });
+
+  it('refuses a reset link a second time', async () => {
+    const { service, users } = makeService();
+    users.getUserById.mockResolvedValue({
+      id: 'user-1',
+      sessionsValidAfter: new Date(Date.now() + 1000),
+    });
+
+    expect(await service.forgotReturn(reset(link))).toBe(false);
+    expect(users.updatePassword).not.toHaveBeenCalled();
+  });
+
+  it('refuses a reset link of a user who no longer exists', async () => {
+    const { service, users } = makeService();
+    users.getUserById.mockResolvedValue(null);
+
+    expect(await service.forgotReturn(reset(link))).toBe(false);
+    expect(users.updatePassword).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthService.forgot, the reset link', () => {
+  it('is a reset link of 20 minutes, not a session', async () => {
+    const { service, users, email } = makeService();
+    users.getUserByEmail.mockResolvedValue({
+      ...USER,
+      providerName: Provider.LOCAL,
+    });
+
+    await service.forgot('a@b.c');
+
+    const token = /forgot\/([^"]+)"/.exec(
+      email.sendEmailSync.mock.calls[0][2]
+    )![1];
+    const payload = AuthChecker.verifyJWT(token) as {
+      type: string;
+      exp: number;
+      iat: number;
+    };
+    expect(payload.type).toBe('forgot');
+    expect(payload.exp - payload.iat).toBe(20 * 60);
+  });
+});
+
+// A provider sign-up names its token by the handle the server stored for that
+// provider. A raw token (say a Google token issued to another app) is not a
+// handle, so it is never given to the provider's getUser.
+describe('AuthService provider sign-up, the stored handle', () => {
+  const redisGet = ioRedis.get as unknown as jest.Mock;
+  const stored: Record<string, string> = {
+    'providerToken:GOOGLE:handle-1': 'google-token',
+  };
+
+  beforeEach(() => {
+    redisGet.mockImplementation(async (key: string) => stored[key] ?? null);
+  });
+
+  afterEach(() => {
+    redisGet.mockReset().mockResolvedValue('google-token');
+  });
+
+  it('signs up with the handle stored for its own provider', async () => {
+    const { service, provider } = makeService();
+
+    await service.routeAuth(
+      Provider.GOOGLE,
+      providerBody({ providerToken: 'handle-1' }),
+      IP,
+      AGENT
+    );
+
+    expect(provider.getUser).toHaveBeenCalledWith('google-token');
+  });
+
+  it('refuses a raw provider token and never hands it to the provider', async () => {
+    const { service, provider, organizations } = makeService();
+
+    await expect(
+      service.routeAuth(
+        Provider.GOOGLE,
+        providerBody({ providerToken: 'raw-token-from-another-app' }),
+        IP,
+        AGENT
+      )
+    ).rejects.toThrow('Invalid provider token');
+
+    expect(provider.getUser).not.toHaveBeenCalled();
+    expect(organizations.createOrgAndUser).not.toHaveBeenCalled();
+  });
+
+  it('refuses a handle stored for another provider', async () => {
+    const { service, provider, organizations } = makeService();
+
+    await expect(
+      service.routeAuth(
+        Provider.GITHUB,
+        providerBody({ provider: Provider.GITHUB, providerToken: 'handle-1' }),
+        IP,
+        AGENT
+      )
+    ).rejects.toThrow('Invalid provider token');
+
+    expect(provider.getUser).not.toHaveBeenCalled();
+    expect(organizations.createOrgAndUser).not.toHaveBeenCalled();
   });
 });

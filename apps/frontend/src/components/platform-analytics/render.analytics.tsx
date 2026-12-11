@@ -1,146 +1,32 @@
-import { FC, useCallback, useMemo } from 'react';
+import { FC, useCallback, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { Integration } from '@prisma/client';
 import useSWR from 'swr';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { CHART_CARD_HUES as CARD_HUES } from '@gitroom/frontend/components/analytics/chart-social';
 import {
-  MetricChart,
-  pageLocale,
-} from '@gitroom/frontend/components/platform-analytics/metric.chart';
+  AnalyticsMetric,
+  MetricTile,
+  MetricValue,
+  formatMetric,
+  isSeries,
+  metricLabel,
+  metricTotal,
+  pickTiles,
+  tileGrid,
+} from '@gitroom/frontend/components/platform-analytics/analytics.metric';
+import { AnalyticsChart } from '@gitroom/frontend/components/platform-analytics/analytics.chart';
+import { BreakdownPanels } from '@gitroom/frontend/components/platform-analytics/analytics.breakdowns';
+import { TopPosts } from '@gitroom/frontend/components/platform-analytics/analytics.top.posts';
 import { useReconnectChannel } from '@gitroom/frontend/components/launches/channel.panel';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
 import { CARD_PADDING } from '@gitroom/frontend/components/ui/page.scroll';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import i18next from 'i18next';
 
-interface AnalyticsDataItem {
-  label: string;
-  data: Array<{ total: number; date: string }>;
-  average?: boolean;
-  percentageChange?: number;
-}
+// Headline numbers on top, fewer on phones: the fifth joins More numbers there
+const MAX_TILES = 5;
+const MAX_MOBILE_TILES = 4;
 
-export const metricLabel = (label: string): string => {
-  const slug = label
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_|_$/g, '');
-  return i18next.t(`analytics_metric_${slug}`, label);
-};
-
-const TrendIndicator: FC<{ value: number; average?: boolean }> = ({
-  value,
-  average,
-}) => {
-  if (value === 0) return null;
-
-  const isPositive = value > 0;
-  const displayValue = Math.abs(value).toFixed(1);
-
-  return (
-    <div
-      className={`flex items-center gap-[4px] text-[13px] font-medium ${
-        isPositive ? 'text-success' : 'text-error'
-      }`}
-    >
-      <svg
-        width="12"
-        height="12"
-        viewBox="0 0 12 12"
-        fill="none"
-        className={isPositive ? '' : 'rotate-180'}
-      >
-        <path
-          d="M6 2.5L10 7.5H2L6 2.5Z"
-          fill="currentColor"
-        />
-      </svg>
-      <span>
-        {displayValue}
-        {average ? 'pp' : '%'}
-      </span>
-    </div>
-  );
-};
-
-// Instagram and Threads send a total as one point, and X pads each of its
-// totals with a 0 at the period's start, so 1 or 2 points are a total. A
-// series has a point a day, and one with none this period is still a chart,
-// which says it has no data (R19).
-const isTotal = (item: AnalyticsDataItem) =>
-  item.data.length > 0 && item.data.length < 3;
-
-const AnalyticsTile: FC<{
-  item: AnalyticsDataItem;
-  total: string;
-}> = ({ item, total }) => {
-  return (
-    <div className="flex flex-col gap-[4px] px-[16px] py-[14px] mobile:px-[12px] mobile:py-[10px] bg-surface border border-line rounded-[12px]">
-      <span className="text-[13px] font-medium text-muted">
-        {metricLabel(item.label)}
-      </span>
-      <div className="flex items-baseline gap-[10px]">
-        <span className="text-[26px] mobile:text-[20px] leading-tight font-semibold tracking-tight text-ink">
-          {total}
-        </span>
-        {item.percentageChange !== undefined && (
-          <TrendIndicator
-            value={item.percentageChange}
-            average={item.average}
-          />
-        )}
-      </div>
-    </div>
-  );
-};
-
-const AnalyticsChart: FC<{
-  item: AnalyticsDataItem;
-  total: string;
-  date: number;
-  index: number;
-}> = ({ item, total, date, index }) => {
-  const t = useT();
-  const name = metricLabel(item.label);
-
-  return (
-    <figure
-      className={clsx(
-        'flex flex-col gap-[2px] min-w-0',
-        CARD_PADDING,
-        'bg-surface border border-line rounded-[12px]'
-      )}
-    >
-      <figcaption className="text-[14px] font-semibold text-ink">
-        {name}
-      </figcaption>
-      <div className="flex items-baseline gap-[10px]">
-        <span className="text-[26px] leading-tight font-semibold tracking-tight text-ink">
-          {total}
-        </span>
-        {item.percentageChange !== undefined && (
-          <TrendIndicator
-            value={item.percentageChange}
-            average={item.average}
-          />
-        )}
-      </div>
-      <span className="text-[12px] text-muted">
-        {item.average
-          ? t(`average_last_${date}_days`, `Average for the last ${date} days`)
-          : t(`total_last_${date}_days`, `Total for the last ${date} days`)}
-      </span>
-      <div className="mt-[10px]">
-        <MetricChart
-          label={name}
-          data={item.data}
-          color={CARD_HUES[index % CARD_HUES.length]}
-        />
-      </div>
-    </figure>
-  );
-};
+const CARD = 'bg-surface border border-line rounded-[12px]';
 
 const EmptyState: FC<{ onRefresh: () => void }> = ({ onRefresh }) => {
   const t = useT();
@@ -226,19 +112,24 @@ export const RenderAnalytics: FC<{
 
   const t = useT();
 
-  // the chart's numbers, in the page's language
-  const locale = pageLocale();
-  const totals = useMemo(() => {
-    return data?.map((p: AnalyticsDataItem) => {
-      const value =
-        (p?.data.reduce((acc: number, curr: { total: number }) => acc + curr.total, 0) || 0) /
-        (p.average ? p.data.length || 1 : 1);
-      if (p.average) {
-        return value.toFixed(2) + '%';
-      }
-      return new Intl.NumberFormat(locale).format(Math.round(value));
-    });
-  }, [data, locale]);
+  // The metrics worth showing, metrics with a point per day first: they can
+  // drive the chart. One is told from another by its place, never its name:
+  // Facebook sends two "Reactions".
+  const ordered = useMemo(() => {
+    const { tiles, rest } = pickTiles(Array.isArray(data) ? data : []);
+    return [...tiles, ...rest] as AnalyticsMetric[];
+  }, [data]);
+  const tiles = ordered.slice(0, MAX_TILES);
+  // the tiles phones don't show join the list there
+  const more = ordered.slice(MAX_MOBILE_TILES);
+
+  // the page draws this anew for each channel and period, so a choice never
+  // outlives them
+  const [selected, setSelected] = useState<number>();
+  const chosen =
+    selected !== undefined && ordered[selected] && isSeries(ordered[selected])
+      ? selected
+      : ordered.findIndex((metric) => isSeries(metric));
 
   if (isLoading) {
     return (
@@ -248,45 +139,109 @@ export const RenderAnalytics: FC<{
     );
   }
 
+  // a failed answer has no numbers to draw, and SWR asks again
+  if (!data) {
+    return null;
+  }
+
+  if (!ordered.length) {
+    return (
+      <EmptyState
+        onRefresh={reconnect(
+          integration as Integration & { identifier: string }
+        )}
+      />
+    );
+  }
+
   return (
-    <div className="flex flex-col gap-[20px] mobile:gap-[12px]">
-      {data?.length === 0 && (
-        <EmptyState
-          onRefresh={reconnect(
-            integration as Integration & { identifier: string }
-          )}
-        />
-      )}
-      {data?.some(isTotal) && (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-[12px] mobile:grid-cols-2 mobile:gap-[8px]">
-          {data.map(
-            (item: AnalyticsDataItem, index: number) =>
-              isTotal(item) && (
-                <AnalyticsTile
-                  key={`analytics-${index}`}
-                  item={item}
-                  total={totals[index]}
-                />
-              )
-          )}
+    <div className="flex flex-col gap-[16px] mobile:gap-[12px] min-w-0">
+      <div className={tileGrid(tiles.length)}>
+        {tiles.map((metric, index) => (
+          <MetricTile
+            key={index}
+            className={clsx(
+              index >= MAX_MOBILE_TILES && 'mobile:hidden',
+              // an odd last tile on phones takes the whole row
+              index === Math.min(tiles.length, MAX_MOBILE_TILES) - 1 &&
+                index % 2 === 0 &&
+                'mobile:col-span-2'
+            )}
+            metric={metric}
+            selected={chosen === index}
+            onClick={() => setSelected(index)}
+          />
+        ))}
+      </div>
+
+      {chosen > -1 && (
+        <div className={clsx(CARD, CARD_PADDING, 'min-w-0')}>
+          <AnalyticsChart metric={ordered[chosen]} />
         </div>
       )}
-      {data?.some((item: AnalyticsDataItem) => !isTotal(item)) && (
-        <div className="grid grid-cols-2 [&>*:last-child:nth-child(odd)]:col-span-full gap-[16px] items-start mobile:grid-cols-1 mobile:gap-[10px]">
-          {data.map(
-            (item: AnalyticsDataItem, index: number) =>
-              !isTotal(item) && (
-                <AnalyticsChart
-                  key={`analytics-${index}`}
-                  item={item}
-                  total={totals[index]}
-                  date={date}
-                  index={index}
-                />
-              )
+
+      <BreakdownPanels metrics={ordered} />
+
+      {!!more.length && (
+        <section
+          className={clsx(
+            'flex flex-col gap-[8px] min-w-0',
+            CARD,
+            CARD_PADDING,
+            ordered.length <= MAX_TILES && 'hidden mobile:flex'
           )}
-        </div>
+        >
+          <h2 className="text-[15px] font-[600]">
+            {t('analytics_more_numbers', 'More numbers')}
+          </h2>
+          <div className="grid grid-cols-3 mobile:grid-cols-2 gap-x-[32px] mobile:gap-x-[20px]">
+            {more.map((metric, offset) => {
+              const index = MAX_MOBILE_TILES + offset;
+              const value = metricTotal(metric);
+              const content = (
+                <>
+                  <span className="truncate text-muted">
+                    {metricLabel(t, metric.label)}
+                  </span>
+                  <span
+                    className="font-[600] tabular-nums"
+                    title={formatMetric(value, metric, false, true)}
+                  >
+                    <MetricValue value={value} metric={metric} />
+                  </span>
+                </>
+              );
+              const row = clsx(
+                'flex items-center justify-between gap-[12px] py-[10px] border-b border-line text-[14px] text-start min-w-0',
+                // a tile on wide screens, in this list on phones only
+                index < MAX_TILES && 'hidden mobile:flex'
+              );
+
+              return isSeries(metric) ? (
+                <button
+                  type="button"
+                  key={index}
+                  aria-pressed={chosen === index}
+                  onClick={() => setSelected(index)}
+                  className={clsx(
+                    row,
+                    'coarse:min-h-[44px] hover:bg-panel focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand',
+                    chosen === index && 'bg-panel'
+                  )}
+                >
+                  {content}
+                </button>
+              ) : (
+                <div key={index} className={row}>
+                  {content}
+                </div>
+              );
+            })}
+          </div>
+        </section>
       )}
+
+      <TopPosts integrationId={integration.id} date={date} />
     </div>
   );
 };

@@ -53,6 +53,13 @@ const loginToken: Omit<User, 'password'> = {
   sendSuccessEmails: true,
   sendFailureEmails: true,
   sendStreakEmails: true,
+  sendInfoEmails: true,
+  reviewAskCount: 0,
+  reviewAskedAt: null,
+  reviewClickedAt: null,
+  reviewOptOutAt: null,
+  reviewBannerClosedAt: null,
+  sessionsValidAfter: null,
 };
 
 const makeController = (

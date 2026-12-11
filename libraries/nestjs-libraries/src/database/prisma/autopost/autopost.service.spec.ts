@@ -61,7 +61,9 @@ const org = { id: 'org-1', subscription: { subscriptionTier: 'PRO' } };
 
 const makeService = (over: { media?: any; organizations?: any } = {}) => {
   const media = over.media ?? {
-    generateImage: jest.fn().mockResolvedValue('B64DATA'),
+    generateImage: jest
+      .fn()
+      .mockResolvedValue({ output: 'B64DATA', creditId: 'credit-1' }),
     saveFile: jest.fn().mockResolvedValue(mediaRow),
   };
   const organizations = over.organizations ?? {
@@ -110,6 +112,18 @@ describe('AutopostService.generatePicture', () => {
       'https://uploads.example.com/2026/07/abc.png'
     );
     expect(state.image).toBe(mediaRow);
+  });
+
+  // generateImage answers { output, creditId }: the stored picture is built
+  // from the base64 alone, never from the answer's object.
+  it("stores the answer's base64 as a PNG data URL, never the answer itself", async () => {
+    const { service, storage } = makeService();
+
+    await service.generatePicture(pictureState());
+
+    const stored = storage.uploadSimple.mock.calls[0][0];
+    expect(stored.startsWith('data:image/png;base64,')).toBe(true);
+    expect(stored).not.toContain('[object');
   });
 
   // Autopost is unattended: a customer's publishing pipeline must not stop

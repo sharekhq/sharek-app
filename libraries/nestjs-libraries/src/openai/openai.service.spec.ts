@@ -1610,3 +1610,33 @@ describe('OpenaiService.generateVideoPrompt', () => {
     expect(await service.generateVideoPrompt('a lantern festival')).toBe('');
   });
 });
+
+describe('OpenaiService.pickClips', () => {
+  beforeEach(() => {
+    mockParse.mockReset();
+    mockParse.mockResolvedValue({
+      choices: [{ message: { parsed: { clips: [] } } }],
+    });
+  });
+
+  // The call holds many constraints at once (length, overlap, language), so it
+  // buys reasoning back like the other 'low' calls.
+  it('runs gpt-5.6-luna at low reasoning with no temperature', async () => {
+    await service.pickClips('a talk', 'Arabic', [], 3);
+    const [params] = mockParse.mock.calls[0] as unknown as [
+      { model: string; reasoning_effort: string; temperature?: number }
+    ];
+    expect(params.model).toBe('gpt-5.6-luna');
+    expect(params.reasoning_effort).toBe('low');
+    expect(params).not.toHaveProperty('temperature');
+  });
+
+  it('keeps its strict json schema response format', async () => {
+    await service.pickClips('a talk', 'Arabic', [], 3);
+    const [params] = mockParse.mock.calls[0] as unknown as [
+      { response_format: { type: string; json_schema: { strict: boolean } } }
+    ];
+    expect(params.response_format.type).toBe('json_schema');
+    expect(params.response_format.json_schema.strict).toBe(true);
+  });
+});

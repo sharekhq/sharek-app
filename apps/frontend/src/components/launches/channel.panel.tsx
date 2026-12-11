@@ -54,6 +54,7 @@ export interface Channel {
   inBetweenSteps?: boolean;
   isCustomFields?: boolean;
   isChromeExtension?: boolean;
+  analyticsDays?: number[];
   customFields?: ComponentProps<typeof CustomVariables>['variables'];
   customer?: { id?: string; name?: string } | null;
 }

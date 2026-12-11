@@ -20,7 +20,8 @@ interface MenuItemInterface {
 }
 
 export const useMenuItem = () => {
-  const { isGeneral, showUpstreamExtras, supportEnabled } = useVariables();
+  const { isGeneral, showUpstreamExtras, supportEnabled, automations } =
+    useVariables();
   const t = useT();
 
   const firstMenu = [
@@ -123,6 +124,28 @@ export const useMenuItem = () => {
       title: t('brands_all_brands', 'Brands'),
       icon: <BrandsIcon />,
       path: '/brands',
+    },
+    {
+      name: t('automations', 'Automations'),
+      hide: !automations,
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="21"
+          height="21"
+          viewBox="0 0 21 21"
+          fill="none"
+        >
+          <path
+            d="M11.5 1.5L2.5 12.5H10.5L9.5 19.5L18.5 8.5H10.5L11.5 1.5Z"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
+      path: '/automations',
     },
   ] satisfies MenuItemInterface[] as MenuItemInterface[];
 

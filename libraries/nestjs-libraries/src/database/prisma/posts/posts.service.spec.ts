@@ -38,7 +38,7 @@ jest.mock('isomorphic-dompurify', () => ({
   default: { sanitize: jest.fn(), addHook: jest.fn() },
 }));
 
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { createServer, Server } from 'http';
 import { AddressInfo } from 'net';
 import { PostsService } from './posts.service';
@@ -511,6 +511,35 @@ describe('PostsService.createPost, a post id of another organization', () => {
   });
 });
 
+describe('PostsService, a post for a removed channel', () => {
+  const removed = { id: 'int-1', deletedAt: new Date('2026-11-01') };
+
+  const withRemovedChannel = () => {
+    const getIntegrationById = jest.fn().mockResolvedValue(removed);
+    const { service } = makeService({
+      integrationService: { getIntegrationById },
+    });
+    return service;
+  };
+
+  it('is refused when the post is mapped, as if the channel did not exist', async () => {
+    await expect(
+      withRemovedChannel().mapTypeToPost(
+        { type: 'schedule', posts: [{ integration: { id: 'int-1' } }] } as any,
+        'org-1'
+      )
+    ).rejects.toThrow('Integration with id int-1 not found');
+  });
+
+  it('is refused when it is validated, as if the channel did not exist', async () => {
+    await expect(
+      withRemovedChannel().validatePosts('org-1', [
+        { integration: { id: 'int-1' }, value: [] },
+      ])
+    ).rejects.toThrow('Integration with id int-1 not found');
+  });
+});
+
 describe('PostsService.updateReleaseId', () => {
   // A TikTok inbox draft, published by the user in the TikTok app and now
   // connected by hand from the calendar.
@@ -743,4 +772,165 @@ describe('PostsService.updateTags', () => {
       title: `Part 2, after ${link}`,
     });
   });
+});
+
+describe('PostsService.changeDate', () => {
+  const FUTURE = '2999-01-01T10:00:00.000Z';
+  const PAST = '2000-01-01T10:00:00.000Z';
+
+  // Workflows are the job that publishes the post: what the date change
+  // restarts is seen as a workflow being started.
+  const setup = (state: string) => {
+    const start = jest.fn().mockResolvedValue(undefined);
+    const temporal = {
+      client: {
+        getRawClient: () => ({
+          workflow: { list: async function* () {}, start },
+        }),
+      },
+    };
+    const repository = {
+      getPostById: jest.fn().mockResolvedValue({
+        id: 'post-1',
+        state,
+        integration: { providerIdentifier: 'x' },
+      }),
+      changeDate: jest.fn().mockResolvedValue({ id: 'post-1' }),
+    };
+    return { ...makeService({ repository, temporal }), start };
+  };
+
+  it('restarts the job of a queued post whose date is updated', async () => {
+    const { service, repository, start } = setup('QUEUE');
+
+    await service.changeDate('org-1', 'post-1', FUTURE, 'update');
+
+    expect(repository.changeDate).toHaveBeenCalledWith(
+      'org-1',
+      'post-1',
+      FUTURE,
+      false,
+      'update'
+    );
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a past date for a queued post, with a 400 and nothing written', async () => {
+    const { service, repository, start } = setup('QUEUE');
+
+    const err = await service
+      .changeDate('org-1', 'post-1', PAST, 'update')
+      .catch((e) => e);
+
+    expect(err).toBeInstanceOf(BadRequestException);
+    expect(repository.changeDate).not.toHaveBeenCalled();
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it('never starts a job for a draft, rescheduled or updated', async () => {
+    const { service, start } = setup('DRAFT');
+
+    await service.changeDate('org-1', 'post-1', FUTURE, 'schedule');
+    await service.changeDate('org-1', 'post-1', FUTURE, 'update');
+
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it('does not publish a published post again when its date is updated', async () => {
+    const { service, repository, start } = setup('PUBLISHED');
+
+    await service.changeDate('org-1', 'post-1', FUTURE, 'update');
+
+    expect(repository.changeDate).toHaveBeenCalledWith(
+      'org-1',
+      'post-1',
+      FUTURE,
+      false,
+      'update'
+    );
+    expect(start).not.toHaveBeenCalled();
+  });
+});
+
+describe('PostsService.getChannelPostsAnalytics, the posts list', () => {
+  it('carries the unit of a metric, and leaves it out of one that has none', async () => {
+    const repository = {
+      getPublishedPostsByIntegration: jest.fn().mockResolvedValue([
+        {
+          id: 'post-1',
+          content: 'Hello',
+          image: '[]',
+          publishDate: new Date(),
+        },
+      ]),
+    };
+    const { service } = makeService({
+      repository,
+      integrationService: {
+        getIntegrationById: jest
+          .fn()
+          .mockResolvedValue({ providerIdentifier: 'p' }),
+      },
+      integrationManager: {
+        getSocialIntegration: () => ({ postAnalytics: jest.fn() }),
+      },
+    });
+    jest.spyOn(service, 'checkPostAnalytics').mockResolvedValue([
+      {
+        label: 'Average Seconds Watched',
+        total: '12',
+        unit: 'seconds',
+        data: [],
+      },
+      { label: 'Views', total: '40', data: [] },
+    ] as any);
+
+    const [post] = await service.getChannelPostsAnalytics('org', 'ch-1', 7);
+
+    expect(post.analytics).toEqual([
+      { label: 'Average Seconds Watched', total: '12', unit: 'seconds' },
+      { label: 'Views', total: '40' },
+    ]);
+  });
+});
+
+// The signed-in route names the caller's organization, so a post of another one
+// isn't found; the review page's own route names none.
+describe('PostsService.createPublicComment, the organization of the post', () => {
+  const comment = (orgId?: string) => {
+    const repository = {
+      getPost: jest.fn(
+        async (_id: string, _integration: boolean, organization?: string) =>
+          !organization || organization === 'org-1'
+            ? { id: 'post-1', organizationId: 'org-1', content: 'Hello' }
+            : null
+      ),
+      createComment: jest.fn().mockResolvedValue({ id: 'comment-1' }),
+    };
+    const { service } = makeService({ repository });
+    return {
+      repository,
+      answer: service.createPublicComment(
+        'post-1',
+        { content: 'Nice' },
+        'user-1',
+        '127.0.0.1',
+        orgId
+      ),
+    };
+  };
+
+  it('refuses a post of another organization', async () => {
+    const { repository, answer } = comment('org-2');
+
+    await expect(answer).rejects.toThrow(NotFoundException);
+    expect(repository.createComment).not.toHaveBeenCalled();
+  });
+
+  it.each([['org-1'], [undefined]])(
+    'comments when the organization is %p',
+    async (orgId) => {
+      await expect(comment(orgId).answer).resolves.toEqual({ id: 'comment-1' });
+    }
+  );
 });

@@ -27,7 +27,8 @@ type AnalyticsPanel = Extract<
 // The list as GET /integrations/list gives it; a case reassigns it to refresh.
 let mockChannels: Channel[] = [];
 const mockMutate = jest.fn();
-let mockDisableX = false;
+// The providers with channel analytics, as GET /integrations lists them.
+let mockProviders: Array<{ identifier: string }> = [];
 // The collapseMenu cookie the three pages share, and what was written to it.
 let mockCollapse = '0';
 const mockSetCookie = jest.fn();
@@ -61,7 +62,15 @@ jest.mock('swr', () => ({
   __esModule: true,
   default: (key: unknown) => {
     mockKeys.push(key);
-    return { data: undefined, isLoading: false, mutate: () => undefined };
+    return {
+      // the providers' list, or its fallbackData while that is off
+      data:
+        key === 'analytics-providers' || key === null
+          ? mockProviders
+          : undefined,
+      isLoading: false,
+      mutate: () => undefined,
+    };
   },
 }));
 jest.mock('next/navigation', () => ({
@@ -86,9 +95,6 @@ jest.mock('react-use-cookie', () => {
 });
 jest.mock('@gitroom/react/toaster/toaster', () => ({
   useToaster: () => ({ show: mockShow }),
-}));
-jest.mock('@gitroom/react/helpers/variable.context', () => ({
-  useVariables: () => ({ disableXAnalytics: mockDisableX }),
 }));
 jest.mock('@gitroom/frontend/components/ui/split.panel', () => ({
   SplitPanel: (props: ComponentProps<typeof SplitPanel>) => {
@@ -161,6 +167,7 @@ function channel(
     name,
     picture: `https://cdn.example.com/${id}.png`,
     type: 'social',
+    analyticsDays: DAYS[identifier] ?? [],
     disabled: false,
     refreshNeeded: false,
     inBetweenSteps: false,
@@ -172,22 +179,13 @@ function channel(
 const ACME = { id: 'c-acme', name: 'Acme' };
 const BAYT = { id: 'c-bayt', name: 'Bayt Al Qahwa' };
 
-// The platforms upstream's page lists as having statistics, and some that
-// have none.
-const WITH_STATISTICS = [
-  'facebook',
-  'instagram',
-  'instagram-standalone',
-  'linkedin-page',
-  'tiktok',
-  'tiktok-business',
-  'youtube',
-  'gmb',
-  'pinterest',
-  'threads',
-  'x',
-];
-const WITHOUT_STATISTICS = ['linkedin', 'bluesky', 'mastodon', 'reddit'];
+// The periods the server sends for a platform (analyticsDays), none for one
+// without statistics.
+const DAYS: Record<string, number[]> = {
+  facebook: [7, 30, 90],
+  instagram: [7, 30],
+  x: [7, 30, 90],
+};
 
 beforeAll(async () => {
   await i18next.init({
@@ -295,7 +293,7 @@ beforeEach(() => {
     channel('ig', 'instagram', 'Sharek Gram'),
     channel('af', 'facebook', 'Acme Page', { customer: ACME }),
   ];
-  mockDisableX = false;
+  mockProviders = [];
   mockCollapse = '0';
   mockKeys.length = 0;
   mockSplit = undefined;
@@ -378,8 +376,8 @@ describe('the channel list (FR-008, FR-030, C7)', () => {
     );
     // every channel, the LinkedIn profile with no statistics too
     expect(mockPanel!.channels).toEqual(mockChannels);
-    // no analytics-list of its own
-    expect(mockKeys).toEqual([]);
+    // no analytics-list of its own, and no providers' list with channels
+    expect(mockKeys.filter(Boolean)).toEqual([]);
     // the calendar's ⋯ menu, drag and customer rename stay the calendar's
     expect(mockPanel!.rowMenu).toBeUndefined();
     expect(mockPanel!.onMoveToCustomer).toBeUndefined();
@@ -390,15 +388,14 @@ describe('the channel list (FR-008, FR-030, C7)', () => {
     expect(mockMutate).toHaveBeenCalledTimes(1);
   });
 
-  it("tells the list which platforms have statistics, so the list's rule can't pick a LinkedIn profile", async () => {
+  it("tells the list a platform has statistics when the server sends it periods, so the list's rule can't pick a LinkedIn profile", async () => {
     await mount();
-    const has = (identifier: string) =>
-      mockPanel!.hasStatistics(channel('p', identifier, 'P'));
+    const has = (analyticsDays?: number[]) =>
+      mockPanel!.hasStatistics(channel('p', 'x', 'P', { analyticsDays }));
 
-    expect(WITH_STATISTICS.filter((identifier) => !has(identifier))).toEqual(
-      []
-    );
-    expect(WITHOUT_STATISTICS.filter(has)).toEqual([]);
+    expect(has([7, 30])).toBe(true);
+    expect(has([])).toBe(false);
+    expect(has(undefined)).toBe(false);
     expect(
       isUsable(mockChannels[1], 'analytics', mockPanel!.hasStatistics)
     ).toBe(false);
@@ -540,10 +537,18 @@ describe('the chosen channel (R21, C20, FR-030)', () => {
 
   it("shows Sharek's empty state with no channel at all, beside the list's own, and sends people to connect one", async () => {
     mockChannels = [];
+    mockProviders = [{ identifier: 'facebook' }, { identifier: 'instagram' }];
     await mount();
 
     expect(layout()).toEqual(['content', 'channel-panel']);
     expect(row().children[0].textContent).toContain('tr:analytics_empty_title');
+    // the platforms the server says have numbers, from its own list
+    expect(mockKeys).toContain('analytics-providers');
+    expect(row().children[0].textContent).toContain(
+      `tr:works_with ${platformLabel('facebook')}, ${platformLabel(
+        'instagram'
+      )}`
+    );
     expect(mockPanel!.channels).toEqual([]);
     // nothing to pick from, so no channel button on a phone
     expect(sheetButton()).toBeNull();
@@ -556,23 +561,30 @@ describe('the chosen channel (R21, C20, FR-030)', () => {
   });
 });
 
+// X's switch (DISABLE_X_ANALYTICS) is the server's: x.provider.ts sends no
+// analyticsDays while it is set, so the page has no variable of its own.
 describe('X (C7, R21)', () => {
-  it('has statistics, and none while disableXAnalytics is set, when it stays listed but is not picked', async () => {
+  it('is listed but not picked while the server sends it no periods', async () => {
     mockChannels = [
-      channel('xx', 'x', 'Sharek X'),
+      channel('xx', 'x', 'Sharek X', { analyticsDays: [] }),
       channel('af', 'facebook', 'Acme Page', { customer: ACME }),
     ];
-    await mount();
-    expect(mockPanel!.hasStatistics(mockChannels[0])).toBe(true);
-    expect(mockShown!.id).toBe('xx');
-
-    unmountAll();
-    mockDisableX = true;
     await mount();
 
     expect(mockPanel!.hasStatistics(mockChannels[0])).toBe(false);
     expect(mockPanel!.channels).toEqual(mockChannels);
     expect(mockShown!.id).toBe('af');
+  });
+
+  it('is picked with the periods the server sends', async () => {
+    mockChannels = [
+      channel('xx', 'x', 'Sharek X'),
+      channel('af', 'facebook', 'Acme Page', { customer: ACME }),
+    ];
+    await mount();
+
+    expect(mockPanel!.hasStatistics(mockChannels[0])).toBe(true);
+    expect(mockShown!.id).toBe('xx');
   });
 });
 

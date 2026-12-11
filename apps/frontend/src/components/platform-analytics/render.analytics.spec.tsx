@@ -1,15 +1,15 @@
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
-import * as fs from 'fs';
-import * as path from 'path';
 
-// The names and change figures on the Analytics cards (spec 051, FR-033 and
-// FR-034). Each provider returns its metric's name in English, and metricLabel
-// reads it through an analytics_metric_<slug> key in the page's language, so
-// the cases load the real en and ar translations: a slug that drifted would
-// land on a key nobody translated and show the provider's English.
+// The Analytics page's numbers (spec 072, US3): tiles, one chart, the splits,
+// More numbers and the latest posts, each of them its own file with its own
+// spec. What is under test here is how this page lays them out and what it
+// hands them: the metrics worth showing in order, the chosen one for the
+// chart, the empty and failed answers, and the answer cached per channel and
+// period. The chart, the splits and the posts are markers that record what
+// they are given; the tiles are the real ones.
 const request = jest.fn();
-// Gives back the English default, and records the key it was asked for.
+// Gives back the English default.
 const mockT = jest.fn((key: string, fallback: string) => fallback);
 const mockReconnect = jest.fn();
 const mockRunReconnect = jest.fn();
@@ -20,22 +20,34 @@ jest.mock('@gitroom/helpers/utils/custom.fetch', () => ({
 jest.mock('@gitroom/react/translation/get.transation.service.client', () => ({
   useT: () => mockT,
 }));
-// MetricChart draws on chart.js, which needs a canvas the test DOM doesn't
-// have, and metric.chart.spec covers what it draws; the stand-in shows the
-// name, the points and the colour it was given. The page's locale is the real
-// one.
 jest.mock(
-  '@gitroom/frontend/components/platform-analytics/metric.chart',
+  '@gitroom/frontend/components/platform-analytics/analytics.chart',
   () => ({
-    ...jest.requireActual(
-      '@gitroom/frontend/components/platform-analytics/metric.chart'
-    ),
-    MetricChart: (props: { label: string; data: unknown; color: string }) => (
+    AnalyticsChart: (props: { metric: { label: string; data: unknown } }) => (
       <div
-        data-testid="metric-chart"
-        data-label={props.label}
-        data-points={JSON.stringify(props.data)}
-        data-color={props.color}
+        data-testid="analytics-chart"
+        data-label={props.metric.label}
+        data-points={JSON.stringify(props.metric.data)}
+      />
+    ),
+  })
+);
+jest.mock(
+  '@gitroom/frontend/components/platform-analytics/analytics.breakdowns',
+  () => ({
+    BreakdownPanels: (props: { metrics: unknown[] }) => (
+      <div data-testid="breakdowns" data-count={props.metrics.length} />
+    ),
+  })
+);
+jest.mock(
+  '@gitroom/frontend/components/platform-analytics/analytics.top.posts',
+  () => ({
+    TopPosts: (props: { integrationId: string; date: number }) => (
+      <div
+        data-testid="top-posts"
+        data-channel={props.integrationId}
+        data-date={props.date}
       />
     ),
   })
@@ -45,94 +57,14 @@ jest.mock('@gitroom/frontend/components/launches/channel.panel', () => ({
   useReconnectChannel: () => mockReconnect,
 }));
 
-import i18next from 'i18next';
 import { SWRConfig } from 'swr';
 import { Integration } from '@prisma/client';
-import {
-  metricLabel,
-  RenderAnalytics,
-} from '@gitroom/frontend/components/platform-analytics/render.analytics';
-
-const readLocale = (lng: string) =>
-  JSON.parse(
-    fs.readFileSync(
-      path.join(
-        __dirname,
-        `../../../../../libraries/react-shared-libraries/src/translation/locales/${lng}/translation.json`
-      ),
-      'utf8'
-    )
-  );
-
-const en = readLocale('en');
-const ar = readLocale('ar');
-
-// [provider label, slug], the rows of contracts/analytics-metrics.md. The slug
-// is the label in lower case, each run of characters other than a to z and 0 to
-// 9 turned into one _, with no _ at either end. The en and ar names each key
-// holds are pinned to the contract by analytics.metrics.locale.keys.spec.ts.
-const METRICS: ReadonlyArray<readonly [string, string]> = [
-  ['Page Impressions', 'page_impressions'],
-  ['Posts Engagement', 'posts_engagement'],
-  ['Page followers', 'page_followers'],
-  ['Media views', 'media_views'],
-  ['Follower Count', 'follower_count'],
-  ['Followers', 'followers'],
-  ['Reach', 'reach'],
-  ['Views', 'views'],
-  ['Likes', 'likes'],
-  ['Comments', 'comments'],
-  ['Shares', 'shares'],
-  ['Saves', 'saves'],
-  ['Replies', 'replies'],
-  ['Page Views', 'page_views'],
-  ['Clicks', 'clicks'],
-  ['Engagement', 'engagement'],
-  ['Organic Followers', 'organic_followers'],
-  ['Paid Followers', 'paid_followers'],
-  ['Reposts', 'reposts'],
-  ['Quotes', 'quotes'],
-  ['IMPRESSION', 'impression'],
-  ['BOOKMARK', 'bookmark'],
-  ['LIKE', 'like'],
-  ['QUOTE', 'quote'],
-  ['REPLY', 'reply'],
-  ['RETWEET', 'retweet'],
-  ['Impressions', 'impressions'],
-  ['Pin Clicks', 'pin_clicks'],
-  ['Pin click rate', 'pin_click_rate'],
-  ['Following', 'following'],
-  ['Recent Comments', 'recent_comments'],
-  ['Recent Likes', 'recent_likes'],
-  ['Recent Shares', 'recent_shares'],
-  ['Total Likes', 'total_likes'],
-  ['Videos', 'videos'],
-  ['Estimated Minutes Watched', 'estimated_minutes_watched'],
-  ['Average View Duration', 'average_view_duration'],
-  ['Average View Percentage', 'average_view_percentage'],
-  ['Subscribers Gained', 'subscribers_gained'],
-  ['Subscribers Lost', 'subscribers_lost'],
-  ['Website Clicks', 'website_clicks'],
-  ['Phone Calls', 'phone_calls'],
-  ['Direction Requests', 'direction_requests'],
-  ['Desktop Map Views', 'desktop_map_views'],
-  ['Mobile Map Views', 'mobile_map_views'],
-];
-
-beforeAll(async () => {
-  await i18next.init({
-    lng: 'en',
-    resources: {
-      en: { translation: en },
-      ar: { translation: ar },
-    },
-  });
-});
+import { RenderAnalytics } from '@gitroom/frontend/components/platform-analytics/render.analytics';
 
 const mounted: Root[] = [];
 const channel = { id: 'ch1' } as Integration;
 
-// The cards for one channel over `date` days, with the analytics request
+// The page for one channel over `date` days, with the analytics request
 // answering `items`. A fresh SWR cache per render, so one case's answer never
 // reaches the next.
 const render = async (items: unknown[], date = 7) => {
@@ -152,15 +84,6 @@ const render = async (items: unknown[], date = 7) => {
   return host;
 };
 
-const item = (label: string, percentageChange: number) => ({
-  label,
-  data: [
-    { total: 10, date: '2026-11-01' },
-    { total: 5, date: '2026-11-02' },
-  ],
-  percentageChange,
-});
-
 // A point a day from 1 November 2026, one per total.
 const points = (totals: number[]) =>
   totals.map((total, index) => ({
@@ -170,24 +93,34 @@ const points = (totals: number[]) =>
 const metric = (
   label: string,
   totals: number[],
-  extra: { average?: boolean; percentageChange?: number } = {}
-) => ({ label, data: points(totals), percentageChange: 0, ...extra });
+  extra: Record<string, unknown> = {}
+) => ({ label, data: points(totals), ...extra });
 
 const classes = (node: Element | null | undefined) =>
   (node?.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
-// The element holding exactly this text and no element of its own.
-const leaf = (root: Element, text: string) =>
-  Array.from(root.querySelectorAll('*')).find(
-    (el) => el.children.length === 0 && el.textContent === text
+const testId = (root: Element, id: string) =>
+  root.querySelector(`[data-testid="${id}"]`);
+// The tiles: the buttons and the divs of the grid that holds them.
+const tileGrid = (host: Element) =>
+  Array.from(host.querySelectorAll('.grid')).find((grid) =>
+    classes(grid).includes('overflow-hidden')
+  )!;
+const tiles = (host: Element) => Array.from(tileGrid(host).children);
+const tileNames = (host: Element) =>
+  tiles(host).map((tile) => tile.querySelector('.truncate')!.textContent);
+// More numbers' rows, by their names.
+const moreCard = (host: Element) =>
+  Array.from(host.querySelectorAll('section')).find(
+    (section) => section.querySelector('h2')?.textContent === 'More numbers'
   );
-// The innermost element holding both.
-const commonBox = (a: Element, b: Element) => {
-  let box = a.parentElement;
-  while (box && !box.contains(b)) box = box.parentElement;
-  return box;
-};
-const chartOf = (figure: Element) =>
-  figure.querySelector('[data-testid="metric-chart"]')!;
+const moreRows = (host: Element) =>
+  Array.from(moreCard(host)!.querySelectorAll('.grid > *'));
+const chartLabel = (host: Element) =>
+  testId(host, 'analytics-chart')?.getAttribute('data-label') ?? null;
+const click = (node: Element) =>
+  act(async () => {
+    node.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
 
 afterEach(async () => {
   act(() => {
@@ -198,361 +131,228 @@ afterEach(async () => {
   mockT.mockClear();
   mockReconnect.mockReset();
   mockRunReconnect.mockReset();
-  await i18next.changeLanguage('en');
 });
 
-describe.each([
-  ['en', en],
-  ['ar', ar],
-])('metric names with %s loaded', (lng, locale) => {
-  beforeEach(async () => {
-    await i18next.changeLanguage(lng);
-  });
-
-  it.each(METRICS)('names %s through analytics_metric_%s', (label, slug) => {
-    expect(metricLabel(label)).toBe(locale[`analytics_metric_${slug}`]);
-  });
-
-  // Google Business passes a metric it doesn't name through as its raw API
-  // name, which no key holds.
-  it('gives back a label no key holds as it is', () => {
-    expect(metricLabel('BUSINESS_IMPRESSIONS_DESKTOP_SEARCH')).toBe(
-      'BUSINESS_IMPRESSIONS_DESKTOP_SEARCH'
-    );
-  });
-
-  // The slug drops a run of other characters at either end, so a label with
-  // stray spaces or punctuation around it still finds its key.
-  it('finds the key of a label with other characters at either end', () => {
-    expect(metricLabel(' (Reach) ')).toBe(locale.analytics_metric_reach);
-  });
-
-  it("shows the card's name in the page's language, not the provider's", async () => {
-    const host = await render([item('Page Impressions', 0)]);
-
-    expect(host.textContent).toContain(
-      locale.analytics_metric_page_impressions
-    );
-    expect(host.textContent).not.toContain('Page Impressions');
-  });
-});
-
-describe('the change figure on a card', () => {
-  it('shows nothing for a change of 0', async () => {
-    const host = await render([item('Reach', 0)]);
-
-    expect(host.querySelector('.text-success, .text-error')).toBeNull();
-    expect(host.textContent).not.toContain('%');
-  });
-
-  // A provider that computes a real change later still gets its figure.
-  it('shows a change other than 0', async () => {
-    const host = await render([item('Reach', 12.5)]);
-
-    expect(host.querySelector('.text-success')!.textContent).toBe('12.5%');
-  });
-});
-
-// Instagram and Threads send a total as one point, and X pads each of its
-// totals with a 0 at the period's start, so 1 or 2 points are a total, shown
-// as a tile. A series has a point a day and is a chart (R19).
-describe('tiles and charts', () => {
-  it('draws a chart for each metric with 3 or more points, and a tile for each with 1 or 2', async () => {
+// The tiles, the chart, the splits, More numbers and the latest posts, in that
+// order, each only when the platform gives its data (FR-009).
+describe('the page', () => {
+  it('lays out the tiles, the chart, the splits, More numbers and the latest posts in that order', async () => {
     const host = await render([
+      metric('Reach', [1, 2, 3]),
+      metric('Views', [1, 2, 3]),
+      metric('Likes', [1, 2, 3]),
+      metric('Shares', [1, 2, 3]),
+      metric('Saves', [1, 2, 3]),
       metric('Followers', [480]),
-      metric('IMPRESSION', [0, 1234]),
-      metric('Page followers', [120, 340, 560]),
-      metric('Page Impressions', [1, 2, 3, 4, 5, 6, 7]),
     ]);
-    const names = [
-      en.analytics_metric_page_followers,
-      en.analytics_metric_page_impressions,
+
+    const order = [
+      tileGrid(host),
+      testId(host, 'analytics-chart')!,
+      testId(host, 'breakdowns')!,
+      moreCard(host)!,
+      testId(host, 'top-posts')!,
     ];
-
-    const charts = Array.from(host.querySelectorAll('figure'));
-    expect(
-      charts.map((figure) => figure.querySelector('figcaption')?.textContent)
-    ).toEqual(names);
-    // named in the page's language, with every point as the provider sent it
-    expect(
-      charts.map((figure) => chartOf(figure).getAttribute('data-label'))
-    ).toEqual(names);
-    expect(
-      charts.map((figure) =>
-        JSON.parse(chartOf(figure).getAttribute('data-points')!)
-      )
-    ).toEqual([points([120, 340, 560]), points([1, 2, 3, 4, 5, 6, 7])]);
-    expect(host.querySelectorAll('[data-testid="metric-chart"]')).toHaveLength(
-      2
-    );
-    [en.analytics_metric_followers, en.analytics_metric_impression].forEach(
-      (name) => {
-        const tile = leaf(host, name);
-        expect(tile).toBeDefined();
-        expect(tile!.closest('figure')).toBeNull();
-      }
-    );
-  });
-
-  // A chart is a card: its content sits 20px in, 16px at 1025px and below; a
-  // tile keeps its compact padding (spec 060, FR-022, decisions D18).
-  it('pads a chart 20px in, 16px at 1025px and below, and leaves a tile its compact padding', async () => {
-    const host = await render([
-      metric('Followers', [480]),
-      metric('Page Impressions', [1, 2, 3]),
-    ]);
-
-    const chart = host.querySelector('figure')!.className.split(' ');
-    expect(chart).toEqual(
-      expect.arrayContaining(['p-[20px]', 'mobile:p-[16px]'])
-    );
-    ['px-[16px]', 'pt-[16px]', 'pb-[10px]'].forEach((name) =>
-      expect(chart).not.toContain(name)
-    );
-    const tile = leaf(host, en.analytics_metric_followers)!.parentElement!;
-    expect(tile.className.split(' ')).toEqual(
-      expect.arrayContaining([
-        'px-[16px]',
-        'py-[14px]',
-        'mobile:px-[12px]',
-        'mobile:py-[10px]',
-      ])
-    );
-  });
-
-  // Each chart takes the supporting brand hue of its metric's place in the
-  // list, as the cards did before spec 051 and post statistics still do, so a
-  // metric keeps its colour whether the ones before it are tiles or charts.
-  it("colours each chart by its metric's place in the list, cycling the six hues", async () => {
-    const host = await render([
-      metric('Followers', [480]),
-      metric('Page Impressions', [1, 2, 3]),
-      metric('Page followers', [4, 5, 6]),
-      metric('Reach', [7, 8, 9]),
-      metric('Likes', [1]),
-      metric('Views', [1]),
-      metric('Page Impressions', [2, 3, 4]),
-    ]);
-
-    expect(
-      Array.from(host.querySelectorAll('[data-testid="metric-chart"]')).map(
-        (chart) => chart.getAttribute('data-color')
-      )
-    ).toEqual(['saffron', 'fayrouz', 'palm', 'pomegranate']);
-  });
-
-  // A totals platform always sends its one point, so a metric with none this
-  // period is a series with no data: a chart, whose MetricChart says so, with a
-  // headline of 0 (spec.md, Edge Cases: tiles show 0 and charts an empty state).
-  it('draws a metric with no points as a chart, and hands MetricChart the empty series', async () => {
-    const host = await render([metric('Reach', [])]);
-
-    const figure = host.querySelector('figure');
-    expect(figure).not.toBeNull();
-    expect(figure!.querySelector('figcaption')!.textContent).toBe(
-      en.analytics_metric_reach
-    );
-    expect(chartOf(figure!).getAttribute('data-points')).toBe('[]');
-    expect(leaf(figure!, '0')).toBeDefined();
-    expect(figure!.textContent).toContain('Total for the last 7 days');
-  });
-
-  // An average over no days is 0 too, not 0 / 0 (quickstart, walk 4 step 8).
-  it('heads an average with no points 0.00%', async () => {
-    const host = await render([
-      metric('Average View Percentage', [], { average: true }),
-    ]);
-
-    const figure = host.querySelector('figure');
-    expect(figure).not.toBeNull();
-    expect(leaf(figure!, '0.00%')).toBeDefined();
-    expect(figure!.textContent).not.toContain('NaN');
-    expect(figure!.textContent).toContain('Average for the last 7 days');
-  });
-
-  // A tile is its name and value; only a chart says what the value covers.
-  it.each([7, 30, 90])(
-    'heads a tile with its sum, and a chart with its sum and "Total for the last %i days"',
-    async (date) => {
-      const host = await render(
-        [metric('IMPRESSION', [0, 1234]), metric('Reach', [1000, 2000, 2345])],
-        date
-      );
-      const format = new Intl.NumberFormat();
-
-      const figure = host.querySelector('figure');
-      expect(figure).not.toBeNull();
-      expect(figure!.textContent).toContain(format.format(5345));
-      expect(figure!.textContent).toContain(`Total for the last ${date} days`);
-      expect(figure!.textContent).not.toContain(format.format(1234));
-      expect(host.textContent).toContain(format.format(1234));
-      expect(host.textContent!.split('for the last')).toHaveLength(2);
-      expect(mockT).toHaveBeenCalledWith(
-        `total_last_${date}_days`,
-        `Total for the last ${date} days`
-      );
-    }
-  );
-
-  it.each([7, 30, 90])(
-    'heads an average with a percentage to two decimals, and its chart with "Average for the last %i days"',
-    async (date) => {
-      const host = await render(
-        [
-          metric('Pin click rate', [1.5, 2], { average: true }),
-          metric('Average View Percentage', [2, 3, 5], { average: true }),
-        ],
-        date
-      );
-
-      const figure = host.querySelector('figure');
-      expect(figure).not.toBeNull();
-      expect(figure!.textContent).toContain('3.33%');
-      expect(figure!.textContent).toContain(
-        `Average for the last ${date} days`
-      );
-      expect(figure!.textContent).not.toContain('1.75%');
-      expect(host.textContent).toContain('1.75%');
-      expect(host.textContent!.split('for the last')).toHaveLength(2);
-      expect(mockT).toHaveBeenCalledWith(
-        `average_last_${date}_days`,
-        `Average for the last ${date} days`
-      );
-    }
-  );
-});
-
-// The headlines read numbers in the page's language, as the chart's axis and
-// readout do: Latin digits on an Arabic page, whatever the browser's own.
-describe("numbers in the page's language", () => {
-  const RealNumberFormat = Intl.NumberFormat;
-
-  beforeEach(async () => {
-    await i18next.changeLanguage('ar');
-    // a browser set to Egyptian Arabic, whose digits are Arabic-Indic
-    Intl.NumberFormat = function (
-      locales?: string | string[],
-      options?: Intl.NumberFormatOptions
-    ) {
-      return new RealNumberFormat(locales ?? 'ar-EG', options);
-    } as typeof Intl.NumberFormat;
-  });
-  afterEach(() => {
-    Intl.NumberFormat = RealNumberFormat;
-  });
-
-  it('heads a chart and a tile with Latin digits on an Arabic page', async () => {
-    const host = await render([
-      metric('IMPRESSION', [0, 1234]),
-      metric('Reach', [1000, 2000, 2345]),
-    ]);
-
-    const figure = host.querySelector('figure');
-    expect(figure).not.toBeNull();
-    expect(leaf(figure!, '5,345')).toBeDefined();
-    expect(leaf(host, '1,234')).toBeDefined();
-    expect(host.textContent).not.toMatch(/[٠-٩]/);
-  });
-});
-
-describe('the change figure on a chart', () => {
-  it('shows nothing for a change of 0', async () => {
-    const host = await render([metric('Reach', [1, 2, 3])]);
-
-    const figure = host.querySelector('figure');
-    expect(figure).not.toBeNull();
-    expect(figure!.querySelector('.text-success, .text-error')).toBeNull();
-    expect(figure!.textContent).not.toContain('%');
-  });
-
-  it.each([
-    [12.5, '.text-success', '12.5%'],
-    [-4, '.text-error', '4.0%'],
-  ])('shows a change of %d', async (change, selector, text) => {
-    const host = await render([
-      metric('Reach', [1, 2, 3], { percentageChange: change }),
-    ]);
-
-    const figure = host.querySelector('figure');
-    expect(figure).not.toBeNull();
-    expect(figure!.querySelector(selector)!.textContent).toBe(text);
-  });
-});
-
-// Above 1025px the charts sit two to a row, and a chart alone in the last row
-// spans it instead of leaving half the row empty (FR-018); a chart card has the
-// dashboard's 12px corners, as a tile has (FR-035).
-describe('the charts on a wide screen', () => {
-  const metrics = [
-    metric('Reach', [1, 2, 3]),
-    metric('Views', [1, 2, 3, 4]),
-    metric('Likes', [1, 2, 3, 4, 5]),
-  ];
-
-  it('sets the charts two to a row, and spans the row with a chart alone in it', async () => {
-    const host = await render(metrics);
-
-    const [reach, views] = Array.from(host.querySelectorAll('figure'));
-    const charts = commonBox(reach, views);
-    expect(classes(charts)).toEqual(
-      expect.arrayContaining([
-        'grid',
-        'grid-cols-2',
-        'mobile:grid-cols-1',
-        '[&>*:last-child:nth-child(odd)]:col-span-full',
-      ])
-    );
-    // the cards are the grid's own children, which the > * selector reaches
-    expect(reach.parentElement).toBe(charts);
-  });
-
-  it('rounds a chart card 12px', async () => {
-    const host = await render(metrics);
-
-    const figures = Array.from(host.querySelectorAll('figure'));
-    expect(figures).toHaveLength(3);
-    figures.forEach((figure) => {
-      expect(classes(figure)).toContain('rounded-[12px]');
-      expect(classes(figure)).not.toContain('rounded-[14px]');
+    order.slice(1).forEach((part, index) => {
+      expect(
+        order[index].compareDocumentPosition(part) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
     });
+    expect(testId(host, 'top-posts')!.getAttribute('data-channel')).toBe('ch1');
+    expect(testId(host, 'top-posts')!.getAttribute('data-date')).toBe('7');
+  });
+
+  it('shows five tiles, metrics with days first, and hides the fifth on phones', async () => {
+    const host = await render([
+      metric('Followers', [480]),
+      metric('Reach', [1, 2, 3]),
+      metric('Views', [1, 2, 3]),
+      metric('Likes', [1, 2, 3]),
+      metric('Shares', [1, 2, 3]),
+      metric('Saves', [1, 2, 3]),
+    ]);
+
+    expect(tileNames(host)).toEqual([
+      'Reach',
+      'Views',
+      'Likes',
+      'Shares',
+      'Saves',
+    ]);
+    expect(classes(tileGrid(host))).toEqual(
+      expect.arrayContaining(['grid-cols-5', 'mobile:grid-cols-2'])
+    );
+    // in the page's scrolling column a clipped grid shrinks to a line without it
+    expect(classes(tileGrid(host))).toContain('shrink-0');
+    expect(
+      tiles(host).map((tile) => classes(tile).includes('mobile:hidden'))
+    ).toEqual([false, false, false, false, true]);
+  });
+
+  it('gives an odd last tile on phones the whole row', async () => {
+    const host = await render([
+      metric('Reach', [1, 2, 3]),
+      metric('Views', [1, 2, 3]),
+      metric('Likes', [1, 2, 3]),
+    ]);
+
+    expect(classes(tiles(host)[2])).toContain('mobile:col-span-2');
+    expect(classes(tiles(host)[1])).not.toContain('mobile:col-span-2');
+  });
+
+  it('does not show a metric with no point in the period, and shows no chart with no metric that has days', async () => {
+    const host = await render([
+      metric('Reach', []),
+      metric('Followers', [480]),
+    ]);
+
+    expect(tileNames(host)).toEqual(['Followers']);
+    expect(testId(host, 'analytics-chart')).toBeNull();
+  });
+
+  it('draws the first metric with days in the chart to begin with', async () => {
+    const host = await render([
+      metric('Followers', [480]),
+      metric('Reach', [1, 2, 3]),
+      metric('Views', [4, 5, 6]),
+    ]);
+
+    expect(chartLabel(host)).toBe('Reach');
+    expect(tiles(host)[0].getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('draws the metric whose tile is chosen, and marks it', async () => {
+    const host = await render([
+      metric('Reach', [1, 2, 3]),
+      metric('Views', [4, 5, 6]),
+    ]);
+
+    await click(tiles(host)[1]);
+
+    expect(chartLabel(host)).toBe('Views');
+    expect(
+      tiles(host).map((tile) => tile.getAttribute('aria-pressed'))
+    ).toEqual(['false', 'true']);
+  });
+
+  it('makes a total with no days a tile that is not a button', async () => {
+    const host = await render([
+      metric('Reach', [1, 2, 3]),
+      metric('Followers', [480]),
+    ]);
+
+    expect(tiles(host)[0].tagName).toBe('BUTTON');
+    expect(tiles(host)[1].tagName).toBe('DIV');
+    await click(tiles(host)[1]);
+    expect(chartLabel(host)).toBe('Reach');
+  });
+
+  it('tells two metrics with the same name apart by their place', async () => {
+    const host = await render([
+      metric('Reactions', [1, 2, 3]),
+      metric('Reactions', [7, 8, 9]),
+    ]);
+    const drawn = () =>
+      JSON.parse(testId(host, 'analytics-chart')!.getAttribute('data-points')!);
+
+    expect(drawn()[0].total).toBe(1);
+    await click(tiles(host)[1]);
+
+    expect(drawn()[0].total).toBe(7);
+    expect(
+      tiles(host).map((tile) => tile.getAttribute('aria-pressed'))
+    ).toEqual(['false', 'true']);
+  });
+
+  it('hands the splits every metric worth showing', async () => {
+    const host = await render([
+      metric('Reach', [1, 2, 3]),
+      metric('Reach', []),
+      metric('Followers', [480]),
+    ]);
+
+    expect(testId(host, 'breakdowns')!.getAttribute('data-count')).toBe('2');
   });
 });
 
-// At 1025px and below (mobile:), the tiles sit two to a row and the charts
-// one to a row, under the tiles (FR-042, the AnalyticsPhone board).
-describe('the layout at 1025px and below', () => {
-  const metrics = [
-    metric('Followers', [480]),
-    metric('IMPRESSION', [0, 1234]),
+// The tiles phones don't show, and the metrics past the fifth, are More
+// numbers; a row with days charts its metric, as a tile does (point 11).
+describe('More numbers', () => {
+  const six = [
     metric('Reach', [1, 2, 3]),
-    metric('Views', [1, 2, 3, 4]),
+    metric('Views', [1, 2, 3]),
+    metric('Likes', [1, 2, 3]),
+    metric('Shares', [1, 2, 3]),
+    metric('Saves', [4, 5, 6]),
+    metric('Clicks', [7, 8, 9]),
   ];
 
-  it('sets the tiles two to a row', async () => {
-    const host = await render(metrics);
+  it('lists the fifth tile for phones only, and the metrics past it for every screen', async () => {
+    const host = await render(six);
 
-    const tiles = commonBox(
-      leaf(host, en.analytics_metric_followers)!,
-      leaf(host, en.analytics_metric_impression)!
-    );
-    expect(classes(tiles)).toContain('grid');
-    expect(classes(tiles)).toContain('mobile:grid-cols-2');
-    expect(tiles!.querySelector('figure')).toBeNull();
+    expect(moreRows(host).map((row) => row.textContent)).toEqual([
+      expect.stringContaining('Saves'),
+      expect.stringContaining('Clicks'),
+    ]);
+    expect(
+      moreRows(host).map((row) => classes(row).includes('hidden'))
+    ).toEqual([true, false]);
+    expect(classes(moreCard(host))).not.toContain('hidden');
   });
 
-  it('stacks the charts under the tiles', async () => {
-    const host = await render(metrics);
+  it('is for phones only when the fifth tile is all it holds', async () => {
+    const host = await render(six.slice(0, 5));
 
-    const [reach, views] = Array.from(host.querySelectorAll('figure'));
-    expect(views).toBeDefined();
-    const charts = commonBox(reach, views);
-    expect(classes(charts)).toContain('grid');
-    expect(classes(charts)).toContain('mobile:grid-cols-1');
-    const tile = leaf(host, en.analytics_metric_followers)!;
-    expect(charts!.contains(tile)).toBe(false);
+    expect(classes(moreCard(host))).toEqual(
+      expect.arrayContaining(['hidden', 'mobile:flex'])
+    );
+  });
+
+  it('is not drawn with four metrics or fewer', async () => {
+    const host = await render(six.slice(0, 4));
+
+    expect(moreCard(host)).toBeUndefined();
+  });
+
+  it('charts the metric of a row that has days, and marks the row', async () => {
+    const host = await render(six);
+    const row = moreRows(host)[1];
+
+    expect(row.tagName).toBe('BUTTON');
+    await click(row);
+
+    expect(chartLabel(host)).toBe('Clicks');
+    expect(row.getAttribute('aria-pressed')).toBe('true');
     expect(
-      tile.compareDocumentPosition(charts!) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
+      tiles(host).map((tile) => tile.getAttribute('aria-pressed'))
+    ).toEqual(['false', 'false', 'false', 'false', 'false']);
+  });
+
+  it('leaves a row with a total only as a plain row', async () => {
+    const host = await render([...six.slice(0, 5), metric('Followers', [480])]);
+
+    expect(moreRows(host)[1].tagName).toBe('DIV');
+  });
+
+  it("reads a row's value exactly in its title", async () => {
+    const host = await render(six);
+
+    expect(
+      moreRows(host)[1].querySelector('[title]')!.getAttribute('title')
+    ).toBe('24');
+  });
+
+  it('sizes a row that charts 44px tall on touch, with the focus ring', async () => {
+    const host = await render(six);
+
+    expect(classes(moreRows(host)[1])).toEqual(
+      expect.arrayContaining([
+        'coarse:min-h-[44px]',
+        'focus-visible:ring-2',
+        'focus-visible:ring-brand',
+      ])
+    );
   });
 });
 
@@ -569,7 +369,8 @@ describe('a channel with no data at all', () => {
     expect(host.textContent).toContain(
       'No analytics to show for this channel. If you expected to see data, try reconnecting the channel.'
     );
-    expect(host.querySelector('figure')).toBeNull();
+    expect(host.querySelector('[data-testid="analytics-chart"]')).toBeNull();
+    expect(host.querySelector('[data-testid="metric-line"]')).toBeNull();
     const buttons = host.querySelectorAll('button');
     expect(buttons).toHaveLength(1);
     await act(async () => {
@@ -637,7 +438,8 @@ describe('a failed answer', () => {
     const host = await draw();
 
     expect(request).toHaveBeenCalledWith('/analytics/ch1?date=7');
-    expect(host.querySelector('figure')).toBeNull();
+    expect(host.querySelector('[data-testid="analytics-chart"]')).toBeNull();
+    expect(host.querySelector('[data-testid="metric-line"]')).toBeNull();
     expect(host.textContent).not.toContain(
       'No analytics to show for this channel. If you expected to see data, try reconnecting the channel.'
     );
@@ -652,7 +454,9 @@ describe('a failed answer', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 
     expect(request).toHaveBeenCalledTimes(2);
-    expect(host.querySelector('figure')).not.toBeNull();
+    expect(
+      host.querySelector('[data-testid="analytics-chart"]')
+    ).not.toBeNull();
   });
 });
 
@@ -720,15 +524,11 @@ describe('switching channels and periods', () => {
     });
     await wait(0);
   };
-  // The chart's headline, or null with no chart drawn.
-  const headline = (host: Element) => {
-    const figure = host.querySelector('figure');
-    return figure
-      ? Array.from(figure.querySelectorAll('span')).find((span) =>
-          classes(span).includes('text-[26px]')
-        )!.textContent
-      : null;
-  };
+  // The first tile's number, or null with no tile drawn.
+  const headline = (host: Element) =>
+    Array.from(host.querySelectorAll('div')).find((el) =>
+      classes(el).includes('text-[26px]')
+    )?.textContent ?? null;
   // LoadingComponent's spinner.
   const spinning = (host: Element) =>
     Array.from(host.querySelectorAll('div')).some((el) =>
@@ -768,7 +568,6 @@ describe('switching channels and periods', () => {
 
     await answer(IG_30, [10, 20, 30]);
     expect(headline(host)).toBe('60');
-    expect(host.textContent).toContain('Total for the last 30 days');
   });
 
   it('fetches a channel switched back to past the interval again on mount, keeping its numbers on screen meanwhile', async () => {
@@ -789,6 +588,30 @@ describe('switching channels and periods', () => {
 
     await answer(IG, [2, 3, 4]);
     expect(headline(host)).toBe('9');
+  });
+
+  it('forgets the chosen tile when the channel or the period changes', async () => {
+    const { host, show } = page();
+    const two = [metric('Reach', [1, 2, 3]), metric('Views', [4, 5, 6])];
+    const answerTwo = async (url: string) => {
+      const [{ answer: reply }] = pending.splice(
+        pending.findIndex((request) => request.url === url),
+        1
+      );
+      await act(async () => {
+        reply(two);
+      });
+      await wait(0);
+    };
+    await show('ig');
+    await answerTwo(IG);
+    await click(host.querySelectorAll('button[aria-pressed]')[1]);
+    expect(chartLabel(host)).toBe('Views');
+
+    await show('ig', true, 30);
+    await answerTwo('/analytics/ig?date=30');
+
+    expect(chartLabel(host)).toBe('Reach');
   });
 
   it("keeps a channel's spinner when another channel's slower answer comes in, even drawn as the same component", async () => {

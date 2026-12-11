@@ -145,3 +145,46 @@ describe('CloudflareStorage.tileImage', () => {
     expect(send).not.toHaveBeenCalled();
   });
 });
+
+// /public/stream fetches only a file the storage itself holds, so a host that
+// merely starts with the bucket's host is not the bucket.
+describe('CloudflareStorage.isStoredUrl', () => {
+  const storage = new CloudflareStorage(
+    'acct',
+    'key',
+    'secret',
+    'auto',
+    'bucket',
+    'https://media.sharek.app/'
+  );
+
+  it('accepts a file under the bucket origin', () => {
+    expect(storage.isStoredUrl('https://media.sharek.app/a1b2c3.mp4')).toBe(
+      true
+    );
+  });
+
+  it.each([
+    ['a look-alike host', 'https://media.sharek.app.evil.com/a1b2c3.mp4'],
+    ['a host that continues the name', 'https://media.sharek.apps/a1b2c3.mp4'],
+    ['the bucket name as a user', 'https://media.sharek.app@evil.com/a.mp4'],
+    ['another origin', 'https://evil.com/https://media.sharek.app/a.mp4'],
+    ['the origin alone', 'https://media.sharek.app'],
+  ])('refuses %s', (_label, url) => {
+    expect(storage.isStoredUrl(url)).toBe(false);
+  });
+
+  it('refuses everything while no bucket origin is set', () => {
+    const unset = new CloudflareStorage(
+      'acct',
+      'key',
+      'secret',
+      'auto',
+      'b',
+      ''
+    );
+
+    expect(unset.isStoredUrl('/a.mp4')).toBe(false);
+    expect(unset.isStoredUrl('https://media.sharek.app/a.mp4')).toBe(false);
+  });
+});

@@ -25,6 +25,10 @@ interface VariableContextInterface {
   discordUrl: string;
   uploadDirectory: string;
   facebookPixel: string;
+  xPixel: string;
+  xPixelEvents: string;
+  linkedinPixel: string;
+  linkedinPixelEvents: string;
   telegramBotName: string;
   neynarClientId: string;
   appleClientId: string;
@@ -34,6 +38,7 @@ interface VariableContextInterface {
   language: string;
   dub: boolean;
   mediaProcessing: boolean;
+  automations?: boolean;
   sentryDsn: string;
   extensionId: string;
   googleAdsId?: string;
@@ -67,6 +72,10 @@ const VariableContext = createContext({
   isSecured: false,
   telegramBotName: '',
   facebookPixel: '',
+  xPixel: '',
+  xPixelEvents: '',
+  linkedinPixel: '',
+  linkedinPixelEvents: '',
   neynarClientId: '',
   appleClientId: '',
   disableImageCompression: false,
@@ -74,6 +83,7 @@ const VariableContext = createContext({
   language: '',
   dub: false,
   mediaProcessing: false,
+  automations: false,
   sentryDsn: '',
   extensionId: '',
   recaptchaSiteKey: '',

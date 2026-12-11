@@ -113,14 +113,13 @@ describe('BillingController, who may call each route', () => {
       policies: Reflect.getMetadata(CHECK_POLICIES_KEY, handler),
     }));
 
-  // The two with no policy: the current plan every member sees, and the sync
-  // the provider return page calls. The super-admin routes check the user
-  // inside the method instead.
+  // The one with no policy: the sync the provider return page calls. The
+  // super-admin routes check the user inside the method instead.
   const withoutPolicy = [
-    'GET /',
     'POST /sync',
     'GET /charges',
     'GET /granted-credits',
+    'GET /credits-usage',
     'POST /grant-credits',
     'POST /refund-charges',
     'POST /cancel-subscription',
@@ -133,9 +132,10 @@ describe('BillingController, who may call each route', () => {
   it('puts every other route behind the admin policy', () => {
     const guarded = routes.filter(({ key }) => !withoutPolicy.includes(key));
 
-    expect(guarded).toHaveLength(14);
+    expect(guarded).toHaveLength(15);
     expect(guarded.map(({ key }) => key)).toEqual(
       expect.arrayContaining([
+        'GET /',
         'POST /apply-discount',
         'GET /invoices',
         'GET /chatbase-refund/preview',

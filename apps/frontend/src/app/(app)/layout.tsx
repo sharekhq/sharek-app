@@ -18,8 +18,11 @@ import { isSupportConfigured } from '@gitroom/helpers/utils/is.support.configure
 import { resolveDocumentFrame } from '@gitroom/helpers/utils/resolve.document.frame';
 import { DubAnalytics } from '@gitroom/frontend/components/layout/dubAnalytics';
 import { FacebookComponent } from '@gitroom/frontend/components/layout/facebook.component';
+import { XPixelComponent } from '@gitroom/frontend/components/layout/x.pixel.component';
+import { LinkedInPixelComponent } from '@gitroom/frontend/components/layout/linkedin.pixel.component';
 import { GoogleTagManagerComponent } from '@gitroom/frontend/components/layout/gtm.component';
 import { cookies } from 'next/headers';
+import { automationsEnabled } from '@gitroom/helpers/utils/automations.enabled';
 import { cookieName } from '@gitroom/react/translation/i18n.config';
 import { HtmlComponent } from '@gitroom/frontend/components/layout/html.component';
 import Script from 'next/script';
@@ -64,7 +67,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           storageProvider={
             process.env.STORAGE_PROVIDER! as 'local' | 'cloudflare'
           }
-          environment={process.env.NODE_ENV!}
+          environment={process.env.SENTRY_ENVIRONMENT || process.env.NODE_ENV!}
           backendUrl={process.env.NEXT_PUBLIC_BACKEND_URL!}
           plontoKey={process.env.NEXT_PUBLIC_POLOTNO!}
           stripeClient={process.env.STRIPE_PUBLISHABLE_KEY!}
@@ -90,6 +93,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           // for every visitor. Off, as in the extension and provider layouts.
           dub={false}
           facebookPixel={process.env.NEXT_PUBLIC_FACEBOOK_PIXEL!}
+          xPixel={process.env.NEXT_PUBLIC_X_PIXEL || ''}
+          xPixelEvents={process.env.NEXT_PUBLIC_X_PIXEL_EVENTS || ''}
+          linkedinPixel={process.env.NEXT_PUBLIC_LINKEDIN_PIXEL || ''}
+          linkedinPixelEvents={
+            process.env.NEXT_PUBLIC_LINKEDIN_PIXEL_EVENTS || ''
+          }
           telegramBotName={process.env.TELEGRAM_BOT_NAME!}
           neynarClientId={process.env.NEYNAR_CLIENT_ID!}
           appleClientId={process.env.APPLE_CLIENT_ID!}
@@ -102,6 +111,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           googleAdsTrialTracking={process.env.NEXT_PUBLIC_TRACKING_TRIAL}
           language={language}
           recaptchaSiteKey={process.env.RECAPTCHA_SITE_KEY || ''}
+          automations={automationsEnabled()}
           mediaProcessing={
             process.env.STORAGE_PROVIDER === 'cloudflare' &&
             !!process.env.RUNPOD_API_KEY &&
@@ -112,6 +122,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             <HtmlComponent />
             <DubAnalytics />
             <FacebookComponent />
+            <XPixelComponent />
+            <LinkedInPixelComponent />
             <GoogleTagManagerComponent gtmId={process.env.NEXT_PUBLIC_GTM_ID} />
             <Plausible domain={process.env.PLAUSIBLE_DOMAIN!}>
               <PHProvider

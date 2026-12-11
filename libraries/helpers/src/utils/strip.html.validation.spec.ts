@@ -7,7 +7,7 @@
 // Every case below encodes the same invariant — a dir attribute is
 // presentational, so it must not change a byte the platform receives.
 // (branch 126-rtl-auto-direction.)
-import { stripHtmlValidation } from './strip.html.validation';
+import { convertToAscii, stripHtmlValidation } from './strip.html.validation';
 
 describe('stripHtmlValidation — a dir attribute is presentational', () => {
   // The three types whose output leaves for a platform as text. A `dir` is a
@@ -110,5 +110,66 @@ describe('stripHtmlValidation — behaviour the dir change must not disturb', ()
     expect(
       stripHtmlValidation('markdown', '<p>raw</p>', false, false, true)
     ).toBe('<p>raw</p>');
+  });
+});
+
+// An attribute value can hold < and >, which the conversion's tag patterns
+// would read as tags. A post can arrive that way through the API or an RSS feed.
+describe('stripHtmlValidation — markup inside an attribute value', () => {
+  it.each(['markdown', 'normal', 'none'] as const)(
+    'type=%s leaves no part of an attribute in the text',
+    (type) => {
+      expect(
+        stripHtmlValidation(type, '<p title="<b>leak</b>">Hi</p>')
+      ).not.toContain('leak');
+    }
+  );
+
+  it('keeps the link text of a link whose title holds a tag', () => {
+    expect(
+      stripHtmlValidation(
+        'markdown',
+        '<a href="https://sharek.app" title="<i>leak</i>">Link</a>'
+      )
+    ).toBe('[Link](https://sharek.app)');
+  });
+
+  it('keeps the attribute whole where the output is markup', () => {
+    expect(
+      stripHtmlValidation('html', '<p title="<b>leak</b>">Hi</p>')
+    ).toContain('title="<b>leak</b>"');
+  });
+
+  it('answers at once when an attribute holds thousands of list tags', () => {
+    const hostile = `<p title="${'<li>'.repeat(4000)}">x</p>`;
+
+    const start = Date.now();
+    stripHtmlValidation('markdown', hostile);
+
+    expect(Date.now() - start).toBeLessThan(500);
+  });
+});
+
+// A bold or underlined link keeps its address: converting it to styled letters
+// would make it plain text that no platform opens.
+describe('convertToAscii — a link keeps its address', () => {
+  it.each([
+    'https://a.com/x?a=1&b=2.',
+    'https://a.com/x?a=1&amp;b=2',
+    'https://en.wikipedia.org/wiki/Foo_(bar).',
+    'https://a.com/x,',
+    'https://a.com/ويكي/صفحة،',
+    'https://a.com/x؟',
+    'bit.ly/abc،',
+  ])('keeps %s as it is inside bold text', (link) => {
+    expect(convertToAscii(`<strong>${link}</strong>`)).toBe(
+      `<strong>${link}</strong>`
+    );
+  });
+
+  it('converts the words around the link and not the link', () => {
+    const out = convertToAscii('<u>see https://a.com/x؟</u>');
+    expect(out).toContain(' https://a.com/x؟</u>');
+    expect(out).not.toContain('see');
   });
 });

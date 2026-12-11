@@ -389,3 +389,29 @@ describe('provider lookup declarations', () => {
     );
   });
 });
+
+// The automations list follows the same allow-list as the add-channel screen.
+describe('IntegrationManager.getAllAutomations', () => {
+  const automationIdentifiers = () =>
+    new IntegrationManager().getAllAutomations().map((p) => p.identifier);
+
+  it('lists every provider with actions when the allow-list is unset', async () => {
+    const identifiers = await withEnv(
+      { SHAREK_LISTED_PROVIDERS: undefined, HIDDEN_PROVIDERS: undefined },
+      async () => automationIdentifiers()
+    );
+
+    expect(identifiers).toEqual(
+      expect.arrayContaining(['facebook', 'instagram', 'instagram-standalone'])
+    );
+  });
+
+  it('keeps only the allow-listed providers', async () => {
+    const identifiers = await withEnv(
+      { SHAREK_LISTED_PROVIDERS: 'facebook,x', HIDDEN_PROVIDERS: undefined },
+      async () => automationIdentifiers()
+    );
+
+    expect(identifiers).toEqual(['facebook']);
+  });
+});
