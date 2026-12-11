@@ -300,6 +300,12 @@ const EXEMPT: readonly Exemption[] = [
     reason: "A link's rel value, not text anyone reads.",
   },
   {
+    file: 'components/launches/statistics.tsx',
+    text: 'Failed to load statistics',
+    reason:
+      "Thrown, never rendered: the loader's Error becomes SWR's `error`, and StatisticsModal only reads that there is one, then shows its own translated sentence.",
+  },
+  {
     file: 'components/brands/use.brands.tsx',
     text: 'Failed to load brands',
     reason:

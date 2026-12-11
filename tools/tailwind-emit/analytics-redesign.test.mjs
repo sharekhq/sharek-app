@@ -26,7 +26,9 @@ const FILES = [
   'analytics.top.posts.tsx',
   'render.analytics.tsx',
   'platform.analytics.tsx',
-].map((file) => join(ANALYTICS, file));
+]
+  .map((file) => join(ANALYTICS, file))
+  .concat(join(SRC, 'components/launches/statistics.tsx'));
 
 // The class names a file writes: the words of its quoted strings that carry a
 // variant, an arbitrary value or a colour. Keys, texts and addresses don't.
@@ -47,7 +49,11 @@ const classNames = (file) => [
   ),
 ];
 
-const escape = (name) => name.replace(/[^\w-]/g, (c) => `\\${c}`);
+// Tailwind writes a comma inside brackets as its code point, `\2c `
+const escape = (name) =>
+  name
+    .replace(/[^\w,-]/g, (c) => `\\${c}`)
+    .replace(/,/g, '\\2c ');
 
 describe('the classes are emitted', () => {
   for (const file of FILES) {

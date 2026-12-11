@@ -361,11 +361,14 @@ describe('AnalyticsChart', () => {
   });
 
   it('draws a flat line at 0 for a metric whose days are all 0', async () => {
-    await mount(days([0, 0, 0, 0]));
+    const host = await mount(days([0, 0, 0, 0]));
     const { config } = drawn();
 
     expect(config.data.datasets[0].data).toEqual([0, 0, 0, 0]);
     expect(config.options.scales.y.min).toBe(0);
+    // no day stands out, so none is named
+    expect(host.textContent).toContain('Average 0');
+    expect(host.textContent).not.toContain('Highest');
   });
 
   it.each([

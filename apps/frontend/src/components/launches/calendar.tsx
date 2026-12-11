@@ -297,14 +297,14 @@ export const usePostActions = (
   );
 
   const openStatistics = useCallback(
-    (id: string) => () => {
+    (post: CalendarPost) => () => {
       modal.openModal({
         title: t('statistics', 'Statistics'),
         closeOnClickOutside: true,
         closeOnEscape: true,
         withCloseButton: true,
-        children: <StatisticsModal postId={id} />,
-        size: '80%',
+        children: <StatisticsModal postId={post.id} post={post} />,
+        size: '760px',
       });
     },
     [modal, t]
@@ -821,7 +821,7 @@ export const ListView = () => {
                   isBeforeNow={false}
                   date={fromUtc(post.publishDate)}
                   state={post.state}
-                  statistics={openStatistics(post.id)}
+                  statistics={openStatistics(post)}
                   missingRelease={openMissingRelease(post.id)}
                   openPost={openPost(post)}
                   editPost={editPost(post, false)}
@@ -1167,7 +1167,7 @@ export const CalendarColumn: FC<{
                   isBeforeNow={isBeforeNow}
                   date={getDate}
                   state={post.state}
-                  statistics={openStatistics(post.id)}
+                  statistics={openStatistics(post)}
                   missingRelease={openMissingRelease(post.id)}
                   openPost={openPost(post)}
                   editPost={editPost(post, false)}

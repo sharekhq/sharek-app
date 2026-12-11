@@ -115,7 +115,7 @@ const SearchResult: FC<{
     duplicatePost: editPost(post, true),
     copyDebugJson: user?.isSuperAdmin ? copyDebugJson(post) : undefined,
     deletePost: deletePost(post),
-    statistics: openStatistics(post.id),
+    statistics: openStatistics(post),
     missingRelease: openMissingRelease(post.id),
     openPost: openPost(post),
   });

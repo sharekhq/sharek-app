@@ -294,12 +294,14 @@ export const AnalyticsChart: FC<{
                 : average
             )}
           </span>
-          <span>
-            {t('analytics_highest_on', 'Highest {{value}} on {{date}}', {
-              value: exact(points[highest].value),
-              date: format.dates[highest],
-            })}
-          </span>
+          {points[highest].value > 0 && (
+            <span>
+              {t('analytics_highest_on', 'Highest {{value}} on {{date}}', {
+                value: exact(points[highest].value),
+                date: format.dates[highest],
+              })}
+            </span>
+          )}
         </span>
       </figcaption>
       <div className={clsx('relative', size)} dir="ltr">
