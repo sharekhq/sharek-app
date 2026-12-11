@@ -208,6 +208,18 @@ describe('the search dialog: the field and the filters', () => {
     expect(input.getAttribute('aria-label')).toBeTruthy();
   });
 
+  // The browser's clear button sits at the end of the typed text's direction,
+  // the icon at the start of the page's: Latin letters on an Arabic page put
+  // them on the same side, so both sides keep the icon's room
+  it('keeps the clear button off the icon on either side', () => {
+    const names = field(mount()).className.split(' ');
+
+    expect(names).toContain('px-[38px]');
+    expect(names.filter((name) => /^p[se]-/.test(name))).toEqual([]);
+    // empty, the placeholder follows the page
+    expect(names).toContain('placeholder-shown:[direction:inherit]');
+  });
+
   it('lists the calendar channels as name and platform', () => {
     const options = Array.from(select(mount()).options).map(
       (o) => o.textContent
@@ -360,6 +372,19 @@ describe('the search dialog: the results', () => {
     expect(items[0].textContent).toContain('2099');
     expect(items[1].textContent).not.toContain(String(dayjs().year()));
     expect(items[0].querySelectorAll('bdi').length).toBeGreaterThan(0);
+  });
+
+  // the ! of a failed post, its ring and the origin badge sit up to 6px outside
+  // the card, and the box that scrolls the results cut them
+  it('leaves room around the cards for what hangs outside them', async () => {
+    answerFor = () => answer(page([post('a', { state: 'ERROR' })]));
+    const host = mount();
+
+    await search(host, 'post');
+
+    const box = host.querySelector('ul')!.parentElement!.className.split(' ');
+    expect(box).toContain('overflow-auto');
+    expect(box).toEqual(expect.arrayContaining(['p-[8px]', '-m-[8px]']));
   });
 
   it('does not grey a past post', async () => {

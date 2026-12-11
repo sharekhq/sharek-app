@@ -103,6 +103,10 @@ export const AnalyticsChart: FC<{
   const average = points.length
     ? points.reduce((all, point) => all + point.value, 0) / points.length
     : 0;
+  // whole counts average to a whole number, except a small one, which reads as
+  // the tile above the chart writes it: 0.1 a day isn't 0
+  const counts = whole && !metric.ratio && !metric.average;
+  const small = counts && Math.abs(average) < 10;
   const highest = points.reduce(
     (best, point, index) => (point.value > points[best].value ? index : best),
     0
@@ -292,11 +296,9 @@ export const AnalyticsChart: FC<{
           <span className="inline-flex items-center gap-[6px]">
             <span className="w-[14px] h-[2px] bg-muted" aria-hidden="true" />
             {t('analytics_average', 'Average')}{' '}
-            {exact(
-              whole && !metric.ratio && !metric.average
-                ? Math.round(average)
-                : average
-            )}
+            {small
+              ? formatMetric(average, metric, true, true)
+              : exact(counts ? Math.round(average) : average)}
           </span>
           {points.some((point) => point.value < points[highest].value) && (
             <span>

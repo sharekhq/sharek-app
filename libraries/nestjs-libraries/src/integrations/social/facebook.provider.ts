@@ -1302,7 +1302,8 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
           d.name === 'page_total_media_view_unique' ? 'average' : 'sum',
         data: d?.values?.map((v: any) => ({
           total: sumValue(v.value),
-          date: dayjs(v.end_time).format('YYYY-MM-DD'),
+          // end_time is the midnight the day ends at, already the next date
+          date: dayjs(v.end_time).subtract(1, 'day').format('YYYY-MM-DD'),
         })),
       })) || []
     );

@@ -46,8 +46,9 @@ export interface PostActionsMenuHandle {
 // it, hung from the box `ref` is on: a press outside that box and the list
 // (`panelRef`) closes it. PostActionsMenu's list renders in the box, the brand
 // list's into the body (brands/brand.menu.tsx), and either is the box's own.
-// `show` is where the list sits while it is open, from `below()`.
-export const useHangingPanel = () => {
+// `show` is where the list sits while it is open, from `below()`. It hangs from
+// the box's start edge, or with `fromEnd` from its end.
+export const useHangingPanel = (fromEnd = false) => {
   const [show, setShow] = useState<false | { x: number; y: number }>(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -72,7 +73,7 @@ export const useHangingPanel = () => {
     const rtl =
       getComputedStyle(document.documentElement).direction === 'rtl';
 
-    let x = rtl ? trigger.right - panel.width : trigger.left;
+    let x = rtl === fromEnd ? trigger.left : trigger.right - panel.width;
     x = Math.max(padding, Math.min(x, window.innerWidth - panel.width - padding));
     // Where the list doesn't fit below the post it opens above it, never over
     // it: a finger holding a month chip is still on the chip, and lit the item
@@ -89,7 +90,7 @@ export const useHangingPanel = () => {
     if (Math.abs(show.x - x) > 1 || Math.abs(show.y - y) > 1) {
       setShow({ x, y });
     }
-  }, [show, ref]);
+  }, [show, ref, fromEnd]);
 
   // A fixed panel does not travel with the card, and the calendar grid scrolls
   // (calendar.tsx:358). Closing is the honest answer to that. A scroll inside
@@ -165,7 +166,11 @@ export const PostActionsMenu = forwardRef<
   }
 >(function PostActionsMenu(props, handle) {
   const { actions, label, held, trigger, triggerClassName } = props;
-  const { ref, panelRef, show, setShow, below } = useHangingPanel();
+  // The strip is as wide as its card and its ⋯ sits at its end, so that is
+  // where its list hangs: a card in the list view is as wide as the page.
+  const { ref, panelRef, show, setShow, below } = useHangingPanel(
+    !held && !trigger
+  );
 
   const open = useCallback(() => {
     setShow((current) => (current ? false : below()));

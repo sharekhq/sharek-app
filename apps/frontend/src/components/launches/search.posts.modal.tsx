@@ -233,6 +233,9 @@ const SearchPostsContent: FC<{ close: () => void }> = ({ close }) => {
         <span className="absolute start-[12px] top-1/2 -translate-y-1/2 text-muted pointer-events-none">
           <SearchIcon size={18} />
         </span>
+        {/* the same room on both sides: the browser's clear button sits at the
+            end of the typed text, which Latin letters on an Arabic page put on
+            the icon's side */}
         <input
           ref={input}
           type="search"
@@ -242,7 +245,7 @@ const SearchPostsContent: FC<{ close: () => void }> = ({ close }) => {
           onChange={(e) => setKeywords(e.target.value)}
           aria-label={t('search_posts_placeholder', 'Search your posts')}
           placeholder={t('search_posts_placeholder', 'Search your posts')}
-          className="w-full h-[44px] ps-[38px] pe-[12px] rounded-[8px] bg-newBgColorInner border border-line text-[16px] text-ink placeholder:text-muted outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="w-full h-[44px] px-[38px] rounded-[8px] bg-newBgColorInner border border-line text-[16px] text-ink placeholder:text-muted outline-none placeholder-shown:[direction:inherit] focus-visible:ring-2 focus-visible:ring-brand"
         />
       </div>
       <div className="grid grid-cols-[1fr_160px_160px] mobile:grid-cols-2 gap-[10px] items-end">
@@ -284,7 +287,9 @@ const SearchPostsContent: FC<{ close: () => void }> = ({ close }) => {
           />
         </label>
       </div>
-      <div className="flex flex-col gap-[10px] min-h-[200px] max-h-[60vh] overflow-auto">
+      {/* it clips what it scrolls: the padding leaves room for a card's ring,
+          its ! and its badge, which hang outside the card */}
+      <div className="flex flex-col gap-[10px] min-h-[200px] max-h-[60vh] overflow-auto p-[8px] -m-[8px]">
         {!!posts.length && (
           <ul className="flex flex-col gap-[10px] p-0 m-0">
             {posts.map((post) => (

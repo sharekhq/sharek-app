@@ -86,7 +86,8 @@ const percent = (value: number) =>
     maximumFractionDigits: 2,
   }).format(value)}%`;
 
-// 284K in tiles and lists, the exact value in titles and tooltips. `marked`
+// 284K in tiles and lists, the exact value in titles and tooltips. A short
+// value under 0.1 keeps a second decimal: 0.02 a day isn't 0. `marked`
 // is for a string that goes where no element can isolate it (a title, the
 // canvas, a translated sentence): in Arabic a percentage or a duration then
 // carries U+200E. In JSX use MetricValue.
@@ -108,7 +109,10 @@ export const formatMetric = (
     return new Intl.NumberFormat(
       pageLocale(),
       compact
-        ? { notation: 'compact', maximumFractionDigits: 1 }
+        ? {
+            notation: 'compact',
+            maximumFractionDigits: Math.abs(value) < 0.1 ? 2 : 1,
+          }
         : { maximumFractionDigits: 2 }
     ).format(value || 0);
   }
@@ -215,42 +219,54 @@ const Change: FC<{ metric: AnalyticsMetric }> = ({ metric }) => {
   }
 
   const size = Math.abs(change.percent);
+  // a change that reads 0.0% went neither way
+  const flat = size.toFixed(1) === '0.0';
+  const before = formatMetric(
+    Number(metric.previous.total),
+    metric,
+    true,
+    true
+  );
   return (
     <>
       <span
         className={clsx(
           'inline-flex items-center gap-[2px] font-[600] whitespace-nowrap shrink-0',
-          change.good ? 'text-success' : 'text-error'
+          !flat && (change.good ? 'text-success' : 'text-error')
         )}
       >
-        <svg
-          width="10"
-          height="10"
-          viewBox="0 0 12 12"
-          fill="currentColor"
-          aria-hidden="true"
-          className={change.percent < 0 ? 'rotate-180' : ''}
-        >
-          <path d="M6 2.5L10 7.5H2L6 2.5Z" />
-        </svg>
-        <span className="sr-only">
-          {change.percent < 0
-            ? t('analytics_change_less', 'less')
-            : t('analytics_change_more', 'more')}
-        </span>
+        {!flat && (
+          <>
+            <svg
+              width="10"
+              height="10"
+              viewBox="0 0 12 12"
+              fill="currentColor"
+              aria-hidden="true"
+              className={change.percent < 0 ? 'rotate-180' : ''}
+            >
+              <path d="M6 2.5L10 7.5H2L6 2.5Z" />
+            </svg>
+            <span className="sr-only">
+              {change.percent < 0
+                ? t('analytics_change_less', 'less')
+                : t('analytics_change_more', 'more')}
+            </span>
+          </>
+        )}
         <bdi dir="ltr">{size >= 1000 ? '>999' : size.toFixed(1)}%</bdi>
       </span>
       <span
         className="truncate"
         title={`${metric.previous.from} - ${metric.previous.to}`}
       >
+        {/* the change takes the place of "Average per day", so a count that
+            is a day's average says so here */}
         {t('analytics_vs_previous', 'vs. {{value}}', {
-          value: formatMetric(
-            Number(metric.previous.total),
-            metric,
-            true,
-            true
-          ),
+          value:
+            metric.aggregation === 'average' && !isIsolated(metric)
+              ? t('analytics_per_day', '{{value}} per day', { value: before })
+              : before,
         })}
       </span>
     </>
@@ -313,10 +329,11 @@ export const MetricTile: FC<{
   const pressable = Boolean(onClick) && isSeries(metric);
   const className = clsx(
     extraClassName,
-    'relative flex flex-col gap-[2px] px-[16px] py-[14px] mobile:px-[12px] mobile:py-[12px] min-w-0 text-start bg-surface',
+    'relative flex flex-col gap-[2px] px-[16px] py-[14px] mobile:px-[12px] mobile:py-[12px] min-w-0 text-start',
+    // one or the other: with both, the later one in the built CSS wins
+    selected ? 'bg-panel' : 'bg-surface',
     pressable &&
-      'cursor-pointer hover:bg-panel focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand',
-    selected && 'bg-panel'
+      'cursor-pointer hover:bg-panel focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand'
   );
 
   const content = (
