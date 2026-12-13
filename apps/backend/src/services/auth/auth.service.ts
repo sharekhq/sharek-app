@@ -10,7 +10,10 @@ import dayjs from 'dayjs';
 import { ForgotReturnPasswordDto } from '@gitroom/nestjs-libraries/dtos/auth/forgot-return.password.dto';
 import { EmailService } from '@gitroom/nestjs-libraries/services/email.service';
 import { NewsletterService } from '@gitroom/nestjs-libraries/newsletter/newsletter.service';
-import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
+import {
+  TrackService,
+  accountPerson,
+} from '@gitroom/nestjs-libraries/track/track.service';
 import {
   pickAttribution,
   toInitialPersonProperties,
@@ -78,6 +81,10 @@ export class AuthService {
           organization_id: create.id,
           $set_once: toInitialPersonProperties(pickAttribution(body)),
         });
+        this._trackService.setPerson(
+          create.users[0].user.id,
+          accountPerson(create.users[0].user)
+        );
 
         this._attributionService
           .lead(create.users[0].user, body.attribution)
@@ -240,6 +247,10 @@ export class AuthService {
       organization_id: create.id,
       $set_once: toInitialPersonProperties(pickAttribution(body)),
     });
+    this._trackService.setPerson(
+      create.users[0].user.id,
+      accountPerson(create.users[0].user)
+    );
 
     this._track('register', providerUser.email, body.datafast_visitor_id).catch(
       (err) => {}

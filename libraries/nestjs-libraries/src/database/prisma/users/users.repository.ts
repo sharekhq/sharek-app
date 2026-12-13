@@ -11,6 +11,8 @@ import { EmailNotificationsDto } from '@gitroom/nestjs-libraries/dtos/users/emai
 import { TimezoneDto } from '@gitroom/nestjs-libraries/dtos/users/timezone.dto';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 
+export const ANALYTICS_PEOPLE_PAGE = 100;
+
 @Injectable()
 export class UsersRepository {
   constructor(
@@ -108,6 +110,22 @@ export class UsersRepository {
       where: {
         id,
         deletedAt: null,
+      },
+    });
+  }
+
+  // Deleted accounts are read on purpose: the backfill clears their person.
+  getAnalyticsPeoplePage(cursor?: string) {
+    return this._user.model.user.findMany({
+      orderBy: { id: 'asc' },
+      take: ANALYTICS_PEOPLE_PAGE,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        createdAt: true,
+        deletedAt: true,
       },
     });
   }
@@ -221,6 +239,7 @@ export class UsersRepository {
         pictureId: null,
         deletedAt: new Date(),
       },
+      select: { id: true },
     });
   }
 

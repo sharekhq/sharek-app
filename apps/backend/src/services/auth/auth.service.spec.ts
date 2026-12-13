@@ -42,7 +42,10 @@ import { AuthService } from './auth.service';
 import { AuthService as AuthChecker } from '@gitroom/helpers/auth/auth.service';
 import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
 import { LoginUserDto } from '@gitroom/nestjs-libraries/dtos/auth/login.user.dto';
-import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
+import {
+  TrackService,
+  accountPerson,
+} from '@gitroom/nestjs-libraries/track/track.service';
 import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/users.service';
 import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
 import { EmailService } from '@gitroom/nestjs-libraries/services/email.service';
@@ -52,7 +55,13 @@ import { AttributionService } from '@gitroom/nestjs-libraries/services/attributi
 
 const IP = '203.0.113.7';
 const AGENT = 'Mozilla/5.0';
-const USER = { id: 'user-1', email: 'a@b.c', name: 'A' };
+const USER = {
+  id: 'user-1',
+  email: 'a@b.c',
+  // User.name is nullable: a provider sign-up creates the row without one
+  name: 'A' as string | null,
+  createdAt: new Date('2026-01-01T00:00:00Z'),
+};
 const PASSWORD = 'secret-password';
 
 const makeService = () => {
@@ -204,7 +213,7 @@ describe('AuthService sign-up events', () => {
       AGENT
     );
 
-    expect(mockCapture).toHaveBeenCalledTimes(1);
+    expect(mockCapture).toHaveBeenCalledTimes(2);
     expect(mockCapture).toHaveBeenCalledWith({
       distinctId: 'user-1',
       event: 'signed_up',
@@ -217,7 +226,7 @@ describe('AuthService sign-up events', () => {
         },
       },
     });
-    expect(order).toEqual(['db', 'capture']);
+    expect(order).toEqual(['db', 'capture', 'capture']);
     expect(result).toEqual({ addedOrg: false, jwt: expect.any(String) });
   });
 
@@ -231,7 +240,7 @@ describe('AuthService sign-up events', () => {
       AGENT
     );
 
-    expect(mockCapture).toHaveBeenCalledTimes(1);
+    expect(mockCapture).toHaveBeenCalledTimes(2);
     expect(mockCapture).toHaveBeenCalledWith({
       distinctId: 'user-1',
       event: 'signed_up',
@@ -241,7 +250,7 @@ describe('AuthService sign-up events', () => {
         $set_once: { $initial_utm_source: 'google', $initial_gclid: 'g-1' },
       },
     });
-    expect(order).toEqual(['db', 'capture']);
+    expect(order).toEqual(['db', 'capture', 'capture']);
   });
 
   it('records nothing when a provider signs in an existing account', async () => {
@@ -340,6 +349,87 @@ describe('AuthService sign-up events', () => {
       IP,
       AGENT
     );
+  });
+});
+
+// The new person gets its email and creation date on the same request that
+// created the account, after signed_up. Nothing waits for PostHog.
+describe('AuthService sign-up person values', () => {
+  const setEvents = () =>
+    mockCapture.mock.calls.filter(([event]) => event.event === '$set');
+
+  it('sends the email sign-up person its email, name and creation date after signed_up', async () => {
+    const { service } = makeService();
+
+    await service.routeAuth(Provider.LOCAL, emailBody(), IP, AGENT);
+
+    expect(mockCapture.mock.calls.map(([event]) => event.event)).toEqual([
+      'signed_up',
+      '$set',
+    ]);
+    expect(setEvents()[0][0]).toEqual({
+      distinctId: 'user-1',
+      event: '$set',
+      properties: accountPerson(USER),
+    });
+  });
+
+  it('sends the provider sign-up person its email and creation date, with no name key', async () => {
+    const { service, organizations } = makeService();
+    const unnamed: typeof USER = { ...USER, name: null };
+    organizations.createOrgAndUser.mockResolvedValue({
+      id: 'org-1',
+      users: [{ user: unnamed }],
+    });
+
+    await service.routeAuth(Provider.GOOGLE, providerBody(), IP, AGENT);
+
+    expect(mockCapture.mock.calls.map(([event]) => event.event)).toEqual([
+      'signed_up',
+      '$set',
+    ]);
+    expect(setEvents()[0][0]).toEqual({
+      distinctId: 'user-1',
+      event: '$set',
+      properties: accountPerson(unnamed),
+    });
+    expect(setEvents()[0][0].properties.$set).not.toHaveProperty('name');
+  });
+
+  it.each([
+    ['an email', () => emailBody()],
+    ['a provider', () => providerBody()],
+  ])('sends nothing when %s account cannot be created', async (_, body) => {
+    const { service, organizations } = makeService();
+    organizations.createOrgAndUser.mockRejectedValue(new Error('db down'));
+    const posted = body();
+
+    await expect(
+      service.routeAuth(posted.provider, posted, IP, AGENT)
+    ).rejects.toThrow('db down');
+    expect(setEvents()).toHaveLength(0);
+  });
+
+  it.each([
+    [
+      'the PostHog client throws',
+      () =>
+        mockCapture.mockImplementation(() => {
+          throw new Error('boom');
+        }),
+    ],
+    [
+      'the PostHog client never settles',
+      () => mockCapture.mockImplementation(() => new Promise(() => undefined)),
+    ],
+  ])('both sign-ups return what they do today when %s', async (_, arrange) => {
+    for (const flow of [flows[0], flows[1]]) {
+      const recorded = await run(flow[1]);
+      const failing = await run(flow[1], arrange);
+
+      expect(failing.result).toEqual(recorded.result);
+      expect(failing.calls).toEqual(recorded.calls);
+    }
   });
 });
 
