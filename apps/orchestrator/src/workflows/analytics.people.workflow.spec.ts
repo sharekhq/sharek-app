@@ -28,9 +28,8 @@ describe('analyticsPeopleWorkflow', () => {
     expect(mockSync).toHaveBeenCalledWith();
   });
 
-  it('is exported by workflows/index.ts, which the worker registers', () => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const workflows = require('@gitroom/orchestrator/workflows/index');
+  it('is exported by workflows/index.ts, which the worker registers', async () => {
+    const workflows = await import('@gitroom/orchestrator/workflows/index');
     expect(typeof workflows.analyticsPeopleWorkflow).toBe('function');
   });
 });
