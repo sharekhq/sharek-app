@@ -50,6 +50,13 @@ describe('the PostHog relay in the container nginx', () => {
     expect(body).toMatch(/proxy_ssl_server_name on;/);
   });
 
+  it('verifies the upstream certificate against the image CA bundle', () => {
+    expect(body).toMatch(/proxy_ssl_verify on;/);
+    expect(body).toMatch(
+      /proxy_ssl_trusted_certificate \/etc\/ssl\/certs\/ca-certificates\.crt;/
+    );
+  });
+
   it('sends exactly Host, Content-Type, User-Agent and X-Forwarded-For', () => {
     const names = [...body.matchAll(/proxy_set_header (\S+)/g)].map(
       ([, name]) => name
