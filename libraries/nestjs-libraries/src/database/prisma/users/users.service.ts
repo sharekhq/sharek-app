@@ -207,7 +207,7 @@ export class UsersService {
             user.id,
             deletedAccountPerson
           );
-          ok ? counts.cleared++ : counts.failed++;
+          counts[ok ? 'cleared' : 'failed']++;
         } else if (!user.email) {
           counts.skipped++;
         } else {
@@ -215,7 +215,7 @@ export class UsersService {
             user.id,
             accountPerson(user)
           );
-          ok ? counts.identified++ : counts.failed++;
+          counts[ok ? 'identified' : 'failed']++;
         }
       }
       cursor =
