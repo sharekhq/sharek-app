@@ -15,11 +15,35 @@ export type LifecycleEvent =
   | 'payment_succeeded'
   | 'subscription_cancelled';
 
+export type PersonProperties = {
+  $set?: Record<string, unknown>;
+  $set_once?: Record<string, unknown>;
+  $unset?: string[];
+};
+
+// The person values every account carries in PostHog.
+export const accountPerson = (user: {
+  email: string;
+  name?: string | null;
+  createdAt: Date;
+}): PersonProperties => ({
+  $set: { email: user.email, ...(user.name ? { name: user.name } : {}) },
+  $set_once: { account_created_at: user.createdAt.toISOString() },
+});
+
+// What a deleted account keeps in PostHog: its events, under the anonymous id.
+export const deletedAccountPerson: PersonProperties = {
+  $unset: ['email', 'name'],
+};
+
 @Injectable()
 export class TrackService {
   // Built on first use rather than at module scope, so the PostHog variables
   // are read when an event is sent.
   private _posthog?: PostHog;
+  // posthog-node reports a failed send only through its 'error' event, so the
+  // listener counts them for setPersonImmediate.
+  private _failedSends = 0;
 
   constructor(private _pixelProviderManager: PixelProviderManager) {}
 
@@ -87,6 +111,23 @@ export class TrackService {
     }
   }
 
+  // The client capture() builds on first use, shared by every send;
+  // undefined while PostHog is not configured.
+  private _client(): PostHog | undefined {
+    const key = process.env.NEXT_PUBLIC_POSTHOG_KEY;
+    const host = process.env.NEXT_PUBLIC_POSTHOG_HOST;
+    if (!key || !host) {
+      return undefined;
+    }
+    if (!this._posthog) {
+      this._posthog = new PostHog(key, { host, flushAt: 1 });
+      this._posthog.on('error', () => {
+        this._failedSends++;
+      });
+    }
+    return this._posthog;
+  }
+
   // Records a lifecycle event in PostHog. Never throws and returns nothing to
   // await: callers make it the step after their database call.
   capture(
@@ -94,17 +135,40 @@ export class TrackService {
     event: LifecycleEvent,
     properties: Record<string, unknown> = {}
   ): void {
-    const key = process.env.NEXT_PUBLIC_POSTHOG_KEY;
-    const host = process.env.NEXT_PUBLIC_POSTHOG_HOST;
-    if (!key || !host) {
-      return;
-    }
     try {
-      if (!this._posthog) {
-        this._posthog = new PostHog(key, { host, flushAt: 1 });
-        this._posthog.on('error', () => {});
-      }
-      this._posthog.capture({ distinctId, event, properties });
+      this._client()?.capture({ distinctId, event, properties });
     } catch {}
+  }
+
+  // Sets or removes person properties, queued like capture(). Never throws.
+  setPerson(distinctId: string, properties: PersonProperties): void {
+    try {
+      this._client()?.capture({ distinctId, event: '$set', properties });
+    } catch {}
+  }
+
+  // The same, sent now and awaited, for the backfill. Resolves true when
+  // PostHog answered, false when it is not configured or the send failed.
+  // Never rejects. Callers await one call at a time, so a failure counted
+  // meanwhile is this call's own.
+  async setPersonImmediate(
+    distinctId: string,
+    properties: PersonProperties
+  ): Promise<boolean> {
+    try {
+      const client = this._client();
+      if (!client) {
+        return false;
+      }
+      const failedBefore = this._failedSends;
+      await client.captureImmediate({
+        distinctId,
+        event: '$set',
+        properties,
+      });
+      return this._failedSends === failedBefore;
+    } catch {
+      return false;
+    }
   }
 }

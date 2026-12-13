@@ -2,6 +2,7 @@
 // choose what the client does.
 const mockPostHogConstructor = jest.fn();
 const mockCapture = jest.fn();
+const mockCaptureImmediate = jest.fn();
 const mockOn = jest.fn();
 jest.mock('posthog-node', () => ({
   PostHog: class {
@@ -9,11 +10,16 @@ jest.mock('posthog-node', () => ({
       mockPostHogConstructor(...args);
     }
     capture = mockCapture;
+    captureImmediate = mockCaptureImmediate;
     on = mockOn;
   },
 }));
 
-import { TrackService } from './track.service';
+import {
+  TrackService,
+  accountPerson,
+  deletedAccountPerson,
+} from './track.service';
 import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
 
 import { FacebookPixelProvider } from '@gitroom/nestjs-libraries/track/providers/facebook.pixel.provider';
@@ -137,6 +143,149 @@ describe('TrackService.capture', () => {
     const result: unknown = makeService().capture('user-1', 'signed_up');
 
     expect(result).toBeUndefined();
+  });
+});
+
+describe('TrackService.setPerson', () => {
+  const properties = { $set: { email: 'a@b.c' } };
+
+  it('sends the $set event through the queue', () => {
+    makeService().setPerson('u1', properties);
+
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: 'u1',
+      event: '$set',
+      properties,
+    });
+  });
+
+  it('builds no client and sends nothing while PostHog is unset', () => {
+    delete process.env.NEXT_PUBLIC_POSTHOG_KEY;
+
+    makeService().setPerson('u1', properties);
+
+    expect(mockPostHogConstructor).not.toHaveBeenCalled();
+    expect(mockCapture).not.toHaveBeenCalled();
+  });
+
+  it('keeps a client that throws from reaching the caller', () => {
+    mockCapture.mockImplementation(() => {
+      throw new Error('boom');
+    });
+
+    expect(makeService().setPerson('u1', properties)).toBeUndefined();
+  });
+});
+
+describe('TrackService.setPersonImmediate', () => {
+  const properties = { $unset: ['email'] };
+  const failSend = () => {
+    const [, listener] = mockOn.mock.calls[0];
+    listener(new Error('ECONNREFUSED'));
+  };
+
+  it('sends the $set event now and resolves true when it was answered', async () => {
+    mockCaptureImmediate.mockResolvedValue(undefined);
+
+    await expect(makeService().setPersonImmediate('u1', properties)).resolves.toBe(
+      true
+    );
+    expect(mockCaptureImmediate).toHaveBeenCalledWith({
+      distinctId: 'u1',
+      event: '$set',
+      properties,
+    });
+  });
+
+  it('resolves false when the client reports an error during the call, then true again', async () => {
+    const track = makeService();
+    mockCaptureImmediate.mockImplementationOnce(async () => failSend());
+    mockCaptureImmediate.mockResolvedValueOnce(undefined);
+
+    await expect(track.setPersonImmediate('u1', properties)).resolves.toBe(false);
+    await expect(track.setPersonImmediate('u1', properties)).resolves.toBe(true);
+  });
+
+  it('resolves false while PostHog is unset, without building a client', async () => {
+    delete process.env.NEXT_PUBLIC_POSTHOG_HOST;
+
+    await expect(makeService().setPersonImmediate('u1', properties)).resolves.toBe(
+      false
+    );
+    expect(mockPostHogConstructor).not.toHaveBeenCalled();
+  });
+
+  it('resolves false when the send throws or rejects', async () => {
+    const track = makeService();
+    mockCaptureImmediate.mockImplementationOnce(() => {
+      throw new Error('boom');
+    });
+    mockCaptureImmediate.mockRejectedValueOnce(new Error('boom'));
+
+    await expect(track.setPersonImmediate('u1', properties)).resolves.toBe(false);
+    await expect(track.setPersonImmediate('u1', properties)).resolves.toBe(false);
+  });
+});
+
+describe('TrackService client', () => {
+  it('is one client for capture, setPerson and setPersonImmediate', async () => {
+    const track = makeService();
+    mockCaptureImmediate.mockResolvedValue(undefined);
+
+    track.capture('u1', 'signed_up');
+    track.setPerson('u1', { $set: { email: 'a@b.c' } });
+    await track.setPersonImmediate('u1', { $set: { email: 'a@b.c' } });
+
+    expect(mockPostHogConstructor).toHaveBeenCalledTimes(1);
+  });
+
+  it('is built with NEXT_PUBLIC_POSTHOG_HOST even when POSTHOG_BROWSER_HOST is set', () => {
+    process.env.POSTHOG_BROWSER_HOST = '/relay';
+
+    makeService().setPerson('u1', { $set: { email: 'a@b.c' } });
+
+    delete process.env.POSTHOG_BROWSER_HOST;
+    expect(mockPostHogConstructor).toHaveBeenCalledWith(KEY, {
+      host: HOST,
+      flushAt: 1,
+    });
+  });
+});
+
+describe('accountPerson', () => {
+  const row = {
+    id: 'u1',
+    email: 'a@b.c',
+    name: null as string | null,
+    createdAt: new Date('2026-01-01T00:00:00Z'),
+    password: 'hash',
+    ip: '203.0.113.7',
+    agent: 'Mozilla/5.0',
+    providerId: 'p1',
+  };
+
+  it('carries the email and the creation date, nothing else of the row', () => {
+    expect(accountPerson(row)).toEqual({
+      $set: { email: 'a@b.c' },
+      $set_once: { account_created_at: '2026-01-01T00:00:00.000Z' },
+    });
+  });
+
+  it('adds the name when there is one', () => {
+    expect(accountPerson({ ...row, name: 'Mo' }).$set).toEqual({
+      email: 'a@b.c',
+      name: 'Mo',
+    });
+  });
+
+  it('leaves an empty name out', () => {
+    expect(accountPerson({ ...row, name: '' }).$set).not.toHaveProperty('name');
+  });
+});
+
+describe('deletedAccountPerson', () => {
+  it('removes the email and the name', () => {
+    expect(deletedAccountPerson).toEqual({ $unset: ['email', 'name'] });
   });
 });
 
