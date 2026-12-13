@@ -11,6 +11,10 @@ import {
   ReviewAskDto,
   ReviewAskLinkDto,
 } from '@gitroom/nestjs-libraries/dtos/users/review-ask.dto';
+import {
+  TrackService,
+  deletedAccountPerson,
+} from '@gitroom/nestjs-libraries/track/track.service';
 import { createHmac, timingSafeEqual } from 'crypto';
 import dayjs from 'dayjs';
 
@@ -20,7 +24,8 @@ export class UsersService {
     private _usersRepository: UsersRepository,
     private _organizationRepository: OrganizationRepository,
     private _integrationRepository: IntegrationRepository,
-    private _notificationService: NotificationService
+    private _notificationService: NotificationService,
+    private _trackService: TrackService
   ) {}
 
   private readonly _logger = new Logger(UsersService.name);
@@ -147,7 +152,11 @@ export class UsersService {
       }
     }
 
-    await this._usersRepository.deleteAccount(userId);
+    const deletedUser = await this._usersRepository.deleteAccount(userId);
+
+    if (deletedUser) {
+      this._trackService.setPerson(userId, deletedAccountPerson);
+    }
 
     this._logger.log(
       `Account ${userId} deleted, organizations removed: ${deletedOrgs
@@ -170,8 +179,9 @@ export class UsersService {
     return this._usersRepository.getPersonal(userId);
   }
 
-  changePersonal(userId: string, body: UserDetailDto) {
-    return this._usersRepository.changePersonal(userId, body);
+  async changePersonal(userId: string, body: UserDetailDto) {
+    await this._usersRepository.changePersonal(userId, body);
+    this._trackService.setPerson(userId, { $set: { name: body.fullname } });
   }
 
   getEmailNotifications(userId: string) {

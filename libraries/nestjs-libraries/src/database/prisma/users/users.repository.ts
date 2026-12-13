@@ -221,6 +221,7 @@ export class UsersRepository {
         pictureId: null,
         deletedAt: new Date(),
       },
+      select: { id: true },
     });
   }
 
