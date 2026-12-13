@@ -74,6 +74,7 @@ describe('PHProvider', () => {
     expect(sdk.init).toHaveBeenCalledTimes(1);
     expect(sdk.init).toHaveBeenCalledWith('phc_test', {
       api_host: 'https://eu.i.posthog.com',
+      ui_host: 'https://eu.posthog.com',
       person_profiles: 'identified_only',
       capture_pageview: 'history_change',
       custom_campaign_params: ['ref'],
@@ -147,6 +148,63 @@ describe('PHProvider', () => {
       expect(host.textContent).toBe('app');
     }
   );
+});
+
+describe('PHProvider relay', () => {
+  it('sends the browser through the relay and keeps the console on the direct host', async () => {
+    await render(
+      <PHProvider
+        phkey="phc_test"
+        host="https://eu.i.posthog.com"
+        relay="/relay"
+      >
+        <div />
+      </PHProvider>
+    );
+
+    const [, options] = sdk.init.mock.calls[0];
+    expect(options.api_host).toBe('/relay');
+    expect(options.ui_host).toBe('https://eu.posthog.com');
+  });
+
+  it('uses the direct host without a relay', async () => {
+    await render(
+      <PHProvider phkey="phc_test" host="https://eu.i.posthog.com">
+        <div />
+      </PHProvider>
+    );
+
+    const [, options] = sdk.init.mock.calls[0];
+    expect(options.api_host).toBe('https://eu.i.posthog.com');
+    expect(options.ui_host).toBe('https://eu.posthog.com');
+  });
+
+  it('treats an empty relay as unset', async () => {
+    await render(
+      <PHProvider phkey="phc_test" host="https://eu.i.posthog.com" relay="">
+        <div />
+      </PHProvider>
+    );
+
+    const [, options] = sdk.init.mock.calls[0];
+    expect(options.api_host).toBe('https://eu.i.posthog.com');
+  });
+
+  it('starts no SDK for a visitor who declined, relay or not', async () => {
+    document.cookie = `${CONSENT_COOKIE}=0; path=/`;
+
+    await render(
+      <PHProvider
+        phkey="phc_test"
+        host="https://eu.i.posthog.com"
+        relay="/relay"
+      >
+        <div />
+      </PHProvider>
+    );
+
+    expect(sdk.init).not.toHaveBeenCalled();
+  });
 });
 
 describe('events on their way to PostHog', () => {

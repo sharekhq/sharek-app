@@ -54,7 +54,8 @@ export const PHProvider: FC<{
   children: ReactNode;
   phkey?: string;
   host?: string;
-}> = ({ children, phkey, host }) => {
+  relay?: string;
+}> = ({ children, phkey, host, relay }) => {
   useEffect(() => {
     // sharek.app records the visitor's choice in this cookie on .sharek.app,
     // and a decline means no SDK at all: nothing captured, stored or fetched.
@@ -66,7 +67,11 @@ export const PHProvider: FC<{
       return;
     }
     posthog.init(phkey, {
-      api_host: host,
+      api_host: relay || host,
+      // Through the relay the SDK would take the relay for the console's
+      // address too; the console belongs to the direct host, by the SDK's
+      // own rule.
+      ui_host: host.replace('.i.posthog.com', '.posthog.com'),
       person_profiles: 'identified_only',
       capture_pageview: 'history_change',
       custom_campaign_params: ['ref'],
