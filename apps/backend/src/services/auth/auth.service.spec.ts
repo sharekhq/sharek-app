@@ -58,7 +58,8 @@ const AGENT = 'Mozilla/5.0';
 const USER = {
   id: 'user-1',
   email: 'a@b.c',
-  name: 'A',
+  // User.name is nullable: a provider sign-up creates the row without one
+  name: 'A' as string | null,
   createdAt: new Date('2026-01-01T00:00:00Z'),
 };
 const PASSWORD = 'secret-password';
@@ -375,7 +376,7 @@ describe('AuthService sign-up person values', () => {
 
   it('sends the provider sign-up person its email and creation date, with no name key', async () => {
     const { service, organizations } = makeService();
-    const { name: _name, ...unnamed } = USER;
+    const unnamed: typeof USER = { ...USER, name: null };
     organizations.createOrgAndUser.mockResolvedValue({
       id: 'org-1',
       users: [{ user: unnamed }],
