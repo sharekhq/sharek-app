@@ -1,5 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { UsersRepository } from '@gitroom/nestjs-libraries/database/prisma/users/users.repository';
+import {
+  ANALYTICS_PEOPLE_PAGE,
+  UsersRepository,
+} from '@gitroom/nestjs-libraries/database/prisma/users/users.repository';
 import { Provider, Role } from '@prisma/client';
 import { UserDetailDto } from '@gitroom/nestjs-libraries/dtos/users/user.details.dto';
 import { EmailNotificationsDto } from '@gitroom/nestjs-libraries/dtos/users/email-notifications.dto';
@@ -13,10 +16,18 @@ import {
 } from '@gitroom/nestjs-libraries/dtos/users/review-ask.dto';
 import {
   TrackService,
+  accountPerson,
   deletedAccountPerson,
 } from '@gitroom/nestjs-libraries/track/track.service';
 import { createHmac, timingSafeEqual } from 'crypto';
 import dayjs from 'dayjs';
+
+export type AnalyticsPeopleCounts = {
+  identified: number;
+  cleared: number;
+  skipped: number;
+  failed: number;
+};
 
 @Injectable()
 export class UsersService {
@@ -182,6 +193,37 @@ export class UsersService {
   async changePersonal(userId: string, body: UserDetailDto) {
     await this._usersRepository.changePersonal(userId, body);
     this._trackService.setPerson(userId, { $set: { name: body.fullname } });
+  }
+
+  // One answered send per account, so every count is that account's own result.
+  async syncAnalyticsPeople(): Promise<AnalyticsPeopleCounts> {
+    const counts = { identified: 0, cleared: 0, skipped: 0, failed: 0 };
+    let cursor: string | undefined;
+    do {
+      const page = await this._usersRepository.getAnalyticsPeoplePage(cursor);
+      for (const user of page) {
+        if (user.deletedAt) {
+          const ok = await this._trackService.setPersonImmediate(
+            user.id,
+            deletedAccountPerson
+          );
+          ok ? counts.cleared++ : counts.failed++;
+        } else if (!user.email) {
+          counts.skipped++;
+        } else {
+          const ok = await this._trackService.setPersonImmediate(
+            user.id,
+            accountPerson(user)
+          );
+          ok ? counts.identified++ : counts.failed++;
+        }
+      }
+      cursor =
+        page.length === ANALYTICS_PEOPLE_PAGE
+          ? page[page.length - 1].id
+          : undefined;
+    } while (cursor);
+    return counts;
   }
 
   getEmailNotifications(userId: string) {

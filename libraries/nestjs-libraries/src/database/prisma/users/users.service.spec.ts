@@ -6,7 +6,10 @@ jest.mock('@gitroom/nestjs-libraries/database/prisma/prisma.service', () => ({
 }));
 
 import { UsersService } from './users.service';
-import { deletedAccountPerson } from '@gitroom/nestjs-libraries/track/track.service';
+import {
+  accountPerson,
+  deletedAccountPerson,
+} from '@gitroom/nestjs-libraries/track/track.service';
 
 const makeTrack = () => ({
   setPerson: jest.fn(),
@@ -178,5 +181,140 @@ describe('UsersService PostHog person', () => {
       await service.deleteAccount('user-1');
       expect(track.setPerson).not.toHaveBeenCalled();
     });
+  });
+});
+
+// The backfill sends one answered request per account and counts each result.
+describe('UsersService syncAnalyticsPeople', () => {
+  const live = (id: string, email = `${id}@example.com`) => ({
+    id,
+    email,
+    name: `Name ${id}`,
+    createdAt: new Date('2026-01-02T03:04:05.000Z'),
+    deletedAt: null,
+  });
+  const deleted = (id: string) => ({
+    ...live(id, `deleted_0123456789abcdef0123456789abcdef_${id}`),
+    deletedAt: new Date('2026-06-01T00:00:00.000Z'),
+  });
+  const makeSyncing = (...pages: unknown[][]) => {
+    const getAnalyticsPeoplePage = jest.fn();
+    pages.forEach((page) => getAnalyticsPeoplePage.mockResolvedValueOnce(page));
+    const track = makeTrack();
+    return {
+      service: makeService({ getAnalyticsPeoplePage }, track),
+      getAnalyticsPeoplePage,
+      track,
+    };
+  };
+
+  it('sends one person per live account, clears deleted ones, and counts', async () => {
+    const rows = [live('a'), live('b', ''), deleted('c')];
+    const { service, track } = makeSyncing(rows);
+
+    await expect(service.syncAnalyticsPeople()).resolves.toEqual({
+      identified: 1,
+      cleared: 1,
+      skipped: 1,
+      failed: 0,
+    });
+    expect(track.setPersonImmediate).toHaveBeenCalledTimes(2);
+    expect(track.setPersonImmediate).toHaveBeenCalledWith(
+      'a',
+      accountPerson(rows[0])
+    );
+    expect(track.setPersonImmediate).toHaveBeenCalledWith(
+      'c',
+      deletedAccountPerson
+    );
+    expect(JSON.stringify(track.setPersonImmediate.mock.calls)).not.toContain(
+      'deleted_0123'
+    );
+  });
+
+  it('starts each send only after the previous one answered', async () => {
+    const { service, track } = makeSyncing([live('a'), live('b')]);
+    const order: string[] = [];
+    track.setPersonImmediate.mockImplementation(async (id: string) => {
+      order.push(`start ${id}`);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      order.push(`end ${id}`);
+      return true;
+    });
+
+    await service.syncAnalyticsPeople();
+    expect(order).toEqual(['start a', 'end a', 'start b', 'end b']);
+  });
+
+  it('asks for the next page after the last id of a full page', async () => {
+    const full = Array.from({ length: 100 }, (_, i) => live(`u${i}`));
+    const { service, getAnalyticsPeoplePage } = makeSyncing(full, [
+      live('x1'),
+      live('x2'),
+      live('x3'),
+    ]);
+
+    const counts = await service.syncAnalyticsPeople();
+    expect(counts.identified).toBe(103);
+    expect(getAnalyticsPeoplePage).toHaveBeenCalledTimes(2);
+    expect(getAnalyticsPeoplePage).toHaveBeenNthCalledWith(1, undefined);
+    expect(getAnalyticsPeoplePage).toHaveBeenNthCalledWith(2, 'u99');
+  });
+
+  it('stops after the empty page that follows an exact multiple', async () => {
+    const full = Array.from({ length: 100 }, (_, i) => live(`u${i}`));
+    const { service, getAnalyticsPeoplePage } = makeSyncing(full, []);
+
+    const counts = await service.syncAnalyticsPeople();
+    expect(counts.identified).toBe(100);
+    expect(getAnalyticsPeoplePage).toHaveBeenCalledTimes(2);
+  });
+
+  it('counts an unanswered send as failed and carries on', async () => {
+    const { service, track } = makeSyncing([
+      live('a'),
+      live('b'),
+      deleted('c'),
+      deleted('d'),
+    ]);
+    track.setPersonImmediate.mockImplementation(
+      async (id: string) => id !== 'b' && id !== 'd'
+    );
+
+    await expect(service.syncAnalyticsPeople()).resolves.toEqual({
+      identified: 1,
+      cleared: 1,
+      skipped: 0,
+      failed: 2,
+    });
+    expect(track.setPersonImmediate).toHaveBeenCalledTimes(4);
+  });
+
+  it('counts everything as failed when PostHog is not configured', async () => {
+    const { service, track } = makeSyncing([
+      live('a'),
+      live('b', ''),
+      deleted('c'),
+    ]);
+    track.setPersonImmediate.mockResolvedValue(false);
+
+    await expect(service.syncAnalyticsPeople()).resolves.toEqual({
+      identified: 0,
+      cleared: 0,
+      skipped: 1,
+      failed: 2,
+    });
+  });
+
+  it('makes the same calls when run twice over the same rows', async () => {
+    const rows = [live('a'), deleted('c')];
+    const first = makeSyncing(rows);
+    const second = makeSyncing(rows);
+
+    await first.service.syncAnalyticsPeople();
+    await second.service.syncAnalyticsPeople();
+    expect(second.track.setPersonImmediate.mock.calls).toEqual(
+      first.track.setPersonImmediate.mock.calls
+    );
   });
 });
