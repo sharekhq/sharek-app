@@ -60,7 +60,7 @@ export const pricing: PricingInterface = {
     autoPost: false,
     generate_videos: 5,
     clipping_minutes: 0,
-    automation_runs: 0,
+    automation_runs: 1000,
   },
   TEAM: {
     current: 'TEAM',
@@ -80,7 +80,7 @@ export const pricing: PricingInterface = {
     autoPost: true,
     generate_videos: 15,
     clipping_minutes: 0,
-    automation_runs: 0,
+    automation_runs: 3000,
   },
   PRO: {
     current: 'PRO',
@@ -100,7 +100,7 @@ export const pricing: PricingInterface = {
     autoPost: true,
     generate_videos: 25,
     clipping_minutes: 0,
-    automation_runs: 0,
+    automation_runs: 10000,
   },
   ULTIMATE: {
     current: 'ULTIMATE',
@@ -120,6 +120,6 @@ export const pricing: PricingInterface = {
     autoPost: true,
     generate_videos: 100,
     clipping_minutes: 0,
-    automation_runs: 0,
+    automation_runs: 30000,
   },
 };
