@@ -86,5 +86,10 @@ export const getErrorMessage = (error: {
         default:
           return 'Auto Post is not included in your subscription. Please upgrade your subscription to use Auto Post.';
       }
+    case Sections.AI:
+      switch (error.action) {
+        default:
+          return 'AI is not included in your subscription. Please upgrade your subscription to use AI.';
+      }
   }
 };
