@@ -283,7 +283,7 @@ describe("the plans' feature rows", () => {
     );
   });
 
-  // Automations are off and every plan has 0 runs: no plan names them.
+  // The pricing page doesn't name automations until they launch.
   it.each(['STANDARD', 'TEAM', 'PRO', 'ULTIMATE'])(
     'has no automations row on %s',
     async (tier) => {
