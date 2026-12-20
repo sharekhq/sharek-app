@@ -252,14 +252,14 @@ describe('AutomationService with a list of organizations', () => {
   it('subscribes the channels of an organization on the list only', async () => {
     const { service, provider } = makeService();
 
-    await expect(
-      service.subscribeIntegration(B, `channel-${B}`)
-    ).resolves.toBe(false);
+    await expect(service.subscribeIntegration(B, `channel-${B}`)).resolves.toBe(
+      false
+    );
     expect(provider.subscribeToAutomations).not.toHaveBeenCalled();
 
-    await expect(
-      service.subscribeIntegration(A, `channel-${A}`)
-    ).resolves.toBe(true);
+    await expect(service.subscribeIntegration(A, `channel-${A}`)).resolves.toBe(
+      true
+    );
     expect(provider.subscribeToAutomations).toHaveBeenCalledTimes(1);
   });
 
