@@ -12,7 +12,12 @@ const variables = {
   supportEnabled: false,
   automations: false,
 };
-const user = { orgId: 'org-1', tier: 'STANDARD', role: 'ADMIN' };
+const user = {
+  orgId: 'org-1',
+  tier: 'STANDARD',
+  role: 'ADMIN',
+  automations: false,
+};
 // A key with no translation here reads as its English default.
 const translations: Record<string, string> = {};
 
@@ -66,6 +71,7 @@ beforeEach(() => {
   variables.automations = false;
   user.tier = 'STANDARD';
   user.role = 'ADMIN';
+  user.automations = false;
   Object.keys(translations).forEach((key) => delete translations[key]);
 });
 
@@ -170,12 +176,15 @@ describe('the side menu', () => {
     expect(items).toContain('Settings');
   });
 
-  // Automations are off for the whole instance until its token is set: the
-  // page's switch is false, so the rail has no entry for it.
-  it('has no Automations entry unless the automations switch is on', async () => {
+  // Automations can be on for chosen organizations only: the rail asks the
+  // organization the person is in, not the switch of the whole instance.
+  it('has an Automations entry only in an organization that has automations', async () => {
     expect(await menu()).not.toContain('Automations');
 
     variables.automations = true;
+    expect(await menu()).not.toContain('Automations');
+
+    user.automations = true;
     expect(await menu()).toContain('Automations');
   });
 

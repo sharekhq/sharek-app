@@ -20,8 +20,8 @@ interface MenuItemInterface {
 }
 
 export const useMenuItem = () => {
-  const { isGeneral, showUpstreamExtras, supportEnabled, automations } =
-    useVariables();
+  const { isGeneral, showUpstreamExtras, supportEnabled } = useVariables();
+  const user = useUser();
   const t = useT();
 
   const firstMenu = [
@@ -127,7 +127,7 @@ export const useMenuItem = () => {
     },
     {
       name: t('automations', 'Automations'),
-      hide: !automations,
+      hide: !user?.automations,
       icon: (
         <svg
           xmlns="http://www.w3.org/2000/svg"

@@ -11,7 +11,7 @@ jest.mock('nostr-tools', () => ({
   SimplePool: class {},
 }));
 jest.mock('@gitroom/nestjs-libraries/redis/redis.service', () => ({
-  ioRedis: {},
+  ioRedis: { set: jest.fn() },
 }));
 jest.mock(
   '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service',
@@ -60,6 +60,7 @@ const makeController = () => {
       {} as any
     ),
     provider: manager.getSocialIntegration('lemmy') as any,
+    facebook: manager.getSocialIntegration('facebook'),
   };
 };
 
@@ -133,5 +134,29 @@ describe('IntegrationsController.mentions', () => {
       channel
     );
     expect(readOrFetch).not.toHaveBeenCalled();
+  });
+});
+
+// GET /integrations/social/:integration: the provider decides which
+// permissions the organization the channel is added to is asked for, so it has
+// to know which one that is.
+describe('IntegrationsController.getIntegrationUrl', () => {
+  it.each([
+    ['a new channel', ''],
+    ['a reconnect', 'page-1'],
+  ])('tells the provider the organization of %s', async (_name, refresh) => {
+    const { controller, facebook } = makeController();
+    const generateAuthUrl = jest
+      .spyOn(facebook, 'generateAuthUrl')
+      .mockResolvedValue({
+        url: 'https://facebook.example.com',
+        codeVerifier: 'verifier',
+        state: 'state',
+      });
+
+    await expect(
+      controller.getIntegrationUrl('facebook', refresh, '', '', '', org)
+    ).resolves.toEqual({ url: 'https://facebook.example.com' });
+    expect(generateAuthUrl.mock.calls).toEqual([[undefined, 'org-1']]);
   });
 });

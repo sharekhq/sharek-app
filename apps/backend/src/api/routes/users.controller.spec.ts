@@ -162,6 +162,54 @@ describe('UsersController.getSelf', () => {
     expect(answer.publicApi).toBe('');
     expect(JSON.stringify(answer)).not.toContain('api-key-org-1');
   });
+
+  // The menu and the automations page read it: they show only to people in an
+  // organization that has automations.
+  describe('automations', () => {
+    const chosen = '3f1c9a52-6f0b-4c57-9d0e-1f7a2b8c4d60';
+    const other = 'c5e0b6f7-92d4-4a1b-8e63-d7f4a1c0b529';
+    const names = [
+      'AUTOMATIONS_VERIFY_TOKEN',
+      'AUTOMATIONS_WEBHOOKS_ONLY',
+      'SHAREK_AUTOMATIONS_ORGANIZATIONS',
+    ] as const;
+    const previous = names.map((name) => [name, process.env[name]] as const);
+
+    beforeEach(() => {
+      process.env.AUTOMATIONS_VERIFY_TOKEN = 'token';
+      delete process.env.AUTOMATIONS_WEBHOOKS_ONLY;
+      process.env.SHAREK_AUTOMATIONS_ORGANIZATIONS = chosen;
+    });
+
+    afterAll(() => {
+      for (const [name, value] of previous) {
+        if (value === undefined) {
+          delete process.env[name];
+        } else {
+          process.env[name] = value;
+        }
+      }
+    });
+
+    it.each([
+      ['an organization on the list', chosen, true],
+      ['an organization that is not on it', other, false],
+    ])('tells %s whether it has them', async (_name, id, automations) => {
+      const answer = await makeSelfController(
+        jest.fn().mockResolvedValue(false)
+      ).getSelf(
+        user,
+        organizationRow(id, false) as unknown as Parameters<
+          UsersController['getSelf']
+        >[1],
+        { cookies: {}, headers: {} } as unknown as Parameters<
+          UsersController['getSelf']
+        >[2]
+      );
+
+      expect(answer).toMatchObject({ orgId: id, automations });
+    });
+  });
 });
 
 // The support chat reads the payment account from this token, and the account

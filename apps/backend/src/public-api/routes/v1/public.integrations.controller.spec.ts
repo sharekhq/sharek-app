@@ -6,7 +6,7 @@ jest.mock('@gitroom/nestjs-libraries/upload/upload.factory', () => ({
   UploadFactory: { createStorage: () => ({}) },
 }));
 jest.mock('@gitroom/nestjs-libraries/redis/redis.service', () => ({
-  ioRedis: {},
+  ioRedis: { set: jest.fn() },
 }));
 jest.mock('@gitroom/nestjs-libraries/integrations/integration.manager', () => ({
   IntegrationManager: class {},
@@ -57,13 +57,16 @@ import { PublicIntegrationsController } from './public.integrations.controller';
 
 const org = { id: 'org-1' } as any;
 
-const makeController = (media: Record<string, any>) =>
+const makeController = (
+  media: Record<string, any>,
+  manager: Record<string, any> = {}
+) =>
   new PublicIntegrationsController(
     {} as any,
     {} as any,
     media as any,
     {} as any,
-    {} as any,
+    manager as any,
     {} as any,
     {} as any,
     {} as any,
@@ -128,5 +131,33 @@ describe('PublicIntegrationsController.getMedia', () => {
     const { results } = await controller.getMedia(org, { page: 1 } as any);
 
     expect(results).toStrictEqual([row('a')]);
+  });
+});
+
+// GET /public/v1/social/:integration: the provider decides which permissions
+// the organization of the API key is asked for, so it has to know which one
+// that is.
+describe('PublicIntegrationsController.getIntegrationUrl', () => {
+  it('tells the provider the organization of the API key', async () => {
+    const generateAuthUrl = jest.fn().mockResolvedValue({
+      url: 'https://facebook.example.com',
+      codeVerifier: 'verifier',
+      state: 'state',
+    });
+    const controller = makeController(
+      {},
+      {
+        getAllowedSocialsIntegrations: () => ['facebook'],
+        getSocialIntegration: () => ({
+          identifier: 'facebook',
+          generateAuthUrl,
+        }),
+      }
+    );
+
+    await expect(
+      controller.getIntegrationUrl('facebook', '', org)
+    ).resolves.toEqual({ url: 'https://facebook.example.com' });
+    expect(generateAuthUrl.mock.calls).toEqual([[undefined, 'org-1']]);
   });
 });

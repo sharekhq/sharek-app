@@ -5,6 +5,7 @@ import {
   AutomationComment,
   AutomationEvent,
   AutomationWebhookRequest,
+  ClientInformation,
   PendingCheckResponse,
   PostDetails,
   PostResponse,
@@ -344,7 +345,10 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
     };
   }
 
-  async generateAuthUrl() {
+  async generateAuthUrl(
+    _clientInformation?: ClientInformation,
+    organizationId?: string
+  ) {
     const state = makeSecureId(6);
     return {
       url:
@@ -354,7 +358,7 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
           `${process.env.FRONTEND_URL}/integrations/social/facebook`
         )}` +
         `&state=${state}` +
-        `&scope=${requestedScopes(this).join(',')}` +
+        `&scope=${requestedScopes(this, organizationId).join(',')}` +
         // a permission declined once is only asked again with rerequest, a
         // reconnect must be able to grant the optional ones
         `&auth_type=rerequest`,

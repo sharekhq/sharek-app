@@ -169,7 +169,7 @@ export class IntegrationsController {
             customer: p.customer,
             additionalSettings: p.additionalSettings || '[]',
             // the automation actions this channel's permissions allow
-            automations: this._automationService.channelActions(p),
+            automations: this._automationService.channelActions(org.id, p),
           };
         })
       ),
@@ -285,7 +285,7 @@ export class IntegrationsController {
         : undefined;
 
       const { codeVerifier, state, url } =
-        await integrationProvider.generateAuthUrl(getExternalUrl);
+        await integrationProvider.generateAuthUrl(getExternalUrl, org.id);
 
       if (refresh) {
         await ioRedis.set(`refresh:${state}`, refresh, 'EX', 3600);

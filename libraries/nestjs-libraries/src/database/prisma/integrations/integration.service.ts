@@ -16,7 +16,7 @@ import { NotificationService } from '@gitroom/nestjs-libraries/database/prisma/n
 import dayjs from 'dayjs';
 import { timer } from '@gitroom/helpers/utils/timer';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
-import { automationsEnabled } from '@gitroom/helpers/utils/automations.enabled';
+import { automationsEnabledFor } from '@gitroom/nestjs-libraries/integrations/automations.organizations';
 import {
   NotEnoughScopes,
   RefreshToken,
@@ -169,7 +169,7 @@ export class IntegrationService {
       'id' | 'scopes' | 'providerIdentifier' | 'disabled' | 'refreshNeeded'
     >[]
   ) {
-    if (!automationsEnabled()) {
+    if (!automationsEnabledFor(org)) {
       return;
     }
 
@@ -856,7 +856,10 @@ export class IntegrationService {
     const provider = this._integrationManager.getSocialIntegration(integration);
 
     try {
-      const { codeVerifier, state, url } = await provider.generateAuthUrl();
+      const { codeVerifier, state, url } = await provider.generateAuthUrl(
+        undefined,
+        org
+      );
 
       await ioRedis.set(`organization:${state}`, org, 'EX', 3600);
       await ioRedis.set(`login:${state}`, codeVerifier, 'EX', 3600);
