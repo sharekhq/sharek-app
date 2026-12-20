@@ -350,3 +350,59 @@ describe('AutomationService with a list of organizations', () => {
     expect(repository.changeActivation).not.toHaveBeenCalled();
   });
 });
+
+// Once both Meta apps are approved the list is cleared: one settings change
+// opens automations to every organization.
+describe('AutomationService without a list of organizations', () => {
+  beforeEach(() => {
+    process.env.SHAREK_AUTOMATIONS_ORGANIZATIONS = '';
+  });
+
+  it.each([A, B])('has automations for organization %s', async (orgId) => {
+    const { service, repository } = makeService([orgId]);
+    const id = `automation-${orgId}`;
+
+    expect(service.getAutomationTypes(orgId)).toHaveLength(1);
+    expect(service.channelActions(orgId, channelOf(orgId))).toEqual([
+      'reply',
+      'dm',
+    ]);
+    await expect(
+      service.createOrUpdateAutomation(orgId, body)
+    ).resolves.toEqual({ id: 'saved' });
+    await expect(service.changeActivation(orgId, id, true)).resolves.toEqual({
+      id,
+    });
+    await expect(service.canAttach(orgId, id, 'platform')).resolves.toBe(true);
+    await expect(
+      service.subscribeIntegration(orgId, `channel-${orgId}`)
+    ).resolves.toBe(true);
+
+    await service.processWebhook('platform', [comment]);
+    expect(repository.createRun).toHaveBeenCalledWith(
+      expect.objectContaining({ organizationId: orgId })
+    );
+  });
+});
+
+describe('AutomationService when an organization is taken off the list', () => {
+  it('changes nothing it saved, and gives it back as it was', async () => {
+    const { service, repository } = makeService([A]);
+    const before = service.getAutomationTypes(A);
+
+    process.env.SHAREK_AUTOMATIONS_ORGANIZATIONS = B;
+    expect(service.getAutomationTypes(A)).toEqual([]);
+    await service.processWebhook('platform', [comment]);
+    await service.subscribeIntegration(A, `channel-${A}`);
+
+    expect(repository.createOrUpdateAutomation).not.toHaveBeenCalled();
+    expect(repository.changeActivation).not.toHaveBeenCalled();
+    expect(repository.createRun).not.toHaveBeenCalled();
+    expect(repository.updateRun).not.toHaveBeenCalled();
+
+    process.env.SHAREK_AUTOMATIONS_ORGANIZATIONS = A;
+    expect(service.getAutomationTypes(A)).toEqual(before);
+    await service.processWebhook('platform', [comment]);
+    expect(repository.createRun).toHaveBeenCalledTimes(1);
+  });
+});
