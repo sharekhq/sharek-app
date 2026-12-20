@@ -21,7 +21,8 @@ export interface IAuthenticator {
     accessToken: string
   ): Promise<Omit<AuthTokenDetails, 'refreshToken' | 'expiresIn'>>;
   generateAuthUrl(
-    clientInformation?: ClientInformation
+    clientInformation?: ClientInformation,
+    organizationId?: string // the organization the channel is added to, some permissions are only asked for when it has automations
   ): Promise<GenerateAuthUrlResponse>;
   analytics?(
     id: string,

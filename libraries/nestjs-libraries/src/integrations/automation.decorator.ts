@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { automationsEnabled } from '@gitroom/helpers/utils/automations.enabled';
+import { automationsEnabledFor } from '@gitroom/nestjs-libraries/integrations/automations.organizations';
 
 export type AutomationActionType = 'reply' | 'dm';
 
@@ -16,13 +16,19 @@ export interface AutomationActionParams {
 }
 
 // The scopes to ask for at connect: the optional ones are only asked for when
-// automations are on, and a connect never fails because they were not granted
-export const requestedScopes = (provider: {
-  scopes: string[];
-  optionalScopes?: string[];
-}) => [
+// the organization has automations, and a connect never fails because they were
+// not granted
+export const requestedScopes = (
+  provider: {
+    scopes: string[];
+    optionalScopes?: string[];
+  },
+  organizationId?: string
+) => [
   ...provider.scopes,
-  ...(automationsEnabled() ? provider.optionalScopes || [] : []),
+  ...(automationsEnabledFor(organizationId)
+    ? provider.optionalScopes || []
+    : []),
 ];
 
 // Marks a provider method as an automation action. The automation engine

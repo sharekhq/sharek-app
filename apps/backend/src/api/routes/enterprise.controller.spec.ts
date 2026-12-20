@@ -4,6 +4,9 @@ process.env.JWT_SECRET = 'test';
 // The controller's imports pull in every social provider and Prisma; none of
 // that code runs here, so the modules are swapped for shells (same pattern as
 // support.controller.spec).
+jest.mock('@gitroom/nestjs-libraries/redis/redis.service', () => ({
+  ioRedis: { set: jest.fn() },
+}));
 jest.mock('@gitroom/nestjs-libraries/integrations/integration.manager', () => ({
   IntegrationManager: class {},
 }));
@@ -63,7 +66,11 @@ const loginToken: Omit<User, 'password'> = {
 };
 
 const makeController = (
-  over: { organizations?: object; integrations?: object } = {}
+  over: {
+    organizations?: object;
+    integrations?: object;
+    manager?: object;
+  } = {}
 ) => {
   const createMaxUser = jest
     .fn()
@@ -71,7 +78,7 @@ const makeController = (
 
   return {
     controller: new EnterpriseController(
-      {} as any,
+      (over.manager ?? {}) as any,
       { createMaxUser, ...over.organizations } as any,
       (over.integrations ?? {}) as any,
       {} as any
@@ -164,6 +171,40 @@ describe('EnterpriseController.redirectParams', () => {
       )
     ).resolves.toBeUndefined();
     expect(getOrgByApiKey).not.toHaveBeenCalled();
+  });
+
+  // The provider decides which permissions the organization is asked for, so
+  // it has to know which one the api key belongs to.
+  it('tells the provider the organization of the api key', async () => {
+    const generateAuthUrl = jest.fn().mockResolvedValue({
+      url: 'https://facebook.example.com',
+      codeVerifier: 'verifier',
+      state: 'state',
+    });
+    const { controller } = makeController({
+      organizations: {
+        getOrgByApiKey: jest.fn().mockResolvedValue({ id: 'org-1' }),
+      },
+      manager: {
+        getAllowedSocialsIntegrations: () => ['facebook'],
+        getSocialIntegration: () => ({
+          identifier: 'facebook',
+          generateAuthUrl,
+        }),
+      },
+    });
+
+    await expect(
+      controller.redirectParams(
+        AuthService.signJWT({
+          redirectUrl: 'https://acme.test/back',
+          apiKey: 'key-1',
+          provider: 'facebook',
+          webhookUrl: 'https://acme.test/hook',
+        })
+      )
+    ).resolves.toBe('https://facebook.example.com');
+    expect(generateAuthUrl.mock.calls).toEqual([[undefined, 'org-1']]);
   });
 });
 

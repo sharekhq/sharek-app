@@ -4,6 +4,7 @@ import {
   AutomationComment,
   AutomationEvent,
   AutomationWebhookRequest,
+  ClientInformation,
   PendingCheckResponse,
   PostDetails,
   PostResponse,
@@ -494,7 +495,10 @@ export class InstagramProvider
     };
   }
 
-  async generateAuthUrl() {
+  async generateAuthUrl(
+    _clientInformation?: ClientInformation,
+    organizationId?: string
+  ) {
     const state = makeSecureId(6);
     return {
       url:
@@ -504,7 +508,7 @@ export class InstagramProvider
           `${process.env.FRONTEND_URL}/integrations/social/instagram`
         )}` +
         `&state=${state}` +
-        `&scope=${encodeURIComponent(requestedScopes(this).join(','))}` +
+        `&scope=${encodeURIComponent(requestedScopes(this, organizationId).join(','))}` +
         // a permission declined once is only asked again with rerequest, a
         // reconnect must be able to grant the optional ones
         `&auth_type=rerequest`,

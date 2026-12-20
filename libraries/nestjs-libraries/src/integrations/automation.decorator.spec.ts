@@ -2,6 +2,7 @@ import { requestedScopes } from './automation.decorator';
 import { FacebookProvider } from './social/facebook.provider';
 import { InstagramProvider } from './social/instagram.provider';
 import { InstagramStandaloneProvider } from './social/instagram.standalone.provider';
+import { SocialProvider } from './social/social.integrations.interface';
 
 // What Facebook and Instagram were asked for before upstream's automations
 // arrived (the trunk at ff69a31be). A connect asks for more only when
@@ -42,29 +43,36 @@ const providers = [
   ],
 ] as const;
 
-const scopeOf = async (provider: {
-  generateAuthUrl: () => Promise<{ url: string }>;
-}) =>
+const scopeOf = async (provider: SocialProvider, organizationId?: string) =>
   decodeURIComponent(
-    new URL((await provider.generateAuthUrl()).url).searchParams.get('scope')!
+    new URL(
+      (await provider.generateAuthUrl(undefined, organizationId)).url
+    ).searchParams.get('scope')!
   ).split(',');
 
-describe('permissions asked at connect with automations off', () => {
-  const previous = process.env.AUTOMATIONS_VERIFY_TOKEN;
+const names = [
+  'AUTOMATIONS_VERIFY_TOKEN',
+  'AUTOMATIONS_WEBHOOKS_ONLY',
+  'SHAREK_AUTOMATIONS_ORGANIZATIONS',
+] as const;
+const previous = names.map((name) => [name, process.env[name]] as const);
 
-  beforeEach(() => {
-    delete process.env.AUTOMATIONS_VERIFY_TOKEN;
-    process.env.FRONTEND_URL = 'https://app.example.com';
-  });
+beforeEach(() => {
+  names.forEach((name) => delete process.env[name]);
+  process.env.FRONTEND_URL = 'https://app.example.com';
+});
 
-  afterAll(() => {
-    if (previous === undefined) {
-      delete process.env.AUTOMATIONS_VERIFY_TOKEN;
+afterAll(() => {
+  for (const [name, value] of previous) {
+    if (value === undefined) {
+      delete process.env[name];
     } else {
-      process.env.AUTOMATIONS_VERIFY_TOKEN = previous;
+      process.env[name] = value;
     }
-  });
+  }
+});
 
+describe('permissions asked at connect with automations off', () => {
   it.each(providers)(
     'asks %s for the same permissions as before',
     async (_name, provider, old) => {
@@ -83,4 +91,38 @@ describe('permissions asked at connect with automations off', () => {
       'pages_messaging',
     ]);
   });
+});
+
+describe('permissions asked at connect with automations on for chosen organizations', () => {
+  const chosen = '3f1c9a52-6f0b-4c57-9d0e-1f7a2b8c4d60';
+  const other = 'c5e0b6f7-92d4-4a1b-8e63-d7f4a1c0b529';
+
+  beforeEach(() => {
+    process.env.AUTOMATIONS_VERIFY_TOKEN = 'token';
+    process.env.SHAREK_AUTOMATIONS_ORGANIZATIONS = chosen;
+  });
+
+  it.each(providers)(
+    'asks an organization that is not chosen for the same %s permissions as before',
+    async (_name, provider, old) => {
+      expect(await scopeOf(provider, other)).toEqual(old);
+    }
+  );
+
+  it.each(providers)(
+    'asks a chosen organization for the optional %s permissions too',
+    async (_name, provider, old) => {
+      expect(await scopeOf(provider, chosen)).toEqual([
+        ...old,
+        ...provider.optionalScopes,
+      ]);
+    }
+  );
+
+  it.each(providers)(
+    'asks for the same %s permissions as before when no organization is given',
+    async (_name, provider, old) => {
+      expect(await scopeOf(provider)).toEqual(old);
+    }
+  );
 });

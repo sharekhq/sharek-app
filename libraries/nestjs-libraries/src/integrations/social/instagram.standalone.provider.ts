@@ -3,6 +3,7 @@ import {
   AutomationComment,
   AutomationEvent,
   AutomationWebhookRequest,
+  ClientInformation,
   PostDetails,
   PostResponse,
   SocialProvider,
@@ -125,7 +126,10 @@ export class InstagramStandaloneProvider
     };
   }
 
-  async generateAuthUrl() {
+  async generateAuthUrl(
+    _clientInformation?: ClientInformation,
+    organizationId?: string
+  ) {
     const state = makeSecureId(6);
     return {
       url:
@@ -138,7 +142,7 @@ export class InstagramStandaloneProvider
               : `${process?.env.FRONTEND_URL}`
           }/integrations/social/instagram-standalone`
         )}&response_type=code&scope=${encodeURIComponent(
-          requestedScopes(this).join(',')
+          requestedScopes(this, organizationId).join(',')
         )}` + `&state=${state}`,
       codeVerifier: makeSecureId(10),
       state,
