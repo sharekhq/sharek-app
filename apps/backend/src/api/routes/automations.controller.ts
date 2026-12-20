@@ -23,8 +23,8 @@ export class AutomationsController {
 
   // the platforms that can run automations and their actions
   @Get('/types')
-  getAutomationTypes() {
-    return this._automationService.getAutomationTypes();
+  getAutomationTypes(@GetOrgFromRequest() org: Organization) {
+    return this._automationService.getAutomationTypes(org.id);
   }
 
   @Get('/')

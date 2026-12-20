@@ -169,7 +169,7 @@ export class IntegrationsController {
             customer: p.customer,
             additionalSettings: p.additionalSettings || '[]',
             // the automation actions this channel's permissions allow
-            automations: this._automationService.channelActions(p),
+            automations: this._automationService.channelActions(org.id, p),
           };
         })
       ),

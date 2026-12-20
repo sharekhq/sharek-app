@@ -26,6 +26,7 @@ import {
   automationsEnabled,
   automationWebhooksEnabled,
 } from '@gitroom/helpers/utils/automations.enabled';
+import { automationsEnabledFor } from '@gitroom/nestjs-libraries/integrations/automations.organizations';
 import {
   AutomationEvent,
   AutomationWebhookRequest,
@@ -92,9 +93,9 @@ export class AutomationService {
     private _temporalService: TemporalService
   ) {}
 
-  // the platforms that can run automations on this instance
-  getAutomationTypes() {
-    return automationsEnabled()
+  // the platforms that can run automations for this organization
+  getAutomationTypes(orgId: string) {
+    return automationsEnabledFor(orgId)
       ? this._integrationManager.getAllAutomations()
       : [];
   }
@@ -102,9 +103,10 @@ export class AutomationService {
   // the automation actions the permissions of a channel allow, a channel
   // connected before automations must be reconnected to get them
   channelActions(
+    orgId: string,
     integration: Pick<Integration, 'scopes' | 'providerIdentifier'>
   ): AutomationActionType[] {
-    const type = this.getAutomationTypes().find(
+    const type = this.getAutomationTypes(orgId).find(
       (p) => p.identifier === integration.providerIdentifier
     );
     if (!type) {
@@ -196,8 +198,9 @@ export class AutomationService {
     body: AutomationDto,
     id?: string
   ) {
-    // only the webhooks are answered on this instance for now
-    if (!automationsEnabled()) {
+    // only the webhooks are answered on this instance for now, or the
+    // organization is not on the list of the ones that have automations
+    if (!automationsEnabledFor(orgId)) {
       throw new HttpException('Automations are not available yet', 403);
     }
 
@@ -236,7 +239,7 @@ export class AutomationService {
       );
     }
 
-    const type = this.getAutomationTypes().find(
+    const type = this.getAutomationTypes(orgId).find(
       (p) => p.identifier === body.platform
     );
     if (!type) {
@@ -325,7 +328,7 @@ export class AutomationService {
   }
 
   async changeActivation(orgId: string, id: string, status: boolean) {
-    if (status && !automationsEnabled()) {
+    if (status && !automationsEnabledFor(orgId)) {
       throw new HttpException('Automations are not available yet', 403);
     }
 
@@ -365,7 +368,7 @@ export class AutomationService {
   // the automation a post is saved with must be of the same organization and
   // of the post's platform
   async canAttach(orgId: string, automationId: string, platform: string) {
-    if (!automationsEnabled()) {
+    if (!automationsEnabledFor(orgId)) {
       return false;
     }
 
@@ -470,7 +473,7 @@ export class AutomationService {
   // daily for every channel with an automation (a reconnected channel, or
   // one the platform unsubscribed, gets it again)
   async subscribeIntegration(orgId: string, integrationId: string) {
-    if (!automationsEnabled()) {
+    if (!automationsEnabledFor(orgId)) {
       return false;
     }
 
@@ -490,7 +493,7 @@ export class AutomationService {
 
     // a channel connected before automations can't be subscribed, the
     // automations page and the composer ask to reconnect it
-    if (!this.channelActions(integration).length) {
+    if (!this.channelActions(orgId, integration).length) {
       return false;
     }
 
@@ -728,16 +731,18 @@ export class AutomationService {
     return { received: true };
   }
 
-  // the channels of the account a comment can start an automation on: none
-  // when no organization of the account has a live automation on the
-  // platforms, which is where most comments of a delivery stop. The count can
-  // only be too wide, findAutomation makes the exact match.
+  // the channels of the account a comment can start an automation on, only of
+  // the organizations that have automations: none when no organization of the
+  // account has a live automation on the platforms, which is where most
+  // comments of a delivery stop. The count can only be too wide,
+  // findAutomation makes the exact match.
   private async channelsOfAccount(platforms: string[], accountId: string) {
-    const integrations =
+    const integrations = (
       await this._automationRepository.getIntegrationsByInternalId(
         platforms,
         accountId
-      );
+      )
+    ).filter((p) => automationsEnabledFor(p.organizationId));
     if (!integrations.length) {
       return [];
     }
@@ -1020,7 +1025,7 @@ export class AutomationService {
         reason,
       });
 
-    if (!automationsEnabled()) {
+    if (!automationsEnabledFor(run.organizationId)) {
       return skip('Automations are turned off');
     }
 
@@ -1052,7 +1057,7 @@ export class AutomationService {
 
     const data = this.parseData(run.automation.data);
     // only the actions the channel's permissions allow
-    const allowed = this.channelActions(integration);
+    const allowed = this.channelActions(run.organizationId, integration);
     const reply =
       data.reply.length && allowed.includes('reply')
         ? this.actionOf(integration.providerIdentifier, 'reply')
