@@ -102,7 +102,7 @@ describe('IntegrationService.fillMissingScopes with a list of organizations', ()
 
   const channel = {
     id: 'channel-1',
-    scopes: null,
+    scopes: null as string | null,
     providerIdentifier: 'facebook',
     disabled: false,
     refreshNeeded: false,

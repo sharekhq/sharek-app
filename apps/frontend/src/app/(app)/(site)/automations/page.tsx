@@ -18,7 +18,7 @@ const organizationHasAutomations = async () => {
   try {
     const { automations } = await (await internalFetch('/user/self')).json();
     return automations === true;
-  } catch (err) {
+  } catch {
     return false;
   }
 };
