@@ -16,6 +16,11 @@ import { IntegrationContext } from '@gitroom/frontend/components/launches/helper
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { ToolTip } from '@gitroom/frontend/components/layout/top.tip';
+import {
+  ConnectCard,
+  Row,
+} from '@gitroom/frontend/components/launches/connect.link';
+import { isolate } from '@gitroom/frontend/components/launches/helpers/platform-label';
 import useSWR from 'swr';
 
 interface TwoStepState {
@@ -29,6 +34,12 @@ interface TwoStepState {
 
 interface SuccessState {
   message: string;
+}
+
+// This browser did not ask for the connection: where the channel goes
+interface ConfirmState {
+  platform: string;
+  workspace: string;
 }
 
 const useSelf = (logged: boolean) => {
@@ -60,6 +71,7 @@ export const ContinueIntegration: FC<{
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [twoStepState, setTwoStepState] = useState<TwoStepState | null>(null);
   const [successState, setSuccessState] = useState<SuccessState | null>(null);
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const { data: self } = useSelf(logged);
   // loaded once the login's row exists, to tell it is in this workspace
@@ -131,14 +143,15 @@ export const ContinueIntegration: FC<{
     return searchParams;
   }, []);
 
-  useEffect(() => {
+  const connect = useCallback((confirmed: boolean) => {
     (async () => {
       const timezone = String(newDayjs().utcOffset());
 
       // Try public endpoint first (handles both public and fallback scenarios)
       let data = await fetch(`/integrations/social-connect/${provider}`, {
         method: 'POST',
-        body: JSON.stringify({ ...modifiedParams, timezone }),
+        // after the page's parameters: only the button below confirms
+        body: JSON.stringify({ ...modifiedParams, timezone, confirmed }),
       });
 
       // If public endpoint fails with specific errors, try authenticated endpoint
@@ -151,9 +164,19 @@ export const ContinueIntegration: FC<{
         ) {
           data = await fetch(`/integrations/social-connect/${provider}`, {
             method: 'POST',
-            body: JSON.stringify({ ...modifiedParams, timezone }),
+            // after the page's parameters: only the button below confirms
+            body: JSON.stringify({ ...modifiedParams, timezone, confirmed }),
           });
         }
+      }
+
+      if (data.status === HttpStatusCode.PreconditionRequired) {
+        const { confirm } = await data.json().catch(() => ({}));
+        setConfirmState({
+          platform: confirm?.platform || provider,
+          workspace: confirm?.workspace || '',
+        });
+        return;
       }
 
       if (data.status === HttpStatusCode.PreconditionFailed) {
@@ -248,8 +271,13 @@ export const ContinueIntegration: FC<{
       );
     })();
     // The three i18next.t calls in this flow are read at call time rather than
-    // through the hook: this effect runs once and navigates, so naming t in its
-    // dependencies would re-run the navigation on a language switch.
+    // through the hook: the effect below runs it once and it navigates, so
+    // naming t in the dependencies could run the navigation again on a language
+    // switch.
+  }, []);
+
+  useEffect(() => {
+    connect(false);
   }, []);
 
   const onSave = useCallback(
@@ -417,6 +445,73 @@ export const ContinueIntegration: FC<{
           </div>
         </div>
       </div>
+    );
+  }
+
+  // The platform sent back a browser that did not ask for the connection
+  if (confirmState) {
+    // i18next escapes interpolated values for HTML, React already does
+    const values = {
+      platform: confirmState.platform,
+      workspace: isolate(confirmState.workspace),
+      interpolation: { escapeValue: false },
+    };
+    return (
+      <ConnectCard identifier={provider}>
+        <h1 className="text-[24px] leading-[32px] font-semibold text-center">
+          {t(
+            'connect_confirm_title',
+            'Connect your {{platform}} to the Sharek workspace "{{workspace}}"?',
+            values
+          )}
+        </h1>
+
+        <div className="border border-line rounded-[12px] p-[16px] flex flex-col gap-[14px] text-[14px]">
+          <Row
+            icon={
+              <path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z" />
+            }
+          >
+            {t(
+              'connect_confirm_trust',
+              'Only continue if you started this connection yourself, or you trust whoever sent you the link'
+            )}
+          </Row>
+          <Row
+            icon={
+              <>
+                <rect x="4" y="4" width="16" height="6" rx="1.5" />
+                <rect x="4" y="14" width="16" height="6" rx="1.5" />
+                <path d="M8 7h.01M8 17h.01" />
+              </>
+            }
+          >
+            {t(
+              'connect_confirm_workspace',
+              'Whoever manages the workspace "{{workspace}}" will be able to schedule and publish posts from your {{platform}} account',
+              values
+            )}
+          </Row>
+        </div>
+
+        <div className="flex flex-col gap-[12px]">
+          <button
+            onClick={() => {
+              setConfirmState(null);
+              connect(true);
+            }}
+            className="bg-brand text-white hover:opacity-90 focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface rounded-[8px] py-[12px] px-[16px] text-[14px] font-semibold transition-colors"
+          >
+            {t('connect_confirm_continue', 'Yes, connect my account')}
+          </button>
+          <div className="text-[12px] text-muted text-center">
+            {t(
+              'connect_link_close',
+              'Not what you expected? Close this page and nothing will be connected.'
+            )}
+          </div>
+        </div>
+      </ConnectCard>
     );
   }
 

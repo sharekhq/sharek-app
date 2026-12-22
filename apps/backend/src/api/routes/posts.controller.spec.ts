@@ -12,6 +12,11 @@ jest.mock('@gitroom/nestjs-libraries/short-linking/short.link.service', () => ({
   ShortLinkService: class {},
 }));
 
+import { CHECK_POLICIES_KEY } from '@gitroom/backend/services/auth/permissions/permissions.ability';
+import {
+  AuthorizationActions,
+  Sections,
+} from '@gitroom/backend/services/auth/permissions/permission.exception.class';
 import { PostsController } from './posts.controller';
 
 type Deps = ConstructorParameters<typeof PostsController>;
@@ -42,5 +47,17 @@ describe('PostsController.createComment', () => {
       '127.0.0.1',
       'org-1'
     );
+  });
+});
+
+// It asks the AI model, so the plan has to include AI.
+describe('PostsController.separatePosts', () => {
+  it('is for plans with AI', () => {
+    expect(
+      Reflect.getMetadata(
+        CHECK_POLICIES_KEY,
+        PostsController.prototype.separatePosts
+      )
+    ).toEqual([[AuthorizationActions.Create, Sections.AI]]);
   });
 });

@@ -36,9 +36,13 @@ const REACHABLE: { section: Sections; message?: string }[] = [
     message:
       'You have reached the maximum number of generated images for your subscription. Please upgrade your subscription to generate more images.',
   },
+  {
+    section: Sections.AI,
+    message:
+      'AI is not included in your subscription. Please upgrade your subscription to use AI.',
+  },
   // No case in the message function — pre-existing, and the browser no longer
   // depends on it.
-  { section: Sections.AI },
   { section: Sections.TEAM_MEMBERS },
   {
     section: Sections.ADMIN,
