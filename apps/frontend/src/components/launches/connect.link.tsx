@@ -63,6 +63,71 @@ export const Row: FC<{ icon: ReactNode; children: ReactNode }> = ({
   </div>
 );
 
+// The card of a page that connects a channel: Sharek and the platform, then what
+// the page asks
+export const ConnectCard: FC<{ identifier: string; children: ReactNode }> = ({
+  identifier,
+  children,
+}) => {
+  const t = useT();
+
+  return (
+    <Wrapper>
+      <div className="relative z-10 w-full max-w-[500px] mx-auto px-[20px] py-[40px]">
+        <div className="bg-surface rounded-[16px] overflow-hidden flex flex-col">
+          <div className="relative h-[140px] bg-surface2 overflow-hidden flex items-center justify-center gap-[14px]">
+            <div className="absolute -top-[70px] start-[5%] w-[260px] h-[200px] bg-brand rounded-full blur-[60px] opacity-80" />
+            <div className="absolute -bottom-[90px] end-0 w-[240px] h-[200px] bg-brandSoft2 rounded-full blur-[70px] opacity-60" />
+            <div className="absolute inset-0 bg-[radial-gradient(color-mix(in_srgb,var(--ink)_22%,transparent)_1px,transparent_1px)] bg-[length:7px_7px]" />
+            <div className="relative w-[72px] h-[72px] rounded-[18px] bg-surface border-[2px] border-line shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-center">
+              <svg
+                className="w-[40px] h-[40px]"
+                viewBox="0 0 512 512"
+                fill="none"
+                aria-hidden="true"
+              >
+                <LogoMark />
+              </svg>
+            </div>
+            <div className="relative w-[36px] h-[36px] rounded-[10px] bg-surface border border-line flex items-center justify-center">
+              <svg
+                className="w-[18px] h-[18px]"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M9 17H7a5 5 0 010-10h2" />
+                <path d="M15 7h2a5 5 0 010 10h-2" />
+                <path d="M8 12h8" />
+              </svg>
+            </div>
+            <div className="relative w-[72px] h-[72px] rounded-[18px] bg-surface border-[2px] border-line shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-center">
+              <PlatformIcon
+                identifier={identifier}
+                size={44}
+                iconClassName="w-[44px] h-[44px] rounded-[10px]"
+                channel=""
+              />
+            </div>
+          </div>
+
+          <div className="p-[32px] flex flex-col gap-[24px]">{children}</div>
+        </div>
+
+        <div className="mt-[20px] flex items-center justify-center gap-[8px] text-[14px] text-muted">
+          {t('connect_link_secured_by', 'Secured by')}
+          <span className="text-ink flex">
+            <LogoTextComponent />
+          </span>
+        </div>
+      </div>
+    </Wrapper>
+  );
+};
+
 export const ConnectLink: FC<{ token: string }> = ({ token }) => {
   const t = useT();
   const fetch = useFetch();
@@ -145,158 +210,106 @@ export const ConnectLink: FC<{ token: string }> = ({ token }) => {
   };
 
   return (
-    <Wrapper>
-      <div className="relative z-10 w-full max-w-[500px] mx-auto px-[20px] py-[40px]">
-        <div className="bg-surface rounded-[16px] overflow-hidden flex flex-col">
-          <div className="relative h-[140px] bg-surface2 overflow-hidden flex items-center justify-center gap-[14px]">
-            <div className="absolute -top-[70px] start-[5%] w-[260px] h-[200px] bg-brand rounded-full blur-[60px] opacity-80" />
-            <div className="absolute -bottom-[90px] end-0 w-[240px] h-[200px] bg-brandSoft2 rounded-full blur-[70px] opacity-60" />
-            <div className="absolute inset-0 bg-[radial-gradient(color-mix(in_srgb,var(--ink)_22%,transparent)_1px,transparent_1px)] bg-[length:7px_7px]" />
-            <div className="relative w-[72px] h-[72px] rounded-[18px] bg-surface border-[2px] border-line shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-center">
-              <svg
-                className="w-[40px] h-[40px]"
-                viewBox="0 0 512 512"
-                fill="none"
-                aria-hidden="true"
-              >
-                <LogoMark />
-              </svg>
-            </div>
-            <div className="relative w-[36px] h-[36px] rounded-[10px] bg-surface border border-line flex items-center justify-center">
-              <svg
-                className="w-[18px] h-[18px]"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M9 17H7a5 5 0 010-10h2" />
-                <path d="M15 7h2a5 5 0 010 10h-2" />
-                <path d="M8 12h8" />
-              </svg>
-            </div>
-            <div className="relative w-[72px] h-[72px] rounded-[18px] bg-surface border-[2px] border-line shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-center">
-              <PlatformIcon
-                identifier={data.identifier}
-                size={44}
-                iconClassName="w-[44px] h-[44px] rounded-[10px]"
-                channel=""
-              />
-            </div>
-          </div>
+    <ConnectCard identifier={data.identifier}>
+      <h1 className="text-[24px] leading-[32px] font-semibold text-center">
+        {t(
+          'connect_link_title',
+          'Sharek wants to connect to your {{platform}}',
+          values
+        )}
+      </h1>
 
-          <div className="p-[32px] flex flex-col gap-[24px]">
-            <h1 className="text-[24px] leading-[32px] font-semibold text-center">
-              {t(
-                'connect_link_title',
-                'Sharek wants to connect to your {{platform}}',
+      <div className="border border-line rounded-[12px] p-[16px] flex flex-col gap-[14px] text-[14px]">
+        <Row
+          icon={
+            <path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z" />
+          }
+        >
+          {t(
+            'connect_link_trust',
+            'Only continue if you trust whoever sent you this link'
+          )}
+        </Row>
+        <Row
+          icon={<path d="M13 3L5 13.5h6L10 21l8-10.5h-6L13 3z" />}
+        >
+          {t(
+            'connect_link_automate',
+            'Sharek will automate your {{platform}} account: it can schedule and publish posts on your behalf',
+            values
+          )}
+        </Row>
+        <Row
+          icon={
+            <>
+              <rect x="4" y="4" width="16" height="6" rx="1.5" />
+              <rect x="4" y="14" width="16" height="6" rx="1.5" />
+              <path d="M8 7h.01M8 17h.01" />
+            </>
+          }
+        >
+          {t(
+            'connect_link_system',
+            'Everything goes through the Sharek system: your account is added to a Sharek workspace and managed from there'
+          )}
+        </Row>
+        {!!data.redirectTo && (
+          <Row
+            icon={
+              <>
+                <path d="M14 5h5v5" />
+                <path d="M19 5l-8 8" />
+                <path d="M11 6H6a1 1 0 00-1 1v11a1 1 0 001 1h11a1 1 0 001-1v-5" />
+              </>
+            }
+          >
+            {t(
+              'connect_link_redirect',
+              'When you are done you will be sent to {{site}}, a website outside of Sharek',
+              values
+            )}
+          </Row>
+        )}
+      </div>
+
+      <div className="text-[12px] uppercase tracking-[0.5px] text-muted text-center">
+        {t(
+          'connect_link_next',
+          'You will be taken to {{platform}} to sign in and approve the access',
+          values
+        )}
+      </div>
+
+      <div className="flex flex-col gap-[12px]">
+        <button
+          onClick={connect}
+          disabled={submitting}
+          className="bg-brand text-white hover:opacity-90 focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:opacity-50 rounded-[8px] py-[12px] px-[16px] text-[14px] font-semibold transition-colors"
+        >
+          {submitting
+            ? t('connect_link_connecting', 'Connecting...')
+            : t(
+                'connect_link_continue',
+                'Continue to {{platform}}',
                 values
               )}
-            </h1>
-
-            <div className="border border-line rounded-[12px] p-[16px] flex flex-col gap-[14px] text-[14px]">
-              <Row
-                icon={
-                  <path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z" />
-                }
-              >
-                {t(
-                  'connect_link_trust',
-                  'Only continue if you trust whoever sent you this link'
-                )}
-              </Row>
-              <Row
-                icon={<path d="M13 3L5 13.5h6L10 21l8-10.5h-6L13 3z" />}
-              >
-                {t(
-                  'connect_link_automate',
-                  'Sharek will automate your {{platform}} account: it can schedule and publish posts on your behalf',
-                  values
-                )}
-              </Row>
-              <Row
-                icon={
-                  <>
-                    <rect x="4" y="4" width="16" height="6" rx="1.5" />
-                    <rect x="4" y="14" width="16" height="6" rx="1.5" />
-                    <path d="M8 7h.01M8 17h.01" />
-                  </>
-                }
-              >
-                {t(
-                  'connect_link_system',
-                  'Everything goes through the Sharek system: your account is added to a Sharek workspace and managed from there'
-                )}
-              </Row>
-              {!!data.redirectTo && (
-                <Row
-                  icon={
-                    <>
-                      <path d="M14 5h5v5" />
-                      <path d="M19 5l-8 8" />
-                      <path d="M11 6H6a1 1 0 00-1 1v11a1 1 0 001 1h11a1 1 0 001-1v-5" />
-                    </>
-                  }
-                >
-                  {t(
-                    'connect_link_redirect',
-                    'When you are done you will be sent to {{site}}, a website outside of Sharek',
-                    values
-                  )}
-                </Row>
+        </button>
+        {failed && (
+          <div className="text-[14px] text-error text-center">
+            {failedMessage ||
+              t(
+                'could_not_connect_to_platform',
+                'Could not connect to the platform'
               )}
-            </div>
-
-            <div className="text-[12px] uppercase tracking-[0.5px] text-muted text-center">
-              {t(
-                'connect_link_next',
-                'You will be taken to {{platform}} to sign in and approve the access',
-                values
-              )}
-            </div>
-
-            <div className="flex flex-col gap-[12px]">
-              <button
-                onClick={connect}
-                disabled={submitting}
-                className="bg-brand text-white hover:opacity-90 focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:opacity-50 rounded-[8px] py-[12px] px-[16px] text-[14px] font-semibold transition-colors"
-              >
-                {submitting
-                  ? t('connect_link_connecting', 'Connecting...')
-                  : t(
-                      'connect_link_continue',
-                      'Continue to {{platform}}',
-                      values
-                    )}
-              </button>
-              {failed && (
-                <div className="text-[14px] text-error text-center">
-                  {failedMessage ||
-                    t(
-                      'could_not_connect_to_platform',
-                      'Could not connect to the platform'
-                    )}
-                </div>
-              )}
-              <div className="text-[12px] text-muted text-center">
-                {t(
-                  'connect_link_close',
-                  'Not what you expected? Close this page and nothing will be connected.'
-                )}
-              </div>
-            </div>
           </div>
-        </div>
-
-        <div className="mt-[20px] flex items-center justify-center gap-[8px] text-[14px] text-muted">
-          {t('connect_link_secured_by', 'Secured by')}
-          <span className="text-ink flex">
-            <LogoTextComponent />
-          </span>
+        )}
+        <div className="text-[12px] text-muted text-center">
+          {t(
+            'connect_link_close',
+            'Not what you expected? Close this page and nothing will be connected.'
+          )}
         </div>
       </div>
-    </Wrapper>
+    </ConnectCard>
   );
 };

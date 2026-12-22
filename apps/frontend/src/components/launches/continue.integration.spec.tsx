@@ -91,7 +91,7 @@ const server = (connect: () => Response) => {
 const mounted: Root[] = [];
 let host: HTMLElement;
 
-const mount = async () => {
+const mount = async (searchParams: Record<string, string> = {}) => {
   host = document.createElement('div');
   document.body.appendChild(host);
   const root = createRoot(host);
@@ -100,7 +100,7 @@ const mount = async () => {
     root.render(
       <ContinueIntegration
         provider="facebook"
-        searchParams={{ code: 'x', state: 'y' }}
+        searchParams={{ code: 'x', state: 'y', ...searchParams }}
         logged={true}
       />
     );
@@ -311,6 +311,87 @@ const KNOWN_REASONS = [
   'This account is already connected as another channel, please delete one of them first',
   'Too many pages selected',
 ];
+
+// The platform sent back a browser that did not ask for the connection: the
+// server answers 428 with where the channel would go, and connects nothing
+// until the person says yes on this page.
+describe('a connection another browser asked for', () => {
+  const connects = () =>
+    mockFetch.mock.calls
+      .filter(([url]) => url.startsWith('/integrations/social-connect/'))
+      .map(([, options]) => JSON.parse(options.body));
+
+  const ask = async (searchParams: Record<string, string> = {}) => {
+    mockFetch.mockImplementation(async (url: string, options: RequestInit) => {
+      if (url.startsWith('/integrations/social-connect/')) {
+        return JSON.parse(options.body as string).confirmed
+          ? json({ id: 'int1' })
+          : json(
+              { confirm: { platform: 'Facebook', workspace: 'Acme & Co' } },
+              428
+            );
+      }
+      return json({ integrations: [] });
+    });
+    await mount(searchParams);
+  };
+
+  const yes = () =>
+    Array.from(host.querySelectorAll('button')).find(
+      (button) => button.textContent === 'Yes, connect my account'
+    )!;
+
+  it('names the platform and the workspace, and goes nowhere yet', async () => {
+    await ask();
+
+    expect(plain(host.querySelector('h1')!.textContent!)).toBe(
+      'Connect your Facebook to the Sharek workspace "Acme & Co"?'
+    );
+    expect(host.textContent).not.toMatch(/postiz/i);
+    expect(connects()).toHaveLength(1);
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('connects with the same state once the person says yes', async () => {
+    await ask();
+
+    await act(async () => {
+      yes().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    expect(connects()).toEqual([
+      expect.objectContaining({ state: 'y', code: 'x', confirmed: false }),
+      expect.objectContaining({ state: 'y', code: 'x', confirmed: true }),
+    ]);
+    expect(target().searchParams.get('added')).toBe('facebook');
+  });
+
+  // Public and in both themes and directions, like the connect link's page
+  it('is drawn with the design tokens, in no fixed direction', async () => {
+    await ask();
+    const html = host.innerHTML;
+    const classes = [...html.matchAll(/class="([^"]*)"/g)].map((match) =>
+      match[1].split(/\s+/)
+    );
+
+    expect(html).not.toMatch(/#[0-9A-Fa-f]{6}/);
+    expect(
+      classes.filter(
+        (names) => names.includes('text-white') && !names.includes('bg-brand')
+      )
+    ).toEqual([]);
+    expect(
+      classes.flat().filter((name) => /^-?(left|right|ml|mr|pl|pr)-/.test(name))
+    ).toEqual([]);
+  });
+
+  it('takes no yes from the address', async () => {
+    await ask({ confirmed: 'true' });
+
+    expect(connects()[0].confirmed).toBe(false);
+    expect(yes()).toBeTruthy();
+  });
+});
 
 describe('the texts a refused page can carry', () => {
   const service = fs.readFileSync(

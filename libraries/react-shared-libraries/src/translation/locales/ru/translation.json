@@ -1190,7 +1190,7 @@
   "connect_link_secured_by": "Защищено",
   "connect_link_expired": "Эта ссылка больше не действительна",
   "connect_link_expired_description": "Ссылки для подключения действуют один час. Попросите новую у того, кто вам её отправил.",
-  "connect_confirm_title": "Подключить ваш {{platform}} к рабочему пространству Postiz «{{workspace}}»?",
+  "connect_confirm_title": "Подключить ваш {{platform}} к рабочему пространству Sharek «{{workspace}}»?",
   "connect_confirm_trust": "Продолжайте, только если вы сами начали это подключение или доверяете тому, кто прислал вам ссылку",
   "connect_confirm_workspace": "Тот, кто управляет рабочим пространством «{{workspace}}», сможет планировать и публиковать посты от имени вашего аккаунта {{platform}}",
   "connect_confirm_continue": "Да, подключить мой аккаунт",
