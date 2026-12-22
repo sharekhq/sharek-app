@@ -385,6 +385,13 @@ export const startMcp = async (app: INestApplication) => {
       return;
     }
 
+    // An API key works here as a Bearer token too, under the rule of the keyed
+    // endpoints below; a connection made by signing in is not a key
+    if (auth && !token!.startsWith('pos_') && noSubscription(auth)) {
+      res.status(402).send('No subscription found');
+      return;
+    }
+
     endListenStream(req, res);
     fixAcceptHeader(req);
     await runWithContext({ requestId: token!, auth, relay: relay || undefined }, async () => {

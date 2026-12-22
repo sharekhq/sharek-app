@@ -41,6 +41,16 @@ jest.mock('@gitroom/nestjs-libraries/upload/upload.factory', () => ({
   },
 }));
 
+// The OAuth paths ask this middleware who the token belongs to
+jest.mock('./oauth-middleware', () => ({
+  createOAuthMiddleware: () => async (req: any) => ({
+    proceed: true,
+    tokenValidation: {
+      subject: req.headers.authorization.replace('Bearer ', ''),
+    },
+  }),
+}));
+
 import { startMcp } from './start.mcp';
 
 type Handler = (req: any, res: any, next?: () => void) => Promise<void>;
@@ -89,6 +99,7 @@ const call = async (
     {
       method: 'POST',
       path: '/',
+      baseUrl: path,
       originalUrl: path.replace(':id', token),
       params: { id: token },
       headers: { authorization: `Bearer ${token}` },
@@ -151,4 +162,42 @@ describe('the API-key connections of the MCP server', () => {
     expect(res.status).not.toHaveBeenCalled();
     expect(mockStartHTTP).toHaveBeenCalledTimes(1);
   });
+
+  // The OAuth paths take the same key as a Bearer token. A connection made by
+  // signing in (ChatGPT, Claude, Muse) is no API key and stays as it was.
+  const oauthPaths = [
+    '/mcp-oauth',
+    '/mcp-oauth-dynamic',
+    '/mcp-oauth-claude',
+    '/mcp-oauth-chatgpt',
+  ];
+
+  it.each(oauthPaths)(
+    '%s refuses an API key of an organization without a subscription',
+    async (path) => {
+      const res = await call(path, 'an-api-key', null);
+
+      expect(res.status).toHaveBeenCalledWith(402);
+      expect(mockStartHTTP).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(oauthPaths)(
+    '%s serves an API key of one that has it',
+    async (path) => {
+      await call(path, 'an-api-key', { subscriptionTier: 'PRO' });
+
+      expect(mockStartHTTP).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it.each(oauthPaths)(
+    '%s serves a connection made by signing in',
+    async (path) => {
+      const res = await call(path, 'pos_token', null);
+
+      expect(res.status).not.toHaveBeenCalled();
+      expect(mockStartHTTP).toHaveBeenCalledTimes(1);
+    }
+  );
 });
