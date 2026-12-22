@@ -67,3 +67,19 @@ describe('WebhookController.sendWebhook', () => {
     expect(received).toEqual([{ method: 'POST', body: '{"a":1}' }]);
   });
 });
+
+// PUT /webhooks: creating is limited by the plan, so an update must not create.
+describe('WebhookController.updateWebhook', () => {
+  it('updates, never creates', async () => {
+    const webhooks = { createWebhook: jest.fn(), updateWebhook: jest.fn() };
+    const body = { id: 'webhook-1' } as any;
+
+    await new WebhookController(webhooks as any).updateWebhook(
+      { id: 'org-1' } as any,
+      body
+    );
+
+    expect(webhooks.updateWebhook).toHaveBeenCalledWith('org-1', body);
+    expect(webhooks.createWebhook).not.toHaveBeenCalled();
+  });
+});

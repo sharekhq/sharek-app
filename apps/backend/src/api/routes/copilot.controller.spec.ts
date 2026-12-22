@@ -50,6 +50,11 @@ jest.mock('@mastra/core/di', () => ({
   },
 }));
 
+import { CHECK_POLICIES_KEY } from '@gitroom/backend/services/auth/permissions/permissions.ability';
+import {
+  AuthorizationActions,
+  Sections,
+} from '@gitroom/backend/services/auth/permissions/permission.exception.class';
 import { CopilotController } from './copilot.controller';
 import { SharekAgentRunner } from '@gitroom/nestjs-libraries/chat/sharek.agent';
 
@@ -187,4 +192,20 @@ describe('CopilotController agent request context', () => {
     expect(capturedRuntimes).toHaveLength(1);
     expect(capturedRuntimes[0].runner).toBeInstanceOf(SharekAgentRunner);
   });
+});
+
+// Every route that asks the AI model is for plans with AI, the composer's
+// assistant like Samy.
+describe('CopilotController routes', () => {
+  it.each(['chatAgent', 'agent'] as const)(
+    '%s is for plans with AI',
+    (name) => {
+      expect(
+        Reflect.getMetadata(
+          CHECK_POLICIES_KEY,
+          CopilotController.prototype[name]
+        )
+      ).toEqual([[AuthorizationActions.Create, Sections.AI]]);
+    }
+  );
 });

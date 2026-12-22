@@ -27,6 +27,7 @@ jest.mock(
 );
 
 import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integration.manager';
+import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import { IntegrationsController } from './integrations.controller';
 
 const org = { id: 'org-1' } as any;
@@ -137,7 +138,8 @@ describe('IntegrationsController.mentions', () => {
   });
 });
 
-// GET /integrations/social/:integration: the provider decides which
+// GET /integrations/social/:integration. The browser that asks gets a cookie,
+// kept with the state: another one that comes back is asked first. The provider decides which
 // permissions the organization the channel is added to is asked for, so it has
 // to know which one that is.
 describe('IntegrationsController.getIntegrationUrl', () => {
@@ -154,9 +156,28 @@ describe('IntegrationsController.getIntegrationUrl', () => {
         state: 'state',
       });
 
+    const res = { cookie: jest.fn() };
+
     await expect(
-      controller.getIntegrationUrl('facebook', refresh, '', '', '', org)
+      controller.getIntegrationUrl(
+        'facebook',
+        refresh,
+        '',
+        '',
+        '',
+        org,
+        { cookies: {} } as any,
+        res as any
+      )
     ).resolves.toEqual({ url: 'https://facebook.example.com' });
     expect(generateAuthUrl.mock.calls).toEqual([[undefined, 'org-1']]);
+    const [name, browser] = res.cookie.mock.calls[0];
+    expect(name).toBe('connect');
+    expect(ioRedis.set).toHaveBeenCalledWith(
+      'browser:state',
+      browser,
+      'EX',
+      3600
+    );
   });
 });

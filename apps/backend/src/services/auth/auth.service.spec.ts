@@ -31,7 +31,10 @@ jest.mock('@gitroom/backend/services/auth/providers/providers.manager', () => ({
 // A provider sign-up names its token by a handle kept in Redis; the handle
 // this file posts is the one stored.
 jest.mock('@gitroom/nestjs-libraries/redis/redis.service', () => ({
-  ioRedis: { get: jest.fn().mockResolvedValue('google-token') },
+  ioRedis: {
+    get: jest.fn().mockResolvedValue('google-token'),
+    set: jest.fn(),
+  },
 }));
 jest.mock('@gitroom/nestjs-libraries/newsletter/newsletter.service', () => ({
   NewsletterService: { register: mockNewsletterRegister },
@@ -460,6 +463,31 @@ describe('AuthService activation event', () => {
     expect(mockCapture).not.toHaveBeenCalled();
   });
 
+  // A missing, forged or borrowed code cannot activate anything: the page says
+  // so, it is no server error.
+  it.each([
+    ['no code', undefined],
+    ['a forged code', 'not-a-token'],
+    ['a code without an email', AuthChecker.signJWT({ id: 'user-1' })],
+    [
+      'a code whose id is not a string',
+      AuthChecker.signJWT({ id: { not: '' }, email: 'a@b.c' }),
+    ],
+  ])('answers false to %s, and activates nobody', async (_name, code) => {
+    const { service, users } = makeService();
+
+    await expect(service.activate(code as string, '')).resolves.toBe(false);
+    expect(users.activateUser).not.toHaveBeenCalled();
+  });
+
+  it('answers false to the code of an account that is gone', async () => {
+    const { service, users } = makeService();
+    users.getUserByEmail.mockResolvedValue(null);
+
+    await expect(service.activate(activationCode(), '')).resolves.toBe(false);
+    expect(users.activateUser).not.toHaveBeenCalled();
+  });
+
   it('records nothing when the account was already active', async () => {
     const { service, users } = makeService();
     users.getUserByEmail.mockResolvedValue({ ...USER, activated: true });
@@ -540,6 +568,46 @@ describe('AuthService account emails', () => {
 // The team invite link carries this token; whoever opens it joins the invite's
 // organization in the invite's role. One secret signs every kind of token, so
 // it reads only an outstanding invite.
+// The state nonce ties a sign-in to the browser that started it. Only the
+// mobile app, which keeps no cookies, goes without one.
+describe('AuthService.checkExists, the browser that started the sign-in', () => {
+  beforeEach(() => {
+    delete process.env.NOT_SECURED;
+  });
+
+  it.each([
+    ['no address', undefined],
+    ['an address of its own', 'https://evil.example/callback'],
+    [
+      'an address that only mentions the app’s callback',
+      'https://dash.sharek.app/auth/oauth-mobile-callback?next=/x',
+    ],
+  ])('refuses a sign-in without its state that names %s', async (_name, redirect) => {
+    const { service, provider } = makeService();
+
+    await expect(
+      service.checkExists('GOOGLE', 'code-1', redirect, 'state-1', 'state-2')
+    ).rejects.toThrow('Invalid state');
+    expect(provider.getToken).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the state matches', undefined, 'state-1', 'state-1'],
+    [
+      'the mobile app sends its own callback',
+      'https://dash.sharek.app/api/auth/oauth-mobile-callback',
+      undefined,
+      undefined,
+    ],
+  ])('goes on to the provider when %s', async (_name, redirect, state, cookie) => {
+    const { service, provider } = makeService();
+
+    await service.checkExists('GOOGLE', 'code-1', redirect, state, cookie);
+
+    expect(provider.getToken).toHaveBeenCalledWith('code-1', redirect);
+  });
+});
+
 describe('AuthService.getOrgFromCookie', () => {
   // Invites signed the whole request body until now, so the ones still
   // outstanding carry sendEmail too.

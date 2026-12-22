@@ -18,7 +18,6 @@ jest.mock(
 );
 
 import {
-  BadRequestException,
   HttpException,
   INestApplication,
   ValidationPipe,
@@ -26,6 +25,7 @@ import {
 import { Test } from '@nestjs/testing';
 import { MediaService } from '@gitroom/nestjs-libraries/database/prisma/media/media.service';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
+import handleR2Upload from '@gitroom/nestjs-libraries/upload/r2.uploader';
 import { MediaController } from './media.controller';
 import {
   AuthorizationActions,
@@ -388,60 +388,16 @@ describe('getGenerateVideoStatus', () => {
   });
 });
 
-describe('saveMedia', () => {
-  const bucketUrl = process.env.CLOUDFLARE_BUCKET_URL;
+// POST /media/:endpoint, the browser's upload in parts: the organization goes
+// with every step, since an upload belongs to the one that started it.
+describe('uploadFile', () => {
+  it('hands the uploader the organization that asks', async () => {
+    const req = { body: {} } as any;
+    const res = { headersSent: false } as any;
 
-  beforeEach(() => {
-    process.env.CLOUDFLARE_BUCKET_URL = 'https://media.example';
-  });
+    await makeController({}).uploadFile(org, req, res, 'sign-part');
 
-  afterEach(() => {
-    if (bucketUrl === undefined) {
-      delete process.env.CLOUDFLARE_BUCKET_URL;
-    } else {
-      process.env.CLOUDFLARE_BUCKET_URL = bucketUrl;
-    }
-  });
-
-  it.each(['a/b.png', 'a\\b.png', '.', '..'])(
-    'refuses the name %s',
-    async (name) => {
-      const saveFile = jest.fn();
-
-      await expect(
-        makeController({ saveFile }).saveMedia(org, {} as any, name, '')
-      ).rejects.toBeInstanceOf(BadRequestException);
-      expect(saveFile).not.toHaveBeenCalled();
-    }
-  );
-
-  it('refuses any name while no bucket is configured', async () => {
-    delete process.env.CLOUDFLARE_BUCKET_URL;
-    const saveFile = jest.fn();
-
-    await expect(
-      makeController({ saveFile }).saveMedia(org, {} as any, 'a.png', '')
-    ).rejects.toBeInstanceOf(BadRequestException);
-    expect(saveFile).not.toHaveBeenCalled();
-  });
-
-  it('saves a bare name under the bucket URL', async () => {
-    const saveFile = jest.fn().mockResolvedValue({ id: 'media-1' });
-
-    await expect(
-      makeController({ saveFile }).saveMedia(
-        org,
-        {} as any,
-        'a.png',
-        'photo.png'
-      )
-    ).resolves.toEqual({ id: 'media-1' });
-    expect(saveFile).toHaveBeenCalledWith(
-      'org-1',
-      'a.png',
-      'https://media.example/a.png',
-      'photo.png'
-    );
+    expect(handleR2Upload).toHaveBeenCalledWith('sign-part', req, res, 'org-1');
   });
 });
 
